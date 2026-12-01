@@ -102,6 +102,18 @@ describe("owned preview patch models", () => {
     }
   });
 
+  it("maps diff rows on both sides of a hunk boundary", () => {
+    const source = build([
+      diff("before.txt", [hunk(["-before", "+after"])]),
+      diff("target.txt", [hunk(["-old", "+new"]), hunk(["-last", "+final"], 50, 80)]),
+    ]);
+    const startRow = source.getPatchForPath("target.txt").getStartRange().start.row;
+
+    expect(
+      [2, 3, 4, 5].map((row) => source.getBufferRowForDiffPosition("target.txt", row)),
+    ).toEqual([startRow + 1, startRow + 2, startRow + 2, startRow + 3]);
+  });
+
   it("counts no-newline annotations as preview rows without advancing either source line", () => {
     const source = build([
       diff("target.txt", [
