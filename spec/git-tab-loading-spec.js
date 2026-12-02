@@ -103,9 +103,10 @@ describe("Git tab initial repository loading", () => {
   function expectLoading() {
     const status = view.element.querySelector(".git-panel-Git-loading");
     expect(status).not.toBeNull();
-    expect(status.getAttribute("role")).toBe("status");
-    expect(status.getAttribute("aria-label")).toBe("Loading repository…");
-    expect(status.querySelector(".git-panel-Loader .git-panel-Spinner")).not.toBeNull();
+    const loader = status.querySelector(".dock-loading");
+    expect(loader.getAttribute("role")).toBe("status");
+    expect(loader.textContent).toBe("Loading repository…");
+    expect(loader.querySelector(".dock-loading-icon")).not.toBeNull();
     expect(view.element.getAttribute("aria-busy")).toBe("true");
     expect(view.element.querySelector(".git-panel-StagingView")).toBeNull();
     expect(view.element.querySelector(".git-panel-CommitView")).toBeNull();

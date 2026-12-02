@@ -75,13 +75,11 @@ describe("GitPackage startup repository selection", () => {
 
   it("registers cold global commands without waiting for the view root", async () => {
     let commands;
-    const root = {
+    const packageInstance = {
       gitTabTracker: {
         toggle: jasmine.createSpy("toggle"),
         toggleFocus: jasmine.createSpy("toggleFocus"),
       },
-    };
-    const packageInstance = {
       commands: {
         add: jasmine.createSpy("add").and.callFake((_selector, entries) => {
           commands = entries;
@@ -89,9 +87,7 @@ describe("GitPackage startup repository selection", () => {
         }),
       },
       subscriptions: { add: jasmine.createSpy("add") },
-      ensureRootController: jasmine
-        .createSpy("ensureRootController")
-        .and.returnValue(Promise.resolve({ root })),
+      ensureRootController: jasmine.createSpy("ensureRootController"),
       invokeGitController: jasmine
         .createSpy("invokeGitController")
         .and.returnValue(Promise.resolve()),
@@ -103,7 +99,8 @@ describe("GitPackage startup repository selection", () => {
     expect(packageInstance.commands.add.calls.argsFor(0)[0]).toBe("lumine-workspace");
     expect(commands["git-panel:clone"]).toBeUndefined();
     expect(commands["git-panel:initialize"]).toBeUndefined();
-    expect(root.gitTabTracker.toggleFocus).toHaveBeenCalled();
+    expect(packageInstance.gitTabTracker.toggleFocus).toHaveBeenCalled();
+    expect(packageInstance.ensureRootController).not.toHaveBeenCalled();
     expect(packageInstance.invokeGitController).not.toHaveBeenCalled();
   });
 

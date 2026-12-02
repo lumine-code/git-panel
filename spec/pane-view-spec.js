@@ -100,6 +100,11 @@ describe("pane item host factories", () => {
       const host = factory.call(packageInstance, options);
       expect(host.getHydrationState()).toBe("pending");
       expect(host.serialize()).toEqual(jasmine.objectContaining({ deserializer }));
+      if (deserializer === "GitDockItem") {
+        const loading = host.getElement().querySelector(".dock-loading");
+        expect(loading.getAttribute("role")).toBe("status");
+        expect(loading.textContent).toBe("Loading repository…");
+      }
       if (!host.canCopy()) {
         expect(host.copy()).toBeNull();
       } else {
