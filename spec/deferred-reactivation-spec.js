@@ -1,13 +1,15 @@
 /** @babel */
 const requireCurrent = require("node:module").createRequire(__filename);
 const path = require("path");
+const { Disposable } = require("lumine");
 
 const PACKAGE_NAME = "git-panel";
 const PACKAGE_PATH = path.join(__dirname, "..");
 const COMMAND_NAME = "git-panel:show-cache-diagnostics";
+const GIT_TAB_URI = "lumine-git://dock-item/git";
 
 describe("git-panel reactivation", () => {
-  let invokeGitController;
+  let invokeGitController, activateRuntime;
 
   beforeEach(async () => {
     jasmine.attachToDOM(lumine.views.getView(lumine.workspace));
@@ -18,6 +20,7 @@ describe("git-panel reactivation", () => {
     const gitPackageModule = requireCurrent("../lib/git-package");
     const GitPackage = gitPackageModule.default || gitPackageModule;
     invokeGitController = spyOn(GitPackage.prototype, "invokeGitController").and.resolveTo();
+    activateRuntime = spyOn(GitPackage.prototype, "activate").and.callThrough();
   });
 
   afterEach(async () => {
@@ -54,13 +57,14 @@ describe("git-panel reactivation", () => {
 
   it("opens the Git dock item on the first cold focus command", async () => {
     const workspaceElement = lumine.views.getView(lumine.workspace);
-    const uri = "lumine-git://dock-item/git";
+    const uri = GIT_TAB_URI;
 
     await lumine.commands.dispatch(workspaceElement, "git-panel:toggle-focus");
 
     const pane = lumine.workspace.paneForURI(uri);
     expect(pane).not.toBeNull();
     expect(pane.getContainer().getLocation()).toBe("right");
+    expect(lumine.workspace.getActivePane()).toBe(pane);
 
     const item = pane.itemForURI(uri);
     expect(item.getHydrationState).toEqual(jasmine.any(Function));
@@ -76,5 +80,65 @@ describe("git-panel reactivation", () => {
     await lumine.commands.dispatch(workspaceElement, "git-panel:toggle-focus");
     expect(lumine.workspace.paneForURI(uri).getContainer().getLocation()).toBe("right");
     expect(lumine.workspace.paneForURI(uri).itemForURI(uri)).toBe(item);
+  });
+
+  it("reveals the loading host before starting and hydrates that same item", async () => {
+    let paint;
+    spyOn(lumine.views, "afterNextPaint").and.callFake((callback) => {
+      paint = callback;
+      return new Disposable();
+    });
+    const workspaceElement = lumine.views.getView(lumine.workspace);
+    lumine.commands.dispatch(workspaceElement, "git-panel:toggle-git-tab");
+    const dock = lumine.workspace.getRightDock();
+    const item = dock.getActivePaneItem();
+    expect(dock.isVisible()).toBeTrue();
+    expect(item.getURI()).toBe(GIT_TAB_URI);
+    expect(item.getElement().querySelector("[role=status]").textContent).toBe(
+      "Loading repository…",
+    );
+    expect(activateRuntime).not.toHaveBeenCalled();
+
+    paint();
+    expect(await item.whenHydrated()).toBeTruthy();
+    expect(activateRuntime).toHaveBeenCalledTimes(1);
+    expect(dock.getActivePaneItem()).toBe(item);
+  });
+
+  it("cancels the paint job when the tab closes before Git starts", async () => {
+    const cancel = jasmine.createSpy("cancel deferred Git activation");
+    spyOn(lumine.views, "afterNextPaint").and.returnValue(new Disposable(cancel));
+    const workspaceElement = lumine.views.getView(lumine.workspace);
+    lumine.commands.dispatch(workspaceElement, "git-panel:toggle-git-tab");
+    const pane = lumine.workspace.paneForURI(GIT_TAB_URI);
+    const item = pane.itemForURI(GIT_TAB_URI);
+    await pane.destroyItem(item, true);
+
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(activateRuntime).not.toHaveBeenCalled();
+    expect(await item.whenHydrated()).toBeNull();
+  });
+
+  it("keeps the configured startup tab in its dock without taking focus", async () => {
+    await lumine.packages.deactivatePackage(PACKAGE_NAME);
+    const startupSetting = "git-panel.openGitTabOnStart";
+    const previousSetting = lumine.config.get(startupSetting);
+    const editor = await lumine.workspace.open();
+    const focused = document.activeElement;
+    spyOn(lumine.window, "whenLoaded").and.resolveTo(0);
+    lumine.config.set(startupSetting, true);
+    try {
+      await lumine.packages.startPackage(PACKAGE_PATH);
+      await globalThis.conditionPromise(() => lumine.workspace.paneForURI(GIT_TAB_URI));
+      const pane = lumine.workspace.paneForURI(GIT_TAB_URI);
+      const item = pane.itemForURI(GIT_TAB_URI);
+      expect(await item.whenHydrated()).toBeTruthy();
+      expect(pane.getContainer().getLocation()).toBe("right");
+      expect(lumine.workspace.getRightDock().isVisible()).toBeFalse();
+      expect(document.activeElement).toBe(focused);
+    } finally {
+      lumine.config.set(startupSetting, previousSetting);
+      editor.destroy();
+    }
   });
 });

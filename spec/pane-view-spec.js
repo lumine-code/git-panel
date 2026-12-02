@@ -58,7 +58,10 @@ describe("pane item locations", () => {
 
 describe("pane item host factories", () => {
   it("provides serializable hosts for every Git pane item", () => {
-    const packageInstance = { controller: null };
+    const packageInstance = {
+      controller: null,
+      trackGitPaneItem: GitPackage.prototype.trackGitPaneItem,
+    };
     const factories = [
       [
         GitPackage.prototype.createGitPaneItem,
