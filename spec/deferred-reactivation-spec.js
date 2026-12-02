@@ -105,6 +105,43 @@ describe("git-panel reactivation", () => {
     expect(dock.getActivePaneItem()).toBe(item);
   });
 
+  it("replaces a failed deferred renderer with an error in the same Git tab", async () => {
+    let paint;
+    const schedule = spyOn(lumine.views, "afterNextPaint").and.callFake((callback) => {
+      paint = callback;
+      return new Disposable();
+    });
+    const { default: GitPackage } = requireCurrent("../lib/git-package");
+    spyOn(GitPackage.prototype, "rerender").and.throwError("Git renderer failed");
+    const notify = spyOn(lumine.notifications, "addError");
+    const workspaceElement = lumine.views.getView(lumine.workspace);
+    const command = "git-panel:toggle-git-tab";
+    await lumine.commands.dispatch(workspaceElement, command);
+    const dock = lumine.workspace.getRightDock();
+    const item = dock.getActivePaneItem();
+
+    paint();
+    expect(await item.whenHydrated()).toBeNull();
+    expect(dock.getActivePaneItem()).toBe(item);
+    expect(item.getElement().querySelector(".dock-loading")).toBeNull();
+    expect(item.getElement().querySelector("[role=status]").textContent).toBe(
+      "Unable to load the Git tab.",
+    );
+    expect(notify).toHaveBeenCalledOnceWith("Unable to load the Git tab.", {
+      detail: "Git renderer failed",
+      dismissable: true,
+    });
+
+    await lumine.workspace.paneForItem(item).destroyItem(item, true);
+    await lumine.commands.dispatch(workspaceElement, command);
+    const reopened = dock.getActivePaneItem();
+    expect(await reopened.whenHydrated()).toBeNull();
+    expect(reopened.getElement().querySelector("[role=status]").textContent).toBe(
+      "Unable to load the Git tab.",
+    );
+    expect(schedule).toHaveBeenCalledTimes(1);
+  });
+
   it("cancels the paint job when the tab closes before Git starts", async () => {
     const cancel = jasmine.createSpy("cancel deferred Git activation");
     spyOn(lumine.views, "afterNextPaint").and.returnValue(new Disposable(cancel));
