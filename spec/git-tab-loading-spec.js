@@ -114,6 +114,19 @@ describe("Git tab initial repository loading", () => {
     expect(view.element.classList.contains("is-no-repository")).toBe(false);
   }
 
+  it("keeps ownership visible when the directory cannot be trusted exactly", async () => {
+    await mount({
+      repository: {
+        ...repository(),
+        getTrustCandidate: () => ({ displayPath: workdir, trustToken: null }),
+      },
+    });
+    const warning = view.element.querySelector(".untrusted-repository");
+    expect(warning.textContent).toContain(workdir);
+    expect(warning.querySelector("button")).toBeNull();
+    expect(view.element.querySelector(".no-repository")).toBeNull();
+  });
+
   it("keeps one loading body through discovery until the first repository snapshot is ready", async () => {
     await mount({ repository: repository({ loading: true }) });
     expectLoading();

@@ -1034,6 +1034,7 @@ lumine-dock.right .git-panel-CommitDetailView-moreText {
   pointer-events: none;
 }
 .git-panel-Git.no-repository,
+.git-panel-Git.untrusted-repository,
 .git-panel-Git.too-many-changes,
 .git-panel-Git.unsupported-directory {
   display: flex;
@@ -1043,20 +1044,27 @@ lumine-dock.right .git-panel-CommitDetailView-moreText {
   text-align: center;
 }
 .git-panel-Git.no-repository > *,
+.git-panel-Git.untrusted-repository > *,
 .git-panel-Git.too-many-changes > *,
 .git-panel-Git.unsupported-directory > * {
   margin: var(--ui-spacing) 0;
 }
 .git-panel-Git.no-repository h1,
+.git-panel-Git.untrusted-repository h1,
 .git-panel-Git.too-many-changes h1,
 .git-panel-Git.unsupported-directory h1 {
   margin-bottom: calc(var(--ui-spacing) * 3);
 }
 .git-panel-Git.no-repository button,
+.git-panel-Git.untrusted-repository button,
 .git-panel-Git.too-many-changes button,
 .git-panel-Git.unsupported-directory button {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.git-panel-UntrustedRepository-path {
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 .git-panel-Git-LargeIcon:before {
   margin-right: 0;
