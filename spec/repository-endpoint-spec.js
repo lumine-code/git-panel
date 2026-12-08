@@ -87,17 +87,18 @@ describe("Git repository endpoints", () => {
     expect(await strategy.getHeadCommit()).toEqual({ sha: "", message: "", unbornRef: true });
   });
 
-  it("treats a raced createBlob source like the former Git file error", async () => {
+  it("represents a confirmed missing createBlob source as an absent snapshot", async () => {
     const missing = new Error("unable to read blob source file");
-    missing.code = "ERR_GIT_CREATE_BLOB";
+    missing.code = "ERR_GIT_BLOB_SOURCE_MISSING";
     strategy.runRepositoryOperation = () => Promise.reject(missing);
 
     expect(await strategy.createBlob({ filePath: "gone.txt" })).toBeNull();
   });
 
-  it("does not hide unrelated createBlob failures", async () => {
-    const failure = new Error("object database is read-only");
+  it("propagates Git failures without interpreting localized stderr as file absence", async () => {
+    const failure = new Error("git hash-object failed");
     failure.code = "ERR_GIT_COMMAND_FAILED";
+    failure.stderr = "fatal: « a.txt » : Permission non accordée";
     strategy.runRepositoryOperation = () => Promise.reject(failure);
 
     await expectAsync(strategy.createBlob({ filePath: "a.txt" })).toBeRejectedWith(failure);

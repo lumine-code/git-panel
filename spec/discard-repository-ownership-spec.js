@@ -1,11 +1,15 @@
 /** @babel */
 import fs from "node:fs/promises";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import Repository from "../lib/models/repository.js";
 import GitRootController from "../lib/controllers/git-root-controller.js";
 import GitTabController from "../lib/controllers/git-tab-controller.js";
+import StagingView from "../lib/views/staging-view.js";
 import { createViewModel } from "./helpers/etch.js";
+
+const require = createRequire(import.meta.url);
 
 const deferred = () => {
   let resolve;
@@ -21,7 +25,8 @@ describe("Git discard repository ownership", () => {
     controller,
     gates,
     work,
-    tabControllers;
+    tabControllers,
+    stagingView;
   const sourceFile = (index) =>
     path.join(repositories[index].getWorkingDirectoryPath(), "same.txt");
   const prepareHistory = async () => {
@@ -29,7 +34,7 @@ describe("Git discard repository ownership", () => {
     await repository.storeBeforeAndAfterBlobs(
       ["same.txt"],
       () => true,
-      () => repository.discardWorkDirChangesForPaths(["same.txt"]),
+      (runDiscard) => repository.discardWorkDirChangesForPaths(["same.txt"], runDiscard),
     );
     await expectAsync(fs.access(sourceFile(0))).toBeRejected();
   };
@@ -48,6 +53,55 @@ describe("Git discard repository ownership", () => {
   const switchRepository = () =>
     controller.update({ ...controller.props, repository: repositories[1] });
 
+  async function commitPaths(filePaths) {
+    const repository = repositories[0];
+    await repository.stageFiles(filePaths);
+    await repository.commit("Track discard fixtures");
+  }
+
+  async function selectUnstagedFiles() {
+    await coreRepositories[0].refreshStatusSnapshot();
+    const repository = repositories[0];
+    stagingView = createViewModel(StagingView, {
+      workspace: lumine.workspace,
+      workingDirectoryPath: repository.getWorkingDirectoryPath(),
+      unstagedChanges: await repository.getUnstagedChanges(),
+      stagedChanges: [],
+      mergeConflicts: [],
+      discardWorkDirChangesForPaths: controller.discardWorkDirChangesForPaths,
+    });
+    stagingView.state.selection = stagingView.state.selection.selectAllItems();
+    return stagingView;
+  }
+
+  function failHashingPath(blockedPath, stderr, owner) {
+    const source = path.join(lumine.application.getResourcePath(), "src");
+    const GitRepositoryOperationProvider = require(
+      path.join(source, "git-repository-operation-provider"),
+    );
+    const GitOperationError = require(path.join(source, "git-operation-error"));
+    const ordinaryProvider = new GitRepositoryOperationProvider();
+    // A selected file still reaches the core hash operation. Inject only the
+    // child Git failure so the test is independent of host ACLs and locale.
+    const exec = jasmine.createSpy("fail Git snapshot command").and.callFake(async ([command]) => {
+      throw new GitOperationError(command, { exitCode: 128, stdout: "", stderr });
+    });
+    const failingProvider = new GitRepositoryOperationProvider({ exec });
+    const registration = lumine.repositories.addOperationProvider({
+      getRepositoryOperationCapabilities: ({ repository }) =>
+        repository === owner ? ["createBlob"] : [],
+      createRepositoryOperations(context) {
+        const ordinary = ordinaryProvider.createRepositoryOperations(context);
+        const failing = failingProvider.createRepositoryOperations(context);
+        return {
+          createBlob: (options) =>
+            (options.filePath === blockedPath ? failing : ordinary).createBlob(options),
+        };
+      },
+    });
+    return { exec, registration };
+  }
+
   beforeEach(async () => {
     for (const name of ["openPath", "openExternal", "openApplication", "showItemInFolder"])
       spyOn(lumine.shell, name).and.resolveTo();
@@ -58,6 +112,7 @@ describe("Git discard repository ownership", () => {
     gates = [];
     work = [];
     tabControllers = [];
+    stagingView = null;
     for (const [name, text] of [
       ["first", "first repository\n"],
       ["second", "second repository\n"],
@@ -65,14 +120,17 @@ describe("Git discard repository ownership", () => {
       const directory = path.join(scratch, name);
       await fs.mkdir(directory);
       await fs.writeFile(path.join(directory, "same.txt"), text);
-      coreRepositories.push(
-        await lumine.repositories.initialize(directory, { initialBranch: "main" }),
+      const coreRepository = await lumine.repositories.initialize(directory, {
+        initialBranch: "main",
+      });
+      coreRepositories.push(coreRepository);
+      await fs.appendFile(
+        path.join(coreRepository.getPath(), "config"),
+        `\n[core]\n\tautocrlf = false\n[user]\n\tname = Controlled ${name}\n\temail = ${name}@example.invalid\n`,
       );
       const repository = new Repository(directory);
       repositories.push(repository);
       await repository.getLoadPromise();
-      await repository.setConfig("user.name", `Controlled ${name}`);
-      await repository.setConfig("user.email", `${name}@example.invalid`);
     }
     // Keep the render shell out of this filesystem proof. The controller,
     // props update boundary, workspace and both Git repository models are real.
@@ -89,6 +147,7 @@ describe("Git discard repository ownership", () => {
   afterEach(async () => {
     for (const gate of gates) gate.resolve();
     await Promise.allSettled(work);
+    await stagingView?.destroy();
     controller?.destroy();
     for (const tab of tabControllers) tab.destroy();
     for (const repository of repositories) repository.destroy();
@@ -137,6 +196,118 @@ describe("Git discard repository ownership", () => {
     expect(await fs.readFile(sourceFile(1), "utf8")).toBe("second repository\n");
     expect(repositories[0].getLastHistorySnapshots()).toEqual([]);
   });
+
+  for (const [locale, stderr] of [
+    ["English", "fatal: could not open 'blocked.txt' for reading: Permission denied"],
+    ["German", "fatal: Zugriff beim Lesen von 'blocked.txt' verweigert"],
+  ]) {
+    it(`stops a selected discard batch on a snapshot failure with ${locale} Git diagnostics`, async () => {
+      const directory = repositories[0].getWorkingDirectoryPath();
+      const blocked = path.join(directory, "blocked.txt");
+      const modified = path.join(directory, "modified.txt");
+      await Promise.all([
+        fs.writeFile(blocked, "old blocked"),
+        fs.writeFile(modified, "old modified"),
+      ]);
+      await commitPaths(["blocked.txt", "modified.txt", "same.txt"]);
+      await Promise.all([
+        fs.writeFile(blocked, "new blocked"),
+        fs.writeFile(modified, "new modified"),
+        fs.unlink(sourceFile(0)),
+      ]);
+      const staging = await selectUnstagedFiles();
+      expect(staging.getSelectedItemFilePaths()).toEqual([
+        "blocked.txt",
+        "modified.txt",
+        "same.txt",
+      ]);
+
+      const notify = spyOn(lumine.notifications, "addError");
+      const { exec, registration } = failHashingPath("blocked.txt", stderr, coreRepositories[0]);
+      try {
+        await staging.discardChanges();
+        expect(exec).toHaveBeenCalledTimes(1);
+        expect(exec.calls.mostRecent().args[0][0]).toBe("hash-object");
+        expect(notify).toHaveBeenCalledTimes(1);
+        const [title, options] = notify.calls.mostRecent().args;
+        expect(title).toBe("Cannot discard changes in selected files.");
+        expect(options.detail).toContain(stderr);
+        expect(await fs.readFile(blocked, "utf8")).toBe("new blocked");
+        expect(await fs.readFile(modified, "utf8")).toBe("new modified");
+        await expectAsync(fs.lstat(sourceFile(0))).toBeRejectedWith(
+          jasmine.objectContaining({ code: "ENOENT" }),
+        );
+        expect(repositories[0].getLastHistorySnapshots()).toEqual([]);
+      } finally {
+        registration.dispose();
+      }
+    });
+  }
+
+  it("keeps a successful checkout undoable when another selected file cannot be removed", async () => {
+    await commitPaths(["same.txt"]);
+    const repository = repositories[0];
+    const blocked = path.join(repository.getWorkingDirectoryPath(), "blocked.txt");
+    await Promise.all([
+      fs.writeFile(blocked, "untracked contents"),
+      fs.writeFile(sourceFile(0), "modified tracked contents\n"),
+    ]);
+    const staging = await selectUnstagedFiles();
+    expect(staging.getSelectedItemFilePaths()).toEqual(["blocked.txt", "same.txt"]);
+
+    const permissionError = Object.assign(new Error("Permission denied removing blocked.txt"), {
+      code: "EACCES",
+    });
+    const remove = fs.rm.bind(fs);
+    const removeFile = spyOn(fs, "rm").and.callFake(async (target, options) => {
+      if (target === blocked) throw permissionError;
+      return remove(target, options);
+    });
+    const notify = spyOn(lumine.notifications, "addError");
+    await staging.discardChanges();
+
+    expect(removeFile.calls.allArgs().some(([target]) => target === blocked)).toBe(true);
+    expect(notify).toHaveBeenCalledTimes(1);
+    const [title, options] = notify.calls.mostRecent().args;
+    expect(title).toBe("Discard did not complete.");
+    expect(options.detail).toContain(permissionError.message);
+    expect(options.detail).toContain("Undo is available for 1 path.");
+    expect(await fs.readFile(sourceFile(0), "utf8")).toBe("first repository\n");
+    expect(await fs.readFile(blocked, "utf8")).toBe("untracked contents");
+    await repository.updateDiscardHistory();
+    expect(repository.getLastHistorySnapshots().map(({ filePath }) => filePath)).toEqual([
+      "same.txt",
+    ]);
+
+    await controller.undoLastDiscard();
+    expect(await fs.readFile(sourceFile(0), "utf8")).toBe("modified tracked contents\n");
+    expect(await fs.readFile(blocked, "utf8")).toBe("untracked contents");
+    expect(repository.getLastHistorySnapshots()).toEqual([]);
+  }, 15_000);
+
+  for (const alreadyAbsent of [false, true]) {
+    it(`restores a deleted file from the staging view and undoes the discard${alreadyAbsent ? " after the file is deleted again" : ""}`, async () => {
+      await commitPaths(["same.txt"]);
+      await fs.unlink(sourceFile(0));
+      const staging = await selectUnstagedFiles();
+      expect(staging.getSelectedItemFilePaths()).toEqual(["same.txt"]);
+
+      await staging.discardChanges();
+      expect(await fs.readFile(sourceFile(0), "utf8")).toBe("first repository\n");
+      const snapshots = repositories[0].getLastHistorySnapshots();
+      expect(snapshots.length).toBe(1);
+      expect(snapshots[0].filePath).toBe("same.txt");
+      expect(snapshots[0].beforeSha).toBeNull();
+      expect(snapshots[0].afterSha).toMatch(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/);
+
+      if (alreadyAbsent) await fs.unlink(sourceFile(0));
+      await controller.undoLastDiscard();
+      await expectAsync(fs.lstat(sourceFile(0))).toBeRejectedWith(
+        jasmine.objectContaining({ code: "ENOENT" }),
+      );
+      expect(repositories[0].getLastHistorySnapshots()).toEqual([]);
+    });
+  }
 
   const buildTab = () => {
     const tab = createViewModel(GitTabController, {

@@ -76,7 +76,7 @@ describe("Git panel audit data boundaries", () => {
     await repository.storeBeforeAndAfterBlobs(
       ["__proto__"],
       () => true,
-      () => repository.discardWorkDirChangesForPaths(["__proto__"]),
+      (runDiscard) => repository.discardWorkDirChangesForPaths(["__proto__"], runDiscard),
     );
     await expectAsync(fs.access(path.join(scratch, "__proto__"))).toBeRejected();
     const snapshots = repository.getLastHistorySnapshots();
@@ -92,7 +92,7 @@ describe("Git panel audit data boundaries", () => {
       await repository.storeBeforeAndAfterBlobs(
         [name],
         () => true,
-        () => fs.writeFile(file, "after\n"),
+        (runDiscard) => runDiscard(() => fs.writeFile(file, "after\n")),
         name,
       );
       const snapshot = repository.getLastHistorySnapshots(name);
