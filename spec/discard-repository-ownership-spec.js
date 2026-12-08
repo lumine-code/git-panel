@@ -3,11 +3,6 @@ import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import Repository from "../lib/models/repository.js";
-import GitRootController from "../lib/controllers/git-root-controller.js";
-import GitTabController from "../lib/controllers/git-tab-controller.js";
-import StagingView from "../lib/views/staging-view.js";
-import { createViewModel } from "./helpers/etch.js";
 
 const require = createRequire(import.meta.url);
 
@@ -26,7 +21,10 @@ describe("Git discard repository ownership", () => {
     gates,
     work,
     tabControllers,
-    stagingView;
+    stagingView,
+    GitTabController,
+    StagingView,
+    createViewModel;
   const sourceFile = (index) =>
     path.join(repositories[index].getWorkingDirectoryPath(), "same.txt");
   const prepareHistory = async () => {
@@ -103,6 +101,14 @@ describe("Git discard repository ownership", () => {
   }
 
   beforeEach(async () => {
+    // Another spec can unload Git Panel and clear its registered repository states.
+    // Resolve the constructors from the current module generation for each fixture.
+    const { default: Repository } = require("../lib/models/repository.js");
+    const { default: GitRootController } = require("../lib/controllers/git-root-controller.js");
+    ({ default: GitTabController } = require("../lib/controllers/git-tab-controller.js"));
+    ({ default: StagingView } = require("../lib/views/staging-view.js"));
+    ({ createViewModel } = require("./helpers/etch.js"));
+
     for (const name of ["openPath", "openExternal", "openApplication", "showItemInFolder"])
       spyOn(lumine.shell, name).and.resolveTo();
     temporaryRoot = await fs.realpath(os.tmpdir());
