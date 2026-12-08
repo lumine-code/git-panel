@@ -143,5 +143,19 @@ describe("Git Panel repository trust", () => {
     expect(path.normalize(main.getActiveRepository().getWorkingDirectoryPath())).toBe(childPath);
     expect((await lumine.repositories.discoverGitRepository(otherPath)).status).toBe("untrusted");
     expect(await fs.readFile(hostConfigPath, "utf8")).toBe(originalConfig);
+
+    // The worker retains the grant while the panel loads a new package generation.
+    const previousMain = main;
+    await lumine.packages.unloadPackage("git-panel", { serialize: false });
+    main = (await lumine.packages.startPackage("git-panel")).mainModule;
+    expect(main).not.toBe(previousMain);
+    await main.provideGitPanel().openGitTab();
+    await conditionPromise(
+      () => main.getActiveRepository()?.isPresent(),
+      "the reloaded Git Panel to load the approved repository",
+      12000,
+    );
+    expect(path.normalize(main.getActiveRepository().getWorkingDirectoryPath())).toBe(childPath);
+    expect(blocked()).toBeNull();
   }, 20000);
 });
