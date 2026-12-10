@@ -86,4 +86,24 @@ describe("Git Panel command availability", () => {
     context.path = null;
     expect(availability.fileChanges("unstaged", {})).toBe(false);
   });
+
+  it("captures the file line and pane at dispatch before invoking the lazy controller", () => {
+    const pane = {};
+    const editor = { getPath: () => "/project/file", getCursorBufferPosition: () => ({ row: 9 }) };
+    context = { repository, editor, path: editor.getPath() };
+    const invoke = jasmine.createSpy("invoke lazy Git controller");
+    loadRuntime.and.returnValue({ invokeGitController: invoke });
+    const event = { context: { documentPane: pane } };
+    commands["git-panel:view-unstaged-changes-for-current-file"].didDispatch(event);
+
+    expect(invoke).toHaveBeenCalledTimes(1);
+    const [method, sourceEvent, request] = invoke.calls.mostRecent().args;
+    expect(method).toBe("viewUnstagedChangesForCurrentFile");
+    expect(sourceEvent).toBe(event);
+    expect(request.editor).toBe(editor);
+    expect(request.pane).toBe(pane);
+    expect(request.path).toBe(editor.getPath());
+    expect(request.line).toBe(10);
+    expect(request.signal?.aborted).toBeFalse();
+  });
 });

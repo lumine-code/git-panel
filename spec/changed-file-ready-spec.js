@@ -1,5 +1,6 @@
 /** @babel */
 import path from "path";
+import fs from "fs/promises";
 import { Emitter } from "lumine";
 import PatchItem from "../lib/items/patch-item.js";
 import PatchDocument from "../lib/models/patch-document.js";
@@ -128,43 +129,139 @@ describe("native changed-file readiness and navigation", () => {
 });
 
 describe("current-file diff command guards", () => {
-  it("opens the dispatch target's file repository while another repository is pinned", async () => {
+  function fileCommand({ split = "none" } = {}) {
     const controller = Object.create(GitRootController.prototype);
     const workingDirectory = path.dirname(import.meta.filename);
+    let activeItem;
+    const pane = {
+      isDestroyed: () => false,
+      getActiveItem: () => activeItem,
+      activateItem: jasmine.createSpy("activate opened diff").and.callFake((item) => {
+        activeItem = item;
+      }),
+    };
     const editor = {
       getPath: () => import.meta.filename,
-      getCursorBufferPosition: () => ({ row: 4 }),
+      getCursorBufferPosition: jasmine.createSpy("source cursor").and.returnValue({ row: 4 }),
     };
+    activeItem = editor;
     const coreRepository = {
       getWorkingDirectory: () => workingDirectory,
       posixRelativePath: () => "selected.js",
     };
-    const event = { target: document.createElement("div") };
+    const event = { target: document.createElement("div"), context: { documentPane: pane } };
     const getContext = jasmine
       .createSpy("resolve dispatch context")
       .and.returnValue({ editor, repository: coreRepository });
     const patchView = {
-      getPatchLoadedPromise: async () => {},
+      getPatchLoadedPromise: jasmine.createSpy("wait for patch").and.resolveTo(),
       goToDiffLine: jasmine.createSpy("navigate"),
       focus: jasmine.createSpy("focus"),
     };
-    const open = jasmine
-      .createSpy("open targeted diff")
-      .and.resolveTo({ whenHydrated: async () => patchView });
+    const item = { whenHydrated: async () => patchView };
+    const open = jasmine.createSpy("open targeted diff").and.resolveTo(item);
+    const workspace = {
+      open,
+      getFocusedWindow: jasmine.createSpy("focused presentation").and.returnValue({}),
+      paneForItem: (candidate) => (candidate === item || candidate === editor ? pane : null),
+    };
     controller.quietlySelectItem = jasmine.createSpy("select in pinned panel");
     controller.props = {
       repositories: { getCommandContext: getContext },
       repository: { getWorkingDirectoryPath: () => "another-repository" },
-      workspace: { open, getActivePane: () => ({}) },
-      config: { get: () => "none" },
+      workspace,
+      config: { get: () => split },
     };
+    return {
+      controller,
+      editor,
+      event,
+      getContext,
+      open,
+      pane,
+      patchView,
+      workspace,
+      workingDirectory,
+    };
+  }
+
+  it("opens the dispatch target's file repository while another repository is pinned", async () => {
+    const { controller, event, getContext, open, pane, patchView, workingDirectory } =
+      fileCommand();
     await controller.viewChangesForCurrentFile("unstaged", event);
     expect(getContext).toHaveBeenCalledOnceWith(event, { scope: "file" });
     expect(open.calls.mostRecent().args[0]).toBe(
       PatchDocument.file(workingDirectory, "selected.js", "unstaged").getURI(),
     );
+    expect(open.calls.mostRecent().args[1].pane).toBe(pane);
     expect(controller.quietlySelectItem).not.toHaveBeenCalled();
     expect(patchView.goToDiffLine).toHaveBeenCalledOnceWith(5);
+    expect(patchView.focus).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the original pane and source line after resolving the path in a different presentation", async () => {
+    const { controller, editor, event, open, pane, patchView, workspace } = fileCommand();
+    const realpath = Promise.withResolvers();
+    spyOn(fs, "realpath").and.returnValue(realpath.promise);
+    const navigation = controller.viewChangesForCurrentFile("unstaged", event);
+    editor.getCursorBufferPosition.and.returnValue({ row: 19 });
+    workspace.getFocusedWindow.and.returnValue({});
+    realpath.resolve(import.meta.filename);
+    await navigation;
+
+    expect(open).toHaveBeenCalledTimes(1);
+    const [, options] = open.calls.mostRecent().args;
+    expect(options.pane).toBe(pane);
+    expect(options.activatePane).toBeFalse();
+    expect(options.activateItem).toBeFalse();
+    expect(pane.activateItem).not.toHaveBeenCalled();
+    expect(patchView.goToDiffLine).toHaveBeenCalledOnceWith(5);
+    expect(patchView.focus).not.toHaveBeenCalled();
+  });
+
+  it("retires an older same-pane command and passes a requested split to the workspace", async () => {
+    const { controller, editor, event, open, pane, patchView, workingDirectory } = fileCommand({
+      split: "down",
+    });
+    const olderPath = Promise.withResolvers();
+    spyOn(fs, "realpath").and.returnValues(
+      olderPath.promise,
+      Promise.resolve(import.meta.filename),
+    );
+    const older = controller.viewChangesForCurrentFile("unstaged", event);
+    editor.getCursorBufferPosition.and.returnValue({ row: 8 });
+    await controller.viewChangesForCurrentFile("staged", event);
+    olderPath.resolve(import.meta.filename);
+    await older;
+
+    expect(open).toHaveBeenCalledTimes(1);
+    const [uri, options] = open.calls.mostRecent().args;
+    expect(uri).toBe(PatchDocument.file(workingDirectory, "selected.js", "staged").getURI());
+    expect(options.pane).toBe(pane);
+    expect(options.split).toBe("down");
+    expect(options.pending).toBeTrue();
+    expect(options.signal?.aborted).toBeFalse();
+    expect(patchView.goToDiffLine).toHaveBeenCalledOnceWith(9);
+  });
+
+  it("drops late cursor and focus changes when the opened presentation loses focus during patch loading", async () => {
+    const { controller, event, pane, patchView, workspace } = fileCommand();
+    const loading = Promise.withResolvers();
+    const ready = Promise.withResolvers();
+    patchView.getPatchLoadedPromise.and.callFake(() => {
+      loading.resolve();
+      return ready.promise;
+    });
+    const navigation = controller.viewChangesForCurrentFile("unstaged", event);
+    await loading.promise;
+    expect(pane.activateItem).toHaveBeenCalledTimes(1);
+    workspace.getFocusedWindow.and.returnValue({});
+    ready.resolve();
+    await navigation;
+
+    expect(patchView.goToDiffLine).not.toHaveBeenCalled();
+    expect(patchView.focus).not.toHaveBeenCalled();
+    expect(controller.quietlySelectItem).not.toHaveBeenCalled();
   });
   it("handles a workspace without an active editor and explains unsaved files", async () => {
     let editor = null;
@@ -212,13 +309,19 @@ describe("current-file diff command guards", () => {
       },
     };
     await controller.viewChangesForCurrentFile("unstaged");
-    spyOn(controller, "viewChangesForCurrentFile").and.resolveTo();
+    const retry = spyOn(controller, "viewChangesForCurrentFile").and.resolveTo();
     await options.buttons[0].onDidClick();
     expect(controller.props.repositorySetup.openInitializeDialog).toHaveBeenCalledOnceWith({
       event: undefined,
       directoryPath: projectPath,
     });
-    expect(controller.viewChangesForCurrentFile).toHaveBeenCalledOnceWith("unstaged", undefined);
+    expect(retry).toHaveBeenCalledTimes(1);
+    const [stagingStatus, event, request] = retry.calls.mostRecent().args;
+    expect(stagingStatus).toBe("unstaged");
+    expect(event).toBeUndefined();
+    expect(request.path).toBe(import.meta.filename);
+    expect(request.repository.getWorkingDirectory()).toBe(projectPath);
+    expect(request.signal?.aborted).toBeFalse();
     expect(notification.dismiss).toHaveBeenCalled();
   });
 
