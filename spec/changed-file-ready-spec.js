@@ -133,9 +133,17 @@ describe("current-file diff command guards", () => {
     const controller = Object.create(GitRootController.prototype);
     const workingDirectory = path.dirname(import.meta.filename);
     let activeItem;
+    let pendingItem;
+    const pendingEvents = new Emitter();
     const pane = {
       isDestroyed: () => false,
       getActiveItem: () => activeItem,
+      getPendingItem: () => pendingItem,
+      setPendingItem(item) {
+        pendingItem = item;
+        pendingEvents.emit("pending", item);
+      },
+      onItemDidBecomePendingState: (callback) => pendingEvents.on("pending", callback),
       activateItem: jasmine.createSpy("activate opened diff").and.callFake((item) => {
         activeItem = item;
       }),
@@ -177,8 +185,10 @@ describe("current-file diff command guards", () => {
       editor,
       event,
       getContext,
+      item,
       open,
       pane,
+      pendingEvents,
       patchView,
       workspace,
       workingDirectory,
@@ -217,6 +227,67 @@ describe("current-file diff command guards", () => {
     expect(pane.activateItem).not.toHaveBeenCalled();
     expect(patchView.goToDiffLine).toHaveBeenCalledOnceWith(5);
     expect(patchView.focus).not.toHaveBeenCalled();
+  });
+
+  it("does not replace a newer pending editor in the original pane after resolving the source path", async () => {
+    const { controller, event, open, pane, patchView, workspace } = fileCommand();
+    const pathRead = Promise.withResolvers();
+    spyOn(fs, "realpath").and.returnValue(pathRead.promise);
+    const navigation = controller.viewChangesForCurrentFile("unstaged", event);
+    const newer = { getURI: () => "unrelated-preview" };
+    pane.setPendingItem(newer);
+    workspace.getFocusedWindow.and.returnValue({});
+
+    pathRead.resolve(import.meta.filename);
+    await navigation;
+
+    expect(open).not.toHaveBeenCalled();
+    expect(pane.getPendingItem()).toBe(newer);
+    expect(patchView.focus).not.toHaveBeenCalled();
+  });
+
+  it("cancels the native open if an unrelated pending editor appears before it resolves", async () => {
+    const { controller, event, item, open, pane, patchView, pendingEvents } = fileCommand();
+    const entered = Promise.withResolvers();
+    const opening = Promise.withResolvers();
+    open.and.callFake((_uri, { signal }) => {
+      entered.resolve(signal);
+      return opening.promise;
+    });
+    const navigation = controller.viewChangesForCurrentFile("unstaged", event);
+    try {
+      const signal = await Promise.race([
+        entered.promise,
+        navigation.then(() => {
+          throw new Error("Diff navigation did not enter the delayed workspace open.");
+        }),
+      ]);
+      const newer = { getURI: () => "new-preview" };
+      pane.setPendingItem(newer);
+      expect(signal.aborted).toBe(true);
+
+      opening.resolve(item);
+      await navigation;
+
+      expect(pane.getPendingItem()).toBe(newer);
+      expect(pendingEvents.listenerCountForEventName("pending")).toBe(0);
+      expect(patchView.goToDiffLine).not.toHaveBeenCalled();
+      expect(patchView.focus).not.toHaveBeenCalled();
+    } finally {
+      opening.resolve();
+      await Promise.allSettled([navigation]);
+    }
+  });
+
+  it("allows the focused diff command to replace its own source preview", async () => {
+    const { controller, editor, event, open, pane, patchView } = fileCommand();
+    pane.setPendingItem(editor);
+
+    await controller.viewChangesForCurrentFile("unstaged", event);
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(patchView.goToDiffLine).toHaveBeenCalledOnceWith(5);
+    expect(patchView.focus).toHaveBeenCalledTimes(1);
   });
 
   it("retires an older same-pane command and passes a requested split to the workspace", async () => {
