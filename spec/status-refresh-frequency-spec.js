@@ -1,11 +1,14 @@
 /** @babel */
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "path";
 import { Disposable, GitRepository } from "lumine";
 
 import GitPackage from "../lib/git-package.js";
 import GitShellOutStrategy from "../lib/git-shell-out-strategy.js";
 import Repository from "../lib/models/repository.js";
-import { createRepoSym } from "../lib/models/workdir-context.js";
+import WorkdirContext, { createRepoSym } from "../lib/models/workdir-context.js";
 
 async function flush() {
   for (let pass = 0; pass < 30; pass++) await Promise.resolve();
@@ -263,5 +266,93 @@ describe("status refresh frequency", () => {
 
     expect(snapshots.length).toBe(1);
     expect(snapshots[0]).toEqual(jasmine.objectContaining({ status: true, refs: true }));
+  });
+});
+
+describe("shared project worktree updates", () => {
+  function removeFixture(directory, temporary) {
+    const resolved = fs.realpathSync.native(directory);
+    if (
+      path.dirname(resolved) !== temporary ||
+      !path.basename(resolved).startsWith("git-panel-worktree-update-")
+    )
+      throw new Error("Unsafe Git worktree fixture cleanup");
+    fs.rmSync(resolved, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  }
+
+  it("refreshes a patch with unchanged porcelain and resumes raw observation when coverage ends", async () => {
+    jasmine.useRealClock();
+    const temporary = fs.realpathSync.native(os.tmpdir());
+    const directory = fs.realpathSync.native(
+      fs.mkdtempSync(path.join(temporary, "git-panel-worktree-update-")),
+    );
+    const tracked = path.join(directory, "tracked.txt");
+    const run = (...args) =>
+      execFileSync("git", ["-C", directory, ...args], { windowsHide: true, stdio: "ignore" });
+    const roots = lumine.project.getPaths();
+    let context, lease, core;
+    try {
+      run("init", "--initial-branch=main");
+      fs.writeFileSync(tracked, "base\n");
+      run("add", "tracked.txt");
+      run(
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=fixture@example.invalid",
+        "commit",
+        "-m",
+        "base",
+      );
+      fs.writeFileSync(tracked, "first dirty content\n");
+      lumine.project.setPaths([directory]);
+      await lumine.project.getWatcherPromise(directory);
+      core = await lumine.repositories.resolveForPath(directory);
+      context = new WorkdirContext(directory, { workspace: lumine.workspace });
+      spyOn(context, "useWorkspaceChangeObserver").and.returnValue(false);
+      lease = context.retainObservation();
+      await lease.ready;
+      const updates = context.observation.projectWorktreeUpdates;
+      expect(await updates.ready).toBeTrue();
+      expect(updates.covers({ action: "updated", path: tracked })).toBeTrue();
+      expect(
+        updates.covers({ action: "updated", path: path.join(directory, ".git", "MERGE_HEAD") }),
+      ).toBeFalse();
+      expect(
+        updates.covers({ action: "renamed", path: tracked, oldPath: tracked + ".old" }),
+      ).toBeFalse();
+
+      const model = context.getRepository();
+      const initialSnapshot = core.getStatusSnapshot();
+      const initial = await model.getFilePatchForPath("tracked.txt");
+      expect(initial.getBuffer().getText()).toContain("first dirty content");
+      const shared = spyOn(model, "observeWorktreeUpdates").and.callThrough();
+      const raw = spyOn(model, "observeFilesystemChange").and.callThrough();
+      const rawForTracked = () =>
+        raw.calls.allArgs().some(([events]) => events.some((event) => event.path === tracked));
+      fs.writeFileSync(tracked, "shared dirty content\n");
+      await globalThis.conditionPromise(() => shared.calls.any(), "the shared Git worktree update");
+      const [paths, statusRefresh] = shared.calls.mostRecent().args;
+      expect(paths).toEqual(["tracked.txt"]);
+      await statusRefresh;
+      expect(core.getStatusSnapshot()).toBe(initialSnapshot);
+      expect(rawForTracked()).toBeFalse();
+      const refreshed = await model.getFilePatchForPath("tracked.txt");
+      expect(refreshed.getBuffer().getText()).toContain("shared dirty content");
+
+      lumine.project.removePath(directory);
+      expect(updates.covers({ action: "updated", path: tracked })).toBeFalse();
+      fs.writeFileSync(tracked, "fallback dirty content\n");
+      await globalThis.conditionPromise(rawForTracked, "the fallback Git worktree update");
+      const fallback = await model.getFilePatchForPath("tracked.txt");
+      expect(fallback.getBuffer().getText()).toContain("fallback dirty content");
+    } finally {
+      lease?.dispose();
+      await context?.destroy();
+      lumine.project.setPaths(roots);
+      if (core) lumine.repositories.forget(core);
+      await lumine.fileWatchClient.settlePendingTeardown();
+      removeFixture(directory, temporary);
+    }
   });
 });
