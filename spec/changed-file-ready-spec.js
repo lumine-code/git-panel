@@ -160,7 +160,7 @@ describe("current-file diff command guards", () => {
     const event = { target: document.createElement("div"), context: { documentPane: pane } };
     const getContext = jasmine
       .createSpy("resolve dispatch context")
-      .and.returnValue({ editor, repository: coreRepository });
+      .and.returnValue({ editor, path: editor.getPath(), repository: coreRepository });
     const patchView = {
       getPatchLoadedPromise: jasmine.createSpy("wait for patch").and.resolveTo(),
       goToDiffLine: jasmine.createSpy("navigate"),
@@ -340,7 +340,9 @@ describe("current-file diff command guards", () => {
     const warning = jasmine.createSpy("unsaved file warning");
     controller.props = {
       workspace: { getActiveTextEditor: () => editor },
-      repositories: { getCommandContext: () => ({ editor, repository: null }) },
+      repositories: {
+        getCommandContext: () => ({ editor, path: editor?.getPath() ?? null, repository: null }),
+      },
       notificationManager: { addWarning: warning },
     };
     await controller.viewChangesForCurrentFile("unstaged");
@@ -360,6 +362,7 @@ describe("current-file diff command guards", () => {
       repositories: {
         getCommandContext: () => ({
           editor: { getPath: () => import.meta.filename },
+          path: import.meta.filename,
           repository: null,
         }),
         getForPath: () => null,
@@ -403,6 +406,7 @@ describe("current-file diff command guards", () => {
       repositories: {
         getCommandContext: () => ({
           editor: { getPath: () => import.meta.filename },
+          path: import.meta.filename,
           repository: null,
         }),
         getForPath: () => null,

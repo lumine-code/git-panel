@@ -106,4 +106,49 @@ describe("Git Panel command availability", () => {
     expect(request.line).toBe(10);
     expect(request.signal?.aborted).toBeFalse();
   });
+
+  it("uses the same Core-selected backing file for notebook availability and diff requests", () => {
+    registerRepository();
+    entry = { unstaged: true };
+    const pane = {};
+    const notebook = {};
+    const file = "/project/book.ipynb";
+    const fileEditor = { getPath: () => file };
+    const embeddedEditor = { getPath: () => "/project/cell.py" };
+    const event = {
+      target: { closest: () => ({ getModel: () => embeddedEditor }) },
+      context: { documentPane: pane, documentItem: notebook, fileEditor, embeddedEditor },
+    };
+    const resolveForPath = spyOn(lumine.repositories, "getForPath").and.callFake((candidate) =>
+      candidate === file ? repository : null,
+    );
+    lumine.repositories.getCommandContext.and.callThrough();
+
+    expect(availability.fileChanges("unstaged", event)).toBeTrue();
+    const request = availability.captureFileDiffRequest(
+      event,
+      lumine.workspace,
+      lumine.repositories,
+    );
+    expect(request.editor).toBe(fileEditor);
+    expect(request.repository).toBe(repository);
+    expect(request.path).toBe(file);
+    expect(request.pane).toBe(pane);
+    expect(request.sourceItem).toBe(notebook);
+    expect(lumine.repositories.getCommandContext.calls.allArgs()).toEqual([
+      [event, { scope: "file" }],
+      [event, { scope: "file" }],
+    ]);
+    expect(resolveForPath.calls.allArgs()).toEqual([[file], [file]]);
+
+    const withoutBackingFile = { ...event, context: { embeddedEditor } };
+    expect(availability.fileChanges("unstaged", withoutBackingFile)).toBeFalse();
+    expect(
+      availability.captureFileDiffRequest(
+        withoutBackingFile,
+        lumine.workspace,
+        lumine.repositories,
+      ),
+    ).toBeNull();
+  });
 });
