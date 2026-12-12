@@ -204,13 +204,11 @@ describe("status refresh frequency", () => {
         return new Disposable();
       },
       onDidReload: () => new Disposable(),
-      onDidDestroy: () => new Disposable(),
     };
     await observe({
       workspace: {
-        observeTextEditors(callback) {
-          callback({ getBuffer: () => buffer });
-          return new Disposable();
+        observeTextEditorBuffers(callback) {
+          return callback(buffer);
         },
       },
     });

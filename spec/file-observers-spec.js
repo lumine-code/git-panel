@@ -3,7 +3,7 @@ import fs from "fs";
 import externalGit from "./helpers/external-git.js";
 import os from "os";
 import path from "path";
-import { Disposable } from "lumine";
+import { Disposable, Emitter } from "lumine";
 import FileSystemChangeObserver from "../lib/models/file-system-change-observer.js";
 import WorkspaceChangeObserver from "../lib/models/workspace-change-observer.js";
 import Repository from "../lib/models/repository.js";
@@ -301,7 +301,7 @@ describe("workspace observation for repository state", () => {
   beforeEach(() => {
     workingDirectory = path.join(os.tmpdir(), "git-workspace-observer-repo");
     gitDirectory = path.join(workingDirectory, ".git");
-    observer = new WorkspaceChangeObserver(null, null, {
+    observer = new WorkspaceChangeObserver(new EventTarget(), lumine.workspace, {
       getWorkingDirectoryPath: () => workingDirectory,
       getGitDirectoryPath: () => gitDirectory,
     });
@@ -313,30 +313,20 @@ describe("workspace observation for repository state", () => {
 
   function observeBuffer(initialPath) {
     let filePath = initialPath;
-    const callbacks = {};
-    const buffer = {
+    const events = new Emitter();
+    const subscription = observer.observeBuffer({
       getPath: () => filePath,
-      onDidSave: (callback) => {
-        callbacks.save = callback;
-        return new Disposable();
-      },
-      onDidReload: (callback) => {
-        callbacks.reload = callback;
-        return new Disposable();
-      },
-      onDidDestroy: (callback) => {
-        callbacks.destroy = callback;
-        return new Disposable();
-      },
-    };
-    observer.observeTextEditor({ getBuffer: () => buffer });
+      onDidSave: (callback) => events.on("save", callback),
+      onDidReload: (callback) => events.on("reload", callback),
+    });
+    observer.disposables.add(subscription);
     return {
       save: (newPath = filePath) => {
         filePath = newPath;
-        callbacks.save();
+        events.emit("save");
       },
-      reload: () => callbacks.reload(),
-      destroy: () => callbacks.destroy(),
+      reload: () => events.emit("reload"),
+      destroy: () => subscription.dispose(),
     };
   }
 
@@ -417,6 +407,59 @@ describe("workspace observation for repository state", () => {
     expect(observer.activeRepositoryContainsPath(null)).toBe(false);
   });
 
+  it("reports the final path once when the last editor closes a retained buffer", async () => {
+    const first = await lumine.workspace.open();
+    const buffer = first.getBuffer().retain();
+    const second = first.copy();
+    lumine.workspace.paneForItem(first).splitRight({ items: [second] });
+    const oldPath = path.join(workingDirectory, "first.txt");
+    const newPath = path.join(workingDirectory, "renamed.txt");
+    const getPath = spyOn(buffer, "getPath").and.returnValue(oldPath);
+    const changed = jasmine.createSpy("changed");
+    observer.onDidChange(changed);
+    spyOn(observer, "watchActiveRepositoryGitDirectory").and.resolveTo();
+    const observe = spyOn(observer, "observeBuffer").and.callThrough();
+    let reopened;
+    try {
+      await observer.start();
+      const subscriptions = () => observe.calls.all().filter(({ args }) => args[0] === buffer);
+      expect(subscriptions()).toHaveSize(1);
+      const lease = subscriptions()[0].returnValue;
+      first.destroy();
+      expect(lease.disposed).toBeFalse();
+      expect(changed).not.toHaveBeenCalled();
+
+      getPath.and.returnValue(newPath);
+      second.destroy();
+      expect(buffer.isDestroyed()).toBeFalse();
+      expect(lease.disposed).toBeTrue();
+      expect(changed).toHaveBeenCalledOnceWith([{ action: "renamed", path: newPath, oldPath }]);
+
+      reopened = lumine.workspace.buildTextEditor({ buffer });
+      lumine.workspace.getActivePane().addItem(reopened);
+      expect(subscriptions()).toHaveSize(2);
+      reopened.destroy();
+      expect(changed).toHaveBeenCalledTimes(2);
+      expect(changed.calls.mostRecent().args).toEqual([[{ action: "modified", path: newPath }]]);
+    } finally {
+      reopened?.destroy();
+      first.destroy();
+      second.destroy();
+      buffer.release();
+    }
+    expect(changed).toHaveBeenCalledTimes(2);
+  });
+
+  it("releases the buffer silently when the repository observer stops", async () => {
+    const report = spyOn(observer, "didChange");
+    const buffer = observeBuffer(path.join(workingDirectory, "file.txt"));
+    await observer.destroy();
+    buffer.save();
+    buffer.reload();
+    buffer.destroy();
+    expect(report).not.toHaveBeenCalled();
+  });
+
   it("does not invalidate a repository for saves in a sibling with a shared name prefix", () => {
     const changed = jasmine.createSpy("changed");
     observer.onDidChange(changed);
@@ -457,6 +500,7 @@ describe("workspace observation for repository state", () => {
   it("reports the prior repository path when a buffer loses its path", () => {
     const oldPath = path.join(workingDirectory, "file.txt");
     const changed = jasmine.createSpy("changed");
+    spyOn(observer.logger, "isEnabled").and.returnValue(true);
     observer.onDidChange(changed);
     const buffer = observeBuffer(oldPath);
 
