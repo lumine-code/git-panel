@@ -325,6 +325,8 @@ describe("pending patch pane item reuse", () => {
     expect(changedTitle).toHaveBeenCalledTimes(1);
     expect(pane.itemForURI(nextURI)).toBe(item);
     expect(pane.itemForURI(uriFor("one.txt"))).toBeFalsy();
+    expect(lumine.workspace.getPaneItemForURI(nextURI)).toBe(item);
+    expect(lumine.workspace.getPaneItemForURI(uriFor("one.txt"))).toBeUndefined();
     expect(pane.getPendingItem()).toBe(item);
     expect(pool.retain).toHaveBeenCalledTimes(1);
 

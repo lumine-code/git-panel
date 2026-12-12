@@ -30,6 +30,30 @@ function createView() {
 }
 
 describe("Git PaneItemHost", () => {
+  it("publishes a resolved URI once during hydration and keeps it for direct retargeting", () => {
+    const host = PaneItemHost.create("example", { uri: "example://restored" });
+    const changed = jasmine.createSpy("URI changed");
+    const title = jasmine.createSpy("title changed");
+    const icon = jasmine.createSpy("icon changed");
+    host.onDidChangeURI(changed);
+    host.onDidChangeTitle(title);
+    host.onDidChangeIcon(icon);
+    try {
+      host.hydrate({ ...createView(), getURI: () => "example://resolved" });
+      expect(changed).toHaveBeenCalledOnceWith({
+        oldURI: "example://restored",
+        newURI: "example://resolved",
+      });
+      expect(title).toHaveBeenCalledTimes(1);
+      expect(icon).toHaveBeenCalledTimes(1);
+      host.setURI("example://next");
+      expect(host.getURI()).toBe("example://next");
+      expect(host.getPaneItemRevision()).toBe(2);
+    } finally {
+      host.destroy();
+    }
+  });
+
   it("copies current view state and forwards cancellation without requiring hydration", () => {
     const copies = [];
     const factory = jasmine.createSpy("copy factory").and.callFake(({ uri, deserialized }) => {

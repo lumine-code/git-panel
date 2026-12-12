@@ -54,7 +54,7 @@ describe("git-panel lazy bootstrap", () => {
         workspace: {
           addOpener() {return new api.Disposable();},
           onDidAddPaneItem() {return new api.Disposable();},
-          paneForURI() {return null;},
+          getPaneItemForURI() {return undefined;},
         },
       };
       const main = require(${JSON.stringify(path.join(root, "lib/index.js"))});

@@ -1,24 +1,11 @@
 /** @babel */
-import "../lib/index.js";
 import fs from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import os from "node:os";
-import Repository from "../lib/models/repository.js";
-import GitTabController from "../lib/controllers/git-tab-controller.js";
-import CommitController from "../lib/controllers/commit-controller.js";
-import CommitView from "../lib/views/commit-view.js";
-import PatchItem from "../lib/items/patch-item.js";
-import GitPackage from "../lib/git-package.js";
-import PatchDocument from "../lib/models/patch-document.js";
-import Commit from "../lib/models/commit.js";
 import { Emitter } from "lumine";
-import { buildFilePatch } from "../lib/models/patch/index.js";
-import {
-  getPatchPaneItems,
-  destroyPatchPaneItems,
-  destroyEmptyPatchPaneItems,
-} from "../lib/helpers.js";
-import { createViewModel, flushViews } from "./helpers/etch.js";
+
+const require = createRequire(import.meta.url);
 
 const deferred = () => {
   let resolve;
@@ -30,7 +17,17 @@ const deferred = () => {
 
 describe("Commit preparation against current native Git context", () => {
   let scratch, temporaryRoot, core, repositories, tab, controller, view, gate, entered, work;
+  let flushViews;
   beforeEach(async () => {
+    // Lifecycle specs can retire the module graph after discovery. Loading,
+    // Present and Destroyed must all register with the same State constructor.
+    const { default: Repository } = require("../lib/models/repository.js");
+    const { default: GitTabController } = require("../lib/controllers/git-tab-controller.js");
+    const { default: CommitController } = require("../lib/controllers/commit-controller.js");
+    const { default: CommitView } = require("../lib/views/commit-view.js");
+    const etch = require("./helpers/etch.js");
+    const { createViewModel } = etch;
+    flushViews = etch.flushViews;
     for (const name of ["openPath", "openExternal", "openApplication", "showItemInFolder"])
       spyOn(lumine.shell, name).and.resolveTo();
     temporaryRoot = await fs.realpath(os.tmpdir());
@@ -157,7 +154,13 @@ describe("Commit preparation against current native Git context", () => {
 
 describe("Patch cleanup against current native pane items", () => {
   let items, patches, emitters;
+  let getPatchPaneItems, destroyPatchPaneItems, destroyEmptyPatchPaneItems;
   beforeEach(() => {
+    ({
+      getPatchPaneItems,
+      destroyPatchPaneItems,
+      destroyEmptyPatchPaneItems,
+    } = require("../lib/helpers.js"));
     items = [];
     patches = [];
     emitters = [];
@@ -175,6 +178,12 @@ describe("Patch cleanup against current native pane items", () => {
     kind = "file",
     directory = path.join(lumine.getConfigDirPath(), "native-patch"),
   } = {}) {
+    const { default: PatchItem } = require("../lib/items/patch-item.js");
+    const { default: GitPackage } = require("../lib/git-package.js");
+    const { default: PatchDocument } = require("../lib/models/patch-document.js");
+    const { default: Commit } = require("../lib/models/commit.js");
+    const { buildFilePatch } = require("../lib/models/patch/index.js");
+    const { flushViews } = require("./helpers/etch.js");
     const emitter = new Emitter();
     emitters.push(emitter);
     const patch = buildFilePatch(
