@@ -8,6 +8,7 @@ import { Readable } from "stream";
 import Conflict from "../lib/models/conflicts/conflict.js";
 import { ConflictParser } from "../lib/models/conflicts/parser/index.js";
 import { EditorAdapter } from "../lib/models/conflicts/parser/adapter.js";
+import { textSource } from "../lib/text-source.js";
 import Repository, { hasMergeMarkers } from "../lib/models/repository.js";
 
 describe("scanning a file for merge markers", () => {
@@ -139,12 +140,39 @@ describe("conflict parsing", () => {
     }
   });
 
+  it("truncates long banner labels without splitting a UTF-16 pair or reading whole rows", () => {
+    const editor = lumine.workspace.buildTextEditor();
+    const layer = editor.addMarkerLayer({ persistent: false });
+    const prefix = "a".repeat(255);
+    const exact = "b".repeat(254) + "😀";
+    try {
+      editor.setText(
+        [
+          `${marker("<", 11)} ${prefix}😀${"x".repeat(100000)}`,
+          "ours",
+          marker("=", 11),
+          "theirs",
+          `${marker(">", 11)} ${exact}`,
+        ].join("\r\n"),
+      );
+      const buffer = editor.getBuffer();
+      const wholeRow = spyOn(buffer, "lineForRow").and.callThrough();
+      const wholeFile = spyOn(buffer, "getText").and.callThrough();
+      const [conflict] = Conflict.allFromEditor(editor, layer, false);
+      const [ours, theirs] = conflict.getSides();
+      expect(ours.banner.description).toBe(prefix + "…");
+      expect(theirs.banner.description).toBe(exact);
+      expect(ours.isBannerModified()).toBeFalse();
+      expect(wholeRow).not.toHaveBeenCalled();
+      expect(wholeFile).not.toHaveBeenCalled();
+    } finally {
+      layer.destroy();
+      editor.destroy();
+    }
+  });
+
   it("parses editor conflicts with Git's configured marker width", () => {
-    const lines = conflictText(12).trimEnd().split("\n");
-    const editor = {
-      lineTextForBufferRow: (row) => lines[row],
-      getLastBufferRow: () => lines.length - 1,
-    };
+    const source = textSource(conflictText(12).trimEnd().replaceAll("\n", "\r\n"));
     const visitor = {
       visitOurSide: jasmine.createSpy("visitOurSide"),
       visitBaseSide: jasmine.createSpy("visitBaseSide"),
@@ -152,11 +180,19 @@ describe("conflict parsing", () => {
       visitTheirSide: jasmine.createSpy("visitTheirSide"),
     };
 
-    const result = new ConflictParser(new EditorAdapter(editor, 0), visitor, false, 12).parse();
+    const result = new ConflictParser(new EditorAdapter(source, 0), visitor, false, 12).parse();
 
     expect(result.wasSuccessful()).toBe(true);
     expect(visitor.visitOurSide).toHaveBeenCalled();
     expect(visitor.visitTheirSide).toHaveBeenCalled();
+  });
+
+  it("scans long conflict bodies from one snapshot and stops at a final separator", () => {
+    const source = textSource("<<<<<<< HEAD\n" + "ordinary body row\n".repeat(10000) + "=======");
+    const buffer = { getTextSnapshot: jasmine.createSpy("snapshot").and.returnValue(source) };
+    const editor = { getBuffer: () => buffer };
+    expect(Conflict.allFromEditor(editor, null, false)).toEqual([]);
+    expect(buffer.getTextSnapshot).toHaveBeenCalledTimes(1);
   });
 
   it("counts conflicts independently of stream chunk boundaries", async () => {

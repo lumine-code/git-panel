@@ -75,6 +75,20 @@ describe("bounded detailed word highlighting", () => {
     expect(model.toString()).toBe(raw);
   });
 
+  it("checks long blank replacements against an empty line without reading either string", () => {
+    const spaces = "\t \u00a0".repeat(60000);
+    const model = build(replacement(["", spaces], [spaces, ""]));
+    const buffer = model.getBuffer();
+    const read = spyOn(buffer, "lineForRow").and.throwError("Unexpected line read");
+    const stats = populateBoundedWordDiffs(
+      model.getPatchBuffer(),
+      model.getFilePatches()[0].getHunks(),
+      { clock: () => 0 },
+    );
+    expect(stats.unchangedPairs).toBe(2);
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it("uses a monotonic total budget and reports all remaining uncomputed pairs", () => {
     const model = build(replacement(Array(30).fill("before"), Array(30).fill("after")));
     const hunks = model.getFilePatches()[0].getHunks();

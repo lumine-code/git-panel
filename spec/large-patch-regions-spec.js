@@ -3,6 +3,7 @@ import { Range } from "lumine";
 import { populateBoundedWordDiffs } from "../lib/models/patch/word-diff.js";
 import MultiFilePatch from "../lib/models/patch/multi-file-patch.js";
 import PatchBuffer from "../lib/models/patch/patch-buffer.js";
+import { Addition, Deletion } from "../lib/models/patch/region.js";
 import MultiFilePatchView from "../lib/views/multi-file-patch-view.js";
 
 const ROW_COUNT = 200000;
@@ -10,17 +11,17 @@ const largeRows = () => Array.from({ length: ROW_COUNT }, (_, index) => index);
 
 describe("large patch regions without variadic argument limits", () => {
   it("reports the entire deletion/addition pair when the detail budget is already exhausted", () => {
-    const rows = largeRows();
+    const removed = new Deletion({ getRange: () => new Range([0, 0], [ROW_COUNT - 1, 0]) });
+    const added = new Addition({
+      getRange: () => new Range([ROW_COUNT, 0], [2 * ROW_COUNT - 1, 0]),
+    });
+    spyOn(removed, "getBufferRows").and.throwError("Expanded all deleted rows");
+    spyOn(added, "getBufferRows").and.throwError("Expanded all added rows");
     const lineForRow = jasmine.createSpy("unneeded line read");
     const clear = jasmine.createSpy("clear word markers");
     const buffer = { batchMarkerLayerUpdates: (callback) => callback(), lineForRow };
     const patchBuffer = { getBuffer: () => buffer, getLayer: () => ({ clear }) };
-    const hunk = {
-      getRegions: () => [
-        { isDeletion: () => true, getBufferRows: () => rows },
-        { isDeletion: () => false, isAddition: () => true, getBufferRows: () => rows },
-      ],
-    };
+    const hunk = { getRegions: () => [removed, added] };
     const stats = populateBoundedWordDiffs(patchBuffer, [hunk], {
       clock: () => 0,
       populationBudgetMs: 0,
