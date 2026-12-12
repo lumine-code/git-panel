@@ -2,7 +2,7 @@
 /** @jsx h */
 import path from "node:path";
 import { Emitter } from "lumine";
-import { h, flushViews, createViewHost } from "./helpers/etch.js";
+import { h, flushViews, createViewHost, createViewModel } from "./helpers/etch.js";
 
 import RepositoryConflictController from "../lib/controllers/repository-conflict-controller.js";
 import ResolutionProgress from "../lib/models/conflicts/resolution-progress.js";
@@ -57,7 +57,7 @@ describe("RepositoryConflictController", () => {
   function openEditor(directory) {
     const editor = lumine.workspace.buildTextEditor();
     editors.push(editor);
-    spyOn(editor, "getPath").and.returnValue(path.join(directory, conflict.filePath));
+    editor.getBuffer().setPath(path.join(directory, conflict.filePath));
     editor.setGrammar(lumine.grammars.grammarForId("text.plain"));
     editor.setText(conflictText);
     lumine.workspace.getActivePane().addItem(editor);
@@ -77,6 +77,51 @@ describe("RepositoryConflictController", () => {
       ),
     );
   }
+
+  it("looks up each distinct conflict once without scanning every editor", async () => {
+    const repository = makeRepository(path.resolve("repository"));
+    repository.getMergeConflicts.and.resolveTo([
+      ...Array(200).fill(conflict),
+      { filePath: "other.txt" },
+    ]);
+    const lookup = jasmine.createSpy("lookup").and.returnValue([]);
+    const controller = createViewModel(RepositoryConflictController, {
+      repository,
+      workspace: { getTextEditorsForPath: lookup },
+      config: lumine.config,
+    });
+    controller.renderWithData(await controller.fetchData(repository));
+    expect(lookup).toHaveBeenCalledTimes(2);
+    await controller.destroy();
+  });
+
+  it("refreshes only affected paths and retires the original conflict after a rename", async () => {
+    const directory = path.resolve("repository-a");
+    const repository = makeRepository(directory);
+    const editor = openEditor(directory);
+    const original = editor.getPath();
+    const addLayer = spyOn(editor, "addMarkerLayer").and.callThrough();
+    const release = spyOn(progress, "clearBuffer").and.callThrough();
+    await select(repository);
+    const layer = addLayer.calls.mostRecent().returnValue;
+    const render = spyOn(
+      RepositoryConflictController.prototype,
+      "renderWithData",
+    ).and.callThrough();
+    await flushViews(async () => {
+      const unrelated = openEditor(path.resolve("repository-b"));
+      unrelated.getBuffer().setPath(path.resolve("repository-b", "unrelated.txt"));
+      unrelated.destroy();
+    });
+    expect(render).not.toHaveBeenCalled();
+
+    await flushViews(async () => editor.getBuffer().setPath(path.join(directory, "moved.txt")));
+    expect(layer.isDestroyed()).toBeTrue();
+    expect(release).toHaveBeenCalledWith(original);
+    await flushViews(async () => editor.getBuffer().setPath(original));
+    expect(addLayer).toHaveBeenCalledTimes(2);
+    expect(addLayer.calls.mostRecent().returnValue.isDestroyed()).toBeFalse();
+  });
 
   it("only mounts conflict controls from the selected repository's accepted paths", async () => {
     const editorA = openEditor(path.resolve("repository-a"));

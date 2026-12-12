@@ -5,6 +5,24 @@ import path from "path";
 import GitRootController from "../lib/controllers/git-root-controller.js";
 import PatchDocument from "../lib/models/patch-document.js";
 
+describe("GitRootController unsaved changes", () => {
+  it("checks only requested paths and protects edits in any view of the same file", () => {
+    const directory = path.resolve("worktree");
+    const dirty = { getFileState: () => "modified" };
+    const clean = { getFileState: () => "unmodified" };
+    const lookup = jasmine.createSpy("lookup").and.returnValues([dirty, clean], []);
+    const controller = Object.create(GitRootController.prototype);
+    controller.props = { workspace: { getTextEditorsForPath: lookup } };
+    expect(controller.getUnsavedFiles(["dirty.txt", "closed.txt"], directory)).toEqual([
+      "dirty.txt",
+    ]);
+    expect(lookup.calls.allArgs()).toEqual([
+      [path.join(directory, "dirty.txt"), { exact: true }],
+      [path.join(directory, "closed.txt"), { exact: true }],
+    ]);
+  });
+});
+
 describe("GitRootController conflict recounting", () => {
   function buildRecountController() {
     const controller = Object.create(GitRootController.prototype);
