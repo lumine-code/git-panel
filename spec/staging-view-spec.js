@@ -96,4 +96,29 @@ describe("native staging list updates", () => {
     expect(view.state.selection.getHeadItem()).toBe(changes[1]);
     await view.destroy();
   });
+
+  it("replays only the latest context menu and cancels pending work on destruction", async () => {
+    const changes = await createView(3);
+    const contextMenu = (index) =>
+      view.contextMenuOnItem(
+        {
+          target: view.listElementsByItem.get(changes[index]),
+          type: "contextmenu",
+          clientX: index,
+          stopPropagation() {},
+        },
+        changes[index],
+      );
+    const menu = jasmine.createSpy("list context menu");
+    view.listElementsByItem.get(changes[1]).parentNode.addEventListener("contextmenu", menu);
+    await contextMenu(1);
+    await contextMenu(2);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(menu).toHaveBeenCalledTimes(1);
+    expect(menu.calls.first().args[0].clientX).toBe(2);
+    await contextMenu(1);
+    expect(view.contextMenuFrame.pending).toBeTrue();
+    await view.destroy();
+    expect(view.contextMenuFrame.pending).toBeFalse();
+  });
 });

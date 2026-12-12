@@ -10,7 +10,7 @@ import { nullBranch } from "../lib/models/branch.js";
 import { nullCommit } from "../lib/models/commit.js";
 import { nullOperationStates } from "../lib/models/operation-states.js";
 import ResolutionProgress from "../lib/models/conflicts/resolution-progress.js";
-import { flushViews } from "./helpers/etch.js";
+import { createViewModel, flushViews } from "./helpers/etch.js";
 
 describe("Git tab initial repository loading", () => {
   let view;
@@ -213,6 +213,34 @@ describe("Git tab initial repository loading", () => {
     expect(replacement.openCloneDialog).toHaveBeenCalledTimes(1);
     expect(provider.openInitializeDialog).not.toHaveBeenCalled();
     expect(provider.openCloneDialog).not.toHaveBeenCalled();
+  });
+
+  it("checks focus once in the owning document and retires the check with the tab", async () => {
+    const owner = {
+      requestAnimationFrame: jasmine.createSpy("request frame").and.returnValue(0),
+      cancelAnimationFrame: jasmine.createSpy("cancel frame"),
+    };
+    const button = {};
+    const root = {
+      ownerDocument: { defaultView: owner, activeElement: button },
+      contains: (element) => element === button,
+    };
+    view = createViewModel(GitTabView, { refRoot: RefHolder.on(root) });
+    view.clearNoRepoSelectionOnFocusLost();
+    expect(owner.requestAnimationFrame).not.toHaveBeenCalled();
+    view.state.selectedNoRepoAction = 1;
+    view.clearNoRepoSelectionOnFocusLost();
+    view.clearNoRepoSelectionOnFocusLost();
+    expect(owner.requestAnimationFrame).toHaveBeenCalledTimes(1);
+    owner.requestAnimationFrame.calls.first().args[0]();
+    expect(view.state.selectedNoRepoAction).toBe(1);
+
+    root.ownerDocument.activeElement = null;
+    view.clearNoRepoSelectionOnFocusLost();
+    await view.destroy();
+    expect(owner.cancelAnimationFrame).toHaveBeenCalledOnceWith(0);
+    owner.requestAnimationFrame.calls.mostRecent().args[0]();
+    expect(view.state.selectedNoRepoAction).toBe(1);
   });
 
   it("initializes the panel's directory rather than deriving a different active project", async () => {
