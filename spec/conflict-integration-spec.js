@@ -61,32 +61,38 @@ describe("conflict resolution against a real Git repository", () => {
     if (coreRepository) lumine.repositories.forget(coreRepository);
   });
 
-  async function writeAndCommit(contentsByPath, message) {
-    for (const [filePath, contents] of Object.entries(contentsByPath)) {
-      fs.writeFileSync(path.join(workingDirectory, filePath), contents);
-    }
-    await strategy.stageFiles(Object.keys(contentsByPath));
-    await strategy.commit(message, {});
+  async function createDivergingBranches({ base, feature, main }) {
+    // Only the finished history is a test input. Refresh the repository once
+    // after constructing it instead of after every checkout, add and commit.
+    await coreRepository.getOperations().runWorkflow("prepare-conflict", async (git) => {
+      async function writeAndCommit(contentsByPath, message) {
+        for (const [filePath, contents] of Object.entries(contentsByPath)) {
+          const target = path.join(workingDirectory, filePath);
+          if (contents === null) fs.unlinkSync(target);
+          else fs.writeFileSync(target, contents);
+        }
+        await git.stageFiles(Object.keys(contentsByPath));
+        await git.commit(message);
+      }
+
+      await writeAndCommit(base, "base");
+      await git.checkout("feature", { createNew: true });
+      await writeAndCommit(feature, "feature changes");
+      await git.checkout("main");
+      await writeAndCommit(main, "main changes");
+    });
   }
 
   async function createTwoFileMergeConflict() {
-    await writeAndCommit(
-      {
+    await createDivergingBranches({
+      base: {
         ".gitattributes": "custom.txt conflict-marker-size=12\n",
         "standard.txt": "base\n",
         "custom.txt": "base\n",
       },
-      "base",
-    );
-
-    await strategy.checkout("feature", { createNew: true });
-    await writeAndCommit(
-      { "standard.txt": "feature\n", "custom.txt": "feature\n" },
-      "feature changes",
-    );
-
-    await strategy.checkout("main");
-    await writeAndCommit({ "standard.txt": "main\n", "custom.txt": "main\n" }, "main changes");
+      feature: { "standard.txt": "feature\n", "custom.txt": "feature\n" },
+      main: { "standard.txt": "main\n", "custom.txt": "main\n" },
+    });
 
     let mergeFailed = false;
     try {
@@ -151,9 +157,23 @@ describe("conflict resolution against a real Git repository", () => {
     return controller;
   }
 
-  it("shares a path-limited status read and preserves known changes if that read fails", async () => {
+  // Keep the native Git setup on its own deadline. A timed-out spec starts
+  // teardown even when an outstanding status refresh is still using the repo.
+  describe("with standard and custom markers", () => {
+    beforeEach(createTwoFileMergeConflict, 20000);
+    it(
+      "shares a path-limited status read and preserves known changes if that read fails",
+      checkStatusFallback,
+      20000,
+    );
+    it(
+      "isolates editors, blocks dirty resolutions, and stages saved standard and custom markers",
+      resolveTextConflicts,
+    );
+  });
+
+  async function checkStatusFallback() {
     jasmine.useRealClock();
-    await createTwoFileMergeConflict();
     fs.writeFileSync(path.join(workingDirectory, "staged.txt"), "staged\n");
     await strategy.stageFiles(["staged.txt"]);
     fs.writeFileSync(path.join(workingDirectory, "untracked.txt"), "untracked\n");
@@ -189,14 +209,14 @@ describe("conflict resolution against a real Git repository", () => {
     panelRepository.observeFilesystemChange([{ path: conflictPath, action: "modified" }]);
     const fallback = await panelRepository.getStatusBundle();
     expect(getDiff).toHaveBeenCalledTimes(3);
+    expect(coreRepository.getStatusSnapshot()).toBe(snapshot);
     expect(fallback.branch.head).toBe("main");
     expect(fallback.stagedFiles).toEqual({ "staged.txt": "added" });
     expect(fallback.unstagedFiles).toEqual({ "untracked.txt": "added" });
     expect(Object.keys(fallback.mergeConflictFiles)).toEqual(["custom.txt", "standard.txt"]);
-  });
+  }
 
-  it("isolates editors, blocks dirty resolutions, and stages saved standard and custom markers", async () => {
-    await createTwoFileMergeConflict();
+  async function resolveTextConflicts() {
     const mergeConflicts = await panelRepository.getMergeConflicts();
     expect(mergeConflicts.map((conflict) => conflict.filePath).sort()).toEqual([
       "custom.txt",
@@ -257,14 +277,19 @@ describe("conflict resolution against a real Git repository", () => {
       "main\n",
     );
     expect(notifications.addError).not.toHaveBeenCalled();
+  }
+
+  describe("with a rebase conflict", () => {
+    beforeEach(createRebaseConflict, 20000);
+    it("keeps user-facing ours semantics while rebasing", resolveRebaseConflict);
   });
 
-  it("keeps user-facing ours semantics while rebasing", async () => {
-    await writeAndCommit({ "rebase.txt": "base\n" }, "base");
-    await strategy.checkout("feature", { createNew: true });
-    await writeAndCommit({ "rebase.txt": "feature\n" }, "feature change");
-    await strategy.checkout("main");
-    await writeAndCommit({ "rebase.txt": "main\n" }, "main change");
+  async function createRebaseConflict() {
+    await createDivergingBranches({
+      base: { "rebase.txt": "base\n" },
+      feature: { "rebase.txt": "feature\n" },
+      main: { "rebase.txt": "main\n" },
+    });
     await strategy.checkout("feature");
 
     let rebaseFailed = false;
@@ -275,7 +300,9 @@ describe("conflict resolution against a real Git repository", () => {
     }
     expect(rebaseFailed).toBe(true);
     expect(await panelRepository.isRebasing()).toBe(true);
+  }
 
+  async function resolveRebaseConflict() {
     const mergeConflicts = await panelRepository.getMergeConflicts();
     expect(mergeConflicts.map((conflict) => conflict.filePath)).toEqual(["rebase.txt"]);
     const resolutionProgress = new ResolutionProgress();
@@ -305,30 +332,29 @@ describe("conflict resolution against a real Git repository", () => {
     expect(normalizeEol(fs.readFileSync(rebase.fullPath, "utf8"))).toBe("feature\n");
     expect(notifications.addWarning).not.toHaveBeenCalled();
     expect(notifications.addError).not.toHaveBeenCalled();
+  }
+
+  describe("with conflicts that have no text markers", () => {
+    beforeEach(createNonTextConflicts, 20000);
+    it(
+      "requires an explicit choice for binary and delete-modify conflicts",
+      resolveNonTextConflicts,
+    );
   });
 
-  it("requires an explicit choice for binary and delete-modify conflicts", async () => {
-    await writeAndCommit(
-      {
+  async function createNonTextConflicts() {
+    await createDivergingBranches({
+      base: {
         ".gitattributes": "binary.bin binary\n",
         "binary.bin": Buffer.from([0, 1, 2, 3]),
         "delete-modify.txt": "base\n",
       },
-      "base",
-    );
-    await strategy.checkout("feature", { createNew: true });
-    await writeAndCommit(
-      {
+      feature: {
         "binary.bin": Buffer.from([0, 4, 5, 6]),
         "delete-modify.txt": "feature keeps this file\n",
       },
-      "feature changes",
-    );
-    await strategy.checkout("main");
-    fs.writeFileSync(path.join(workingDirectory, "binary.bin"), Buffer.from([0, 7, 8, 9]));
-    fs.unlinkSync(path.join(workingDirectory, "delete-modify.txt"));
-    await strategy.stageFiles(["binary.bin", "delete-modify.txt"]);
-    await strategy.commit("main changes", {});
+      main: { "binary.bin": Buffer.from([0, 7, 8, 9]), "delete-modify.txt": null },
+    });
 
     let mergeFailed = false;
     try {
@@ -337,7 +363,9 @@ describe("conflict resolution against a real Git repository", () => {
       mergeFailed = true;
     }
     expect(mergeFailed).toBe(true);
+  }
 
+  async function resolveNonTextConflicts() {
     const mergeConflicts = await panelRepository.getMergeConflicts();
     expect(mergeConflicts.map((conflict) => conflict.filePath).sort()).toEqual([
       "binary.bin",
@@ -371,5 +399,5 @@ describe("conflict resolution against a real Git repository", () => {
     ).toBe("feature keeps this file\n");
     expect(notifications.addWarning).not.toHaveBeenCalled();
     expect(notifications.addError).not.toHaveBeenCalled();
-  });
+  }
 });
