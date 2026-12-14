@@ -1,4 +1,6 @@
 /** @babel */
+import path from "path";
+import ResolutionProgress from "../lib/models/conflicts/resolution-progress.js";
 import StagingView from "../lib/views/staging-view.js";
 import FilePatchListItemView from "../lib/views/file-patch-list-item-view.js";
 import { flushViews } from "./helpers/etch.js";
@@ -10,7 +12,7 @@ describe("native staging list updates", () => {
     view = null;
   });
 
-  async function createView(count = 50) {
+  async function createView(count = 50, overrides = {}) {
     const changes = Array.from({ length: count }, (_, index) => ({
       filePath: `file-${index}.txt`,
       status: "modified",
@@ -23,11 +25,140 @@ describe("native staging list updates", () => {
       stagedChanges: [],
       mergeConflicts: [],
       hasUndoHistory: false,
+      ...overrides,
     });
     jasmine.attachToDOM(view.element);
     await flushViews(async () => {});
     return changes;
   }
+
+  it("keeps the selected file past 1000 through both unrelated and same-list refreshes", async () => {
+    const stage = jasmine.createSpy("stage").and.resolveTo();
+    const changes = await createView(1001, { attemptFileStageOperation: stage });
+    const list = view.listRefs.get("unstaged").get();
+    const footer = () => view.element.querySelector(".git-panel-StagingView-group-truncatedMsg");
+    const selected = () =>
+      list.querySelector(".is-selected .git-panel-FilePatchListView-path")?.textContent;
+    expect(list.childElementCount).toBe(1000);
+    expect(footer().textContent).toContain("1–1000 of 1001");
+    await flushViews(() => lumine.commands.dispatch(list, "core:move-to-bottom"));
+    expect(selected()).toBe(changes[1000].filePath);
+    expect(view.getSelectedItemFilePaths()).toEqual([changes[1000].filePath]);
+    expect(footer().textContent).toContain("1001–1001 of 1001");
+    expect(list.childElementCount).toBe(1);
+    expect(view.listElementsByItem.get(changes[0])).toBeUndefined();
+    await flushViews(() => view.update({ ...view.props, stagedChanges: [{ ...changes[0] }] }));
+    expect(view.state.selection.getHeadItem()).toBe(changes[1000]);
+    const refreshed = changes.map((item) => ({ ...item }));
+    await flushViews(() => view.update({ ...view.props, unstagedChanges: refreshed }));
+    expect(selected()).toBe(changes[1000].filePath);
+    expect(view.state.selection.getHeadItem()).toBe(refreshed[1000]);
+    await flushViews(() => lumine.commands.dispatch(list, "core:confirm"));
+    expect(stage).toHaveBeenCalledOnceWith([changes[1000].filePath], "unstaged");
+    await flushViews(() => footer().querySelector("button").click());
+    expect(selected()).toBe(changes[0].filePath);
+    await flushViews(() => footer().querySelector("button:last-child").click());
+    expect(selected()).toBe(changes[1000].filePath);
+    await flushViews(() => lumine.commands.dispatch(list, "core:move-to-top"));
+    expect(view.getSelectedItemFilePaths()).toEqual([changes[0].filePath]);
+  });
+
+  it("reveals the newly selected row when crossing a page boundary in either direction", async () => {
+    const changes = await createView(2000);
+    const list = view.listRefs.get("unstaged").get();
+    list.style.cssText = "height:160px;width:300px;overflow:auto";
+    await flushViews(() => view.quietlySelectItem(changes[999].filePath, "unstaged"));
+    expect(list.scrollTop).toBeGreaterThan(0);
+    await flushViews(() => lumine.commands.dispatch(list, "core:move-down"));
+    expect(view.getSelectedItemFilePaths()).toEqual([changes[1000].filePath]);
+    expect(list.scrollTop).toBe(0);
+    await flushViews(() => lumine.commands.dispatch(list, "core:move-up"));
+    expect(view.getSelectedItemFilePaths()).toEqual([changes[999].filePath]);
+    expect(list.scrollTop).toBeGreaterThan(0);
+    const updated = [{ filePath: "a.txt", status: "added" }, ...changes];
+    await flushViews(() => view.update({ ...view.props, unstagedChanges: updated }));
+    expect(view.getSelectedItemFilePaths()).toEqual([changes[999].filePath]);
+    expect(list.scrollTop).toBe(0);
+  });
+
+  it("discloses cross-page selections and only discards the active unstaged selection", async () => {
+    const show = spyOn(lumine.contextMenu, "show");
+    const discard = jasmine.createSpy("discard").and.resolveTo();
+    const changes = await createView(1000, {
+      stagedChanges: [{ filePath: "staged.txt", status: "added" }],
+      discardWorkDirChangesForPaths: discard,
+    });
+    const list = view.listRefs.get("unstaged").get();
+    const menu = view.element.querySelector('[aria-label="More staging actions"]');
+    const footer = () => view.element.querySelector(".git-panel-StagingView-group-truncatedMsg");
+    expect(footer()).toBeNull();
+    await flushViews(() => view.selectLast());
+    const expanded = [{ filePath: "a.txt", status: "added" }, ...changes];
+    await flushViews(() => view.update({ ...view.props, unstagedChanges: expanded }));
+    expect(view.state.selection.getHeadItem()).toBe(changes[999]);
+    expect(list.querySelector(".is-selected").textContent).toContain(changes[999].filePath);
+    await flushViews(() => lumine.commands.dispatch(list, "core:select-up"));
+    expect(footer().textContent).toContain("2 selected, 1 on other pages");
+    await flushViews(() => lumine.commands.dispatch(list, "core:select-all"));
+    expect(footer().textContent).toContain("1001 selected, 1000 on other pages");
+    const refreshed = expanded.map((item) => ({ ...item }));
+    await flushViews(() => view.update({ ...view.props, unstagedChanges: refreshed }));
+    expect(footer().textContent).toContain("1001 selected, 1000 on other pages");
+    menu.click();
+    expect(show).toHaveBeenCalled();
+    expect(show.calls.mostRecent().args[1][0].label).toContain("1001 Selected Files");
+    await lumine.commands.dispatch(menu, "git-panel:discard-selected");
+    expect(discard).toHaveBeenCalledOnceWith(refreshed.map((item) => item.filePath));
+    await flushViews(() => view.activateList("staged"));
+    expect(lumine.commands.canDispatch(menu, "git-panel:discard-selected")).toBeFalse();
+    menu.click();
+    expect(lumine.commands.canDispatch(menu, "git-panel:discard-selected")).toBeFalse();
+    await lumine.commands.dispatch(menu, "git-panel:discard-selected");
+    expect(discard).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts conflicts and checks readiness beyond the first page", async () => {
+    const directory = import.meta.dirname;
+    const progress = new ResolutionProgress();
+    const conflicts = Array.from({ length: 1001 }, (_, index) => {
+      const filePath = `conflict-${index}.txt`;
+      const fullPath = path.join(directory, filePath);
+      progress.reportDiskMarkerCount(fullPath, index === 1000 ? 1 : 0);
+      if (index !== 1000) progress.markResolutionSelected(fullPath);
+      return { filePath, status: { file: "modified", ours: "modified", theirs: "added" } };
+    });
+    const resolveAsOurs = jasmine.createSpy("resolve all");
+    const stage = jasmine.createSpy("stage conflicts");
+    spyOn(lumine.contextMenu, "show");
+    await createView(0, {
+      workingDirectoryPath: directory,
+      resolutionProgress: progress,
+      mergeConflicts: conflicts,
+      resolveAsOurs,
+      attemptFileStageOperation: stage,
+    });
+    const group = view.element.querySelector(".git-panel-MergeConflictPaths");
+    const stageAll = group.querySelector(".git-panel-StagingView-headerButton");
+    expect(group.textContent).toContain("1–1000 of 1001");
+    expect(stageAll.disabled).toBeTrue();
+    const resolve = group.querySelector(".git-panel-StagingView-bulkResolveButton");
+    resolve.click();
+    expect(lumine.commands.canDispatch(resolve, "git-panel:resolve-all-as-ours")).toBeTrue();
+    const refreshed = conflicts.map((item) => ({ ...item }));
+    await flushViews(() => view.update({ ...view.props, mergeConflicts: refreshed }));
+    expect(lumine.commands.canDispatch(resolve, "git-panel:resolve-all-as-ours")).toBeFalse();
+    await lumine.commands.dispatch(resolve, "git-panel:resolve-all-as-ours");
+    expect(resolveAsOurs).not.toHaveBeenCalled();
+    await flushViews(() =>
+      progress.reportDiskMarkerCount(path.join(directory, conflicts[1000].filePath), 0),
+    );
+    expect(stageAll.disabled).toBeFalse();
+    stageAll.click();
+    expect(stage).toHaveBeenCalledOnceWith(
+      conflicts.map((item) => item.filePath),
+      "unstaged",
+    );
+  });
 
   it("keeps every row's DOM identity and renders only changed selections", async () => {
     await createView();

@@ -1506,7 +1506,15 @@ pre.git-panel-Message-description {
   overflow: auto;
 }
 .git-panel-StagingView-group-truncatedMsg {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--ui-spacing);
+  text-align: center;
   padding: calc(var(--ui-spacing) / 2) var(--ui-spacing);
+}
+.git-panel-StagingView-group-truncatedMsg strong {
+  display: block;
 }
 .git-panel-StagingView-group.is-focused .is-selected {
   color: var(--text-color-selected);
