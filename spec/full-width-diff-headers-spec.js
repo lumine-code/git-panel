@@ -244,6 +244,55 @@ describe("full-width diff controls", () => {
     });
   }
 
+  it("limits scroll synchronization to rendered blocks in a thousand-hunk patch", async () => {
+    const diff = file("many-sections.txt");
+    diff.hunks = Array.from({ length: 1000 }, (_, index) => ({
+      oldStartLine: 10 * index + 1,
+      newStartLine: 10 * index + 1,
+      oldLineCount: 3,
+      newLineCount: 3,
+      heading: `section ${index}`,
+      lines: [" before", `-old ${index}`, `+new ${index}`, " after"],
+    }));
+    await mount("unified", { readOnly: true, diffs: [diff] });
+    const overlay = view.fullWidthHeaders;
+    const [editor] = editors();
+    const component = editor.getComponent();
+    const hunks = patch.getFilePatches()[0].getHunks();
+    const first = view.hunkHeaderDecorations.get(hunks[0]);
+    const distant = view.hunkHeaderDecorations.get(hunks[950]);
+    expect(overlay.records.size).toBe(1001);
+    expect(first.content.style.visibility).toBe("visible");
+    expect(distant.content.style.visibility).toBe("hidden");
+
+    const row = editor.getModel().screenPositionForBufferPosition(hunks[950].getRange().start).row;
+    editor.setScrollTop(component.pixelPositionBeforeBlocksForRow(row) - 10);
+    await paint();
+    expect(first.content.style.visibility).toBe("hidden");
+    expect(distant.content.style.visibility).toBe("visible");
+    expect(distant.content.getBoundingClientRect().top).toBeCloseTo(
+      distant.spacer.getBoundingClientRect().top,
+      0,
+    );
+
+    // Measurements still visit the entire set, but a scroll must not.
+    const scan = jasmine
+      .createSpy("scan all controls")
+      .and.callFake(() => overlay.records.values());
+    overlay.records[Symbol.iterator] = scan;
+    try {
+      overlay.synchronize();
+    } finally {
+      delete overlay.records[Symbol.iterator];
+    }
+    expect(scan).not.toHaveBeenCalled();
+
+    editor.setScrollTop(0);
+    await paint();
+    expect(first.content.style.visibility).toBe("visible");
+    expect(distant.content.style.visibility).toBe("hidden");
+  }, 30000);
+
   it("releases all portal controls and observers when the viewer or layout closes", async () => {
     await mount("unified", { readOnly: true });
     const overlay = view.fullWidthHeaders;
