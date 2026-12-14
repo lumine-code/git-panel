@@ -1,5 +1,6 @@
 /** @babel */
 import path from "path";
+import { ipcRenderer } from "electron";
 import CoAuthorSelect from "../lib/views/co-author-select.js";
 import CoAuthorForm from "../lib/views/co-author-form.js";
 import CommitView from "../lib/views/commit-view.js";
@@ -99,6 +100,100 @@ describe("the native co-author picker", () => {
     const event = { abortKeyBinding: jasmine.createSpy("allow native input") };
     expect(picker.handleKey(46, event)).toBe(false);
     expect(event.abortKeyBinding).toHaveBeenCalled();
+  });
+
+  it("preserves the input, keyboard choice and manual scroll through a native wheel gesture", async () => {
+    jasmine.useRealClock();
+    const stylesheet = lumine.themes.requireStylesheet(
+      path.join(import.meta.dirname, "..", "styles", "main.css"),
+    );
+    const options = Array.from(
+      { length: 80 },
+      (_, i) => new Author(`author-${i}@example.com`, `Author ${i}`),
+    );
+    const onChange = jasmine.createSpy("select");
+    const onFocusedAuthor = jasmine.createSpy("focus");
+    const send = (event) => ipcRenderer.invoke("lumine:window", "sendInputEvent", event);
+    const wait = (test) => globalThis.waitForFrames(test, { frames: 30 });
+    createPicker({
+      className: "git-panel-CommitView-coAuthorEditor native-key-bindings",
+      options,
+      onChange,
+      onFocusedAuthor,
+    });
+    picker.element.style.cssText = "position:fixed;left:40px;top:70vh;width:300px;z-index:100";
+    try {
+      picker.focus();
+      await flushViews(() => picker.handleKey(40));
+      const { input } = picker.refs;
+      const menu = picker.element.querySelector('[role="listbox"]');
+      const rect = menu.children[3].getBoundingClientRect();
+      const point = { x: Math.round(rect.left + 32), y: Math.round(rect.top + rect.height / 2) };
+      await send({ type: "mouseMove", ...point });
+      await wait(() => picker.state.focused === 3);
+      await flushViews(() => picker.handleKey(40));
+      expect(picker.getFocusedAuthor()).toBe(options[4]);
+      onFocusedAuthor.calls.reset();
+      const wheel = jasmine.createSpy("native wheel");
+      menu.addEventListener("wheel", wheel, { once: true });
+      await send({ type: "mouseWheel", ...point, deltaX: 0, deltaY: -180 });
+      let previous = 0;
+      let settled = 0;
+      await wait(() => {
+        const top = menu.scrollTop;
+        settled = top > 0 && top === previous ? settled + 1 : 0;
+        previous = top;
+        return settled >= 3;
+      });
+      expect(wheel.calls.mostRecent().args[0].isTrusted).toBeTrue();
+      expect(menu.hasAttribute("data-scroll-hover-muted")).toBeTrue();
+      const offset = menu.scrollTop;
+      await flushViews(() => picker.invalidate());
+      expect(menu.scrollTop).toBe(offset);
+      expect(document.activeElement).toBe(input);
+      expect(input.getAttribute("aria-activedescendant")).toBe(menu.children[4].id);
+      expect(menu.children[4].getAttribute("aria-selected")).toBe("true");
+      expect(onFocusedAuthor).not.toHaveBeenCalled();
+      await send({ type: "keyDown", keyCode: "Enter" });
+      await send({ type: "keyUp", keyCode: "Enter" });
+      await wait(() => onChange.calls.any());
+      expect(onChange).toHaveBeenCalledOnceWith([options[4]]);
+      expect(document.activeElement).toBe(input);
+    } finally {
+      await send({ type: "mouseMove", x: 1, y: 1 });
+      stylesheet.dispose();
+    }
+  });
+
+  it("resumes hover on pointer movement without revealing a row and keeps clicks independent", async () => {
+    const onChange = jasmine.createSpy("select");
+    createPicker({ onChange });
+    await flushViews(() => picker.handleKey(40));
+    const menu = picker.element.querySelector('[role="listbox"]');
+    const option = menu.children[1];
+    const reveal = spyOn(option, "scrollIntoView");
+    const move = (pointerType) =>
+      option.dispatchEvent(
+        new PointerEvent("pointermove", {
+          pointerType,
+          bubbles: true,
+          clientX: 20,
+          clientY: 40,
+        }),
+      );
+    menu.setAttribute("data-scroll-hover-muted", "");
+    option.dispatchEvent(new MouseEvent("mouseenter"));
+    move("mouse");
+    expect(picker.getFocusedAuthor()).toBe(authors[0]);
+    menu.removeAttribute("data-scroll-hover-muted");
+    move("touch");
+    expect(picker.getFocusedAuthor()).toBe(authors[0]);
+    await flushViews(() => move("mouse"));
+    expect(picker.getFocusedAuthor()).toBe(authors[1]);
+    expect(reveal).not.toHaveBeenCalled();
+    menu.setAttribute("data-scroll-hover-muted", "");
+    menu.children[0].click();
+    expect(onChange).toHaveBeenCalledOnceWith([authors[0]]);
   });
 
   it("keeps valid form state consistent when an email becomes invalid again", async () => {
