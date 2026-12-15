@@ -60,6 +60,103 @@ describe("primary-click list selection", () => {
     return { started, descriptor: lumine.workspaceDrops.read(dataTransfer) };
   }
 
+  function startDrag(item) {
+    mouse(item, "mousedown");
+    const row = view.listElementsByItem.get(item);
+    const dataTransfer = new DataTransfer();
+    const send = (target, type, options = {}) => {
+      const event = new DragEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer,
+        ...options,
+      });
+      target.dispatchEvent(event);
+      return event;
+    };
+    send(row, "dragstart");
+    return { row, send, dataTransfer };
+  }
+
+  for (const [source, target] of [
+    ["unstaged", "staged"],
+    ["staged", "unstaged"],
+  ]) {
+    it(`drops only the ${source} rows of a mixed selection onto the ${target} header`, async () => {
+      await view.selectAll();
+      const list = view.listRefs.get(target).get();
+      const group = list.parentElement;
+      const header = group.querySelector("header");
+      const { row, send } = startDrag(items[0]);
+      expect(send(header, "dragover").defaultPrevented).toBeTrue();
+      expect(group.classList.contains("is-drop-target")).toBeTrue();
+      send(header, "dragleave", { relatedTarget: list });
+      expect(group.classList.contains("is-drop-target")).toBeTrue();
+      expect(send(header, "drop").defaultPrevented).toBeTrue();
+      send(row, "dragend");
+      expect(group.classList.contains("is-drop-target")).toBeFalse();
+      expect(view.props.attemptFileStageOperation).toHaveBeenCalledOnceWith(
+        view.props[source + "Changes"].map((item) => item.filePath),
+        source,
+      );
+      expect(view.showFilePatchItem).not.toHaveBeenCalled();
+    });
+  }
+
+  it("uses the original batch after a selection change and accepts an empty target", async () => {
+    await flushViews(() => view.update({ ...view.props, stagedChanges: [] }));
+    await click(items[1], { shiftKey: true });
+    const { send } = startDrag(items[0]);
+    await view.selectLast();
+    const list = view.listRefs.get("staged").get();
+    expect(send(list, "dragover").defaultPrevented).toBeTrue();
+    send(list, "drop");
+    send(list, "drop");
+    expect(view.props.attemptFileStageOperation).toHaveBeenCalledOnceWith(
+      ["a.txt", "b.txt"],
+      "unstaged",
+    );
+  });
+
+  it("uses the space below a short list up to the next section header", () => {
+    const root = view.refRoot.get();
+    const unstaged = view.listRefs.get("unstaged").get().parentElement;
+    const staged = view.listRefs.get("staged").get().parentElement;
+    spyOn(unstaged, "getBoundingClientRect").and.returnValue({ top: 10, bottom: 60 });
+    spyOn(staged, "getBoundingClientRect").and.returnValue({ top: 150, bottom: 210 });
+    const { send } = startDrag(view.props.stagedChanges[0]);
+    send(root, "dragover", { clientY: 100 });
+    expect(unstaged.classList.contains("is-drop-target")).toBeTrue();
+    send(root, "dragover", { clientY: 220 });
+    expect(unstaged.classList.contains("is-drop-target")).toBeFalse();
+    expect(staged.classList.contains("is-drop-target")).toBeFalse();
+    send(root, "drop", { clientY: 100 });
+    expect(view.props.attemptFileStageOperation).toHaveBeenCalledOnceWith(["a.txt"], "staged");
+  });
+
+  it("clears the target on cancel and ignores same-section, stale and foreign drops", async () => {
+    const list = view.listRefs.get("staged").get();
+    const first = startDrag(items[0]);
+    first.send(first.row, "dragover");
+    expect(first.dataTransfer.dropEffect).toBe("none");
+    expect(view.element.querySelector(".is-drop-target")).toBeNull();
+    first.send(first.row, "drop");
+    const second = startDrag(items[1]);
+    second.send(list, "dragover");
+    second.send(second.row, "dragend");
+    expect(list.parentElement.classList.contains("is-drop-target")).toBeFalse();
+    second.send(list, "drop");
+    const third = startDrag(items[2]);
+    third.send(list, "drop", { dataTransfer: first.dataTransfer });
+    const fourth = startDrag(items[3]);
+    await flushViews(() => view.update({ ...view.props, unstagedChanges: items.slice(0, 3) }));
+    fourth.send(list, "drop");
+    const fifth = startDrag(items[0]);
+    await flushViews(() => view.update({ ...view.props, workingDirectoryPath: "other" }));
+    fifth.send(list, "drop");
+    expect(view.props.attemptFileStageOperation).not.toHaveBeenCalled();
+  });
+
   it("drags the whole selection in list order and cancels without opening a preview", async () => {
     await click(items[4], { primaryModifier: true });
     await click(items[2], { primaryModifier: true });

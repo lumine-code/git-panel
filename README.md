@@ -36,6 +36,8 @@ Drag any selected row into the editor to open permanent diff tabs in list order.
 
 Enter stages or unstages the selection when all selected rows belong to one section. A mixed selection disables Enter and Discard Changes in Selected Files. Stage All and Unstage All still apply to their entire sections.
 
+Drag selected rows onto Staged Changes to stage them or onto Unstaged Changes to unstage them. You can drop on a section header or an empty list. With a mixed selection, only rows from the opposite section change.
+
 ## Commands
 
 Commands available in `lumine-workspace`:

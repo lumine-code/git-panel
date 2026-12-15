@@ -337,6 +337,57 @@ describe("Git discard repository ownership", () => {
       workingDirectoryPath: repositories[1].getWorkingDirectoryPath(),
     });
 
+  it("stages and unstages a dropped file only in the panel's repository", async () => {
+    jasmine.useRealClock();
+    await commitPaths(["same.txt"]);
+    await fs.appendFile(sourceFile(0), "worktree edit\n");
+    const repository = repositories[0];
+    const tab = buildTab();
+    const attempt = spyOn(tab, "attemptFileStageOperation").and.callThrough();
+    async function readChanges() {
+      await coreRepositories[0].refreshStatusSnapshot();
+      const [unstagedChanges, stagedChanges] = await Promise.all([
+        repository.getUnstagedChanges(),
+        repository.getStagedChanges(),
+      ]);
+      return { unstagedChanges, stagedChanges };
+    }
+
+    stagingView = new StagingView({
+      workspace: lumine.workspace,
+      commands: lumine.commands,
+      workingDirectoryPath: repository.getWorkingDirectoryPath(),
+      attemptFileStageOperation: attempt,
+      ...(await readChanges()),
+    });
+    tab.refStagingView.setter(stagingView);
+    jasmine.attachToDOM(stagingView.element);
+    for (const [source, target] of [
+      ["unstaged", "staged"],
+      ["staged", "unstaged"],
+    ]) {
+      const list = (key) => stagingView.listRefs.get(key).get();
+      const row = list(source).firstElementChild;
+      const options = { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() };
+      row.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      row.dispatchEvent(new DragEvent("dragstart", options));
+      list(target).dispatchEvent(new DragEvent("dragover", options));
+      list(target).dispatchEvent(new DragEvent("drop", options));
+      row.dispatchEvent(new DragEvent("dragend", options));
+      expect(attempt).toHaveBeenCalledOnceWith(["same.txt"], source);
+      const operation = attempt.calls.mostRecent().returnValue;
+      await operation.stageOperationPromise;
+      const changes = await readChanges();
+      expect(changes[source + "Changes"]).toEqual([]);
+      expect(changes[target + "Changes"].map((item) => item.filePath)).toEqual(["same.txt"]);
+      await stagingView.update({ ...stagingView.props, ...changes });
+      await operation.selectionUpdatePromise;
+      expect(await repositories[1].getStagedChanges()).toEqual([]);
+      attempt.calls.reset();
+    }
+    expect(await fs.readFile(sourceFile(0), "utf8")).toContain("worktree edit");
+  });
+
   it("keeps a confirmed merge abort on the repository named before the confirmation wait", async () => {
     const tab = buildTab();
     const confirmation = deferred();
