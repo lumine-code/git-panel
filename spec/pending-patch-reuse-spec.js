@@ -7,7 +7,11 @@ import PatchItem from "../lib/items/patch-item.js";
 import PatchDocument from "../lib/models/patch-document.js";
 import Commit from "../lib/models/commit.js";
 import PaneItem from "../lib/lumine/pane-item.js";
-import { buildFilePatch, buildMultiFilePatch } from "../lib/models/patch/index.js";
+import {
+  buildFilePatch,
+  buildMultiFilePatch,
+  buildSelectionPatch,
+} from "../lib/models/patch/index.js";
 import StagingView from "../lib/views/staging-view.js";
 import { h, flushViews } from "./helpers/etch.js";
 
@@ -140,6 +144,39 @@ describe("pending patch pane item reuse", () => {
                   deferredReads.get(readKey(relPath, staged, workdir))?.promise ??
                   patchFor(relPath, staged, workdir),
               ),
+      getSelectedChangesPatch(entries) {
+        const key = JSON.stringify(entries);
+        if (!patches.has(key)) {
+          patches.set(
+            key,
+            buildSelectionPatch(
+              entries.map(({ relPath, stagingStatus }) => ({
+                stagingStatus,
+                diffs: [
+                  {
+                    oldPath: relPath,
+                    newPath: relPath,
+                    oldMode: "100644",
+                    newMode: "100644",
+                    status: "modified",
+                    hunks: [
+                      {
+                        oldStartLine: 1,
+                        oldLineCount: 1,
+                        newStartLine: 1,
+                        newLineCount: 1,
+                        heading: "",
+                        lines: ["-before " + stagingStatus, "+after " + stagingStatus],
+                      },
+                    ],
+                  },
+                ],
+              })),
+            ),
+          );
+        }
+        return patches.get(key);
+      },
       getStagedChangesPatch: jasmine
         .createSpy(`read staged ${workdir}`)
         .and.callFake(() => multiPatchFor(workdir)),
@@ -296,7 +333,64 @@ describe("pending patch pane item reuse", () => {
     stylesheet?.dispose();
   });
 
-  it("drops permanent file diffs into the chosen pane and a single adjacent split", async () => {
+  it("opens a multi-selection from both commands in the same reusable preview", async () => {
+    const shared = "both.txt";
+    const staging = new StagingView({
+      workspace: lumine.workspace,
+      commands: lumine.commands,
+      workingDirectoryPath: workingDirectory,
+      unstagedChanges: [{ filePath: shared, status: "modified" }],
+      stagedChanges: [{ filePath: shared, status: "modified" }],
+    });
+    jasmine.attachToDOM(staging.element);
+    try {
+      const item = await initialItem();
+      const root = staging.refRoot.get();
+      root.focus();
+      await staging.selectAll();
+      for (const command of ["git-panel:show-diff-view", "git-panel:focus-diff-view"]) {
+        expect(lumine.commands.canDispatch(root, command)).toBeTrue();
+        await lumine.commands.dispatch(root, command);
+        await flushViews(() => {});
+        expect(pane.getItems()).toEqual([item]);
+        expect(pane.getPendingItem()).toBe(item);
+        expect(item.getURI()).toBe(staging.selectedDocument().getURI());
+        expect(item.getHydratedView().getDocument().kind).toBe("selection");
+      }
+      const controller = item.getHydratedView().refPatchController.get();
+      const [working, indexed] = controller.props.multiFilePatch.getFilePatches();
+      const view = controller.refView.get();
+      await view.changePatchRenderStatus(working, false);
+      expect(working.getRenderStatus().isVisible()).toBeFalse();
+      expect(indexed.getRenderStatus().isVisible()).toBeTrue();
+      const rows = new Set(indexed.getHunks()[0].getBufferRows());
+      expect(controller.statusForRows(rows)).toBe("staged");
+      const copy = item.copy();
+      try {
+        await flushViews(() => {});
+        expect(copy.getURI()).toBe(item.getURI());
+        const files = copy
+          .getHydratedView()
+          .refPatchController.get()
+          .props.multiFilePatch.getFilePatches();
+        expect(files.map((file) => file.stagingStatus)).toEqual(["unstaged", "staged"]);
+        expect(files.map((file) => file.getRenderStatus().isVisible())).toEqual([false, true]);
+      } finally {
+        copy.destroy();
+      }
+      const applied = [];
+      repository.applyPatchToIndex.and.callFake(async (patch) => applied.push(patch.toString()));
+      await controller.toggleRows(rows, "hunk");
+      expect(applied).toHaveSize(1);
+      expect(applied[0]).toContain("+before staged");
+      expect(applied[0]).toContain("-after staged");
+      expect(await open(uriFor("again.txt"))).toBe(item);
+    } finally {
+      await staging.destroy();
+    }
+  });
+
+  it("drops a permanent combined diff into a single adjacent split", async () => {
     const shared = path.join("nested", "a #1.txt");
     const staging = new StagingView({
       workspace: lumine.workspace,
@@ -338,23 +432,56 @@ describe("pending patch pane item reuse", () => {
       expect(pane.getPendingItem()).toBeFalsy();
 
       await staging.selectAll();
-      await drop(staging.props.unstagedChanges[0], 110, uriFor("two.txt", "staged"));
+      const selection = PatchDocument.selection(workingDirectory, [
+        { relPath: shared, stagingStatus: "unstaged" },
+        { relPath: shared, stagingStatus: "staged" },
+        { relPath: "two.txt", stagingStatus: "staged" },
+      ]);
+      await drop(staging.props.unstagedChanges[0], 110, selection.getURI());
       const split = lumine.workspace.getCenter().getActivePane();
       expect(split).not.toBe(pane);
       expect(pane.getContainer().getPanes().length).toBe(2);
       expect(pane.getItems()).toEqual([unstaged]);
       expect(split.getPendingItem()).toBeFalsy();
-      expect(split.getItems().map((item) => item.getURI())).toEqual([
-        uriFor(shared),
-        uriFor(shared, "staged"),
-        uriFor("two.txt", "staged"),
+      expect(split.getItems().map((item) => item.getURI())).toEqual([selection.getURI()]);
+      const combined = split.getActiveItem();
+      await combined.getPatchLoadedPromise();
+      expect(combined.serialize().uri).toBe(selection.getURI());
+      const controller = combined.getHydratedView().refPatchController.get();
+      const files = controller.props.multiFilePatch.getFilePatches();
+      expect(files.map((file) => file.getKey())).toEqual([
+        "unstaged:" + shared,
+        "staged:" + shared,
+        "staged:two.txt",
       ]);
-      for (const item of split.getItems()) {
-        await item.getPatchLoadedPromise();
-        expect(item.getHydratedView().getStagingStatus()).toBe(
-          item === split.getItems()[0] ? "unstaged" : "staged",
-        );
+      const view = controller.refView.get();
+      for (const layout of ["unified", "side-by-side"]) {
+        await controller.setDiffView(layout);
+        await settleEditors(combined);
+        const headers = [
+          ...combined.getElement().querySelectorAll(".git-panel-FilePatchView-header"),
+        ];
+        expect(
+          headers.map(
+            (header) => header.querySelector(".git-panel-FilePatchHeaderView-stage").textContent,
+          ),
+        ).toEqual(["Unstaged", "Staged", "Staged"]);
+        expect(headers[0].textContent).toContain("Stage File");
+        expect(headers[1].textContent).toContain("Unstage File");
+        expect(new Set(view.getNavigationHeaders().map((header) => header.id)).size).toBe(3);
       }
+      const rows = new Set(files.flatMap((file) => file.getHunks()[0].getBufferRows()));
+      await controller.toggleRows(rows, "line");
+      expect(repository.applyPatchToIndex).not.toHaveBeenCalled();
+      expect(controller.statusForRows(new Set(files[0].getHunks()[0].getBufferRows()))).toBe(
+        "unstaged",
+      );
+      expect(controller.statusForRows(new Set(files[1].getHunks()[0].getBufferRows()))).toBe(
+        "staged",
+      );
+      await controller.toggleFile(files[1]);
+      expect(repository.unstageFiles).toHaveBeenCalledOnceWith([shared]);
+      expect(repository.stageFiles).not.toHaveBeenCalled();
       expect(staging.state.selection.getSelectedCount()).toBe(3);
     } finally {
       await staging.destroy();
@@ -1238,6 +1365,7 @@ describe("staging selection preview activation", () => {
     const pane = { activateItem: jasmine.createSpy("activate item") };
     const open = jasmine.createSpy("open preview").and.resolveTo(item);
     const view = {
+      showPatchDocument: StagingView.prototype.showPatchDocument,
       props: {
         workingDirectoryPath: "example-repository",
         workspace: { open, paneForItem: () => pane },

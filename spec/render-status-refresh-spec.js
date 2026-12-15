@@ -24,7 +24,7 @@ const diff = (text = "after") => ({
 });
 
 const filePatch = (filePath, renderStatus) => ({
-  getPath: () => filePath,
+  getKey: () => filePath,
   getRenderStatus: () => renderStatus,
   isPresent: () => true,
 });

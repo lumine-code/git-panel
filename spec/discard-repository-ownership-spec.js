@@ -337,6 +337,74 @@ describe("Git discard repository ownership", () => {
       workingDirectoryPath: repositories[1].getWorkingDirectoryPath(),
     });
 
+  it("reads both sides of the index and refreshes the selected diff after staging a hunk", async () => {
+    jasmine.useRealClock();
+    const repository = repositories[0];
+    await commitPaths(["same.txt"]);
+    await fs.writeFile(sourceFile(0), "in the index\n");
+    await repository.stageFiles(["same.txt"]);
+    await fs.writeFile(sourceFile(0), "in the worktree\n");
+    await fs.writeFile(path.join(repository.getWorkingDirectoryPath(), "new.txt"), "new file\n");
+    await coreRepositories[0].refreshStatusSnapshot();
+    const getDiff = spyOn(coreRepositories[0], "getDiff").and.callThrough();
+    const entries = [
+      { relPath: "new.txt", stagingStatus: "unstaged" },
+      { relPath: "same.txt", stagingStatus: "unstaged" },
+      { relPath: "same.txt", stagingStatus: "staged" },
+    ];
+    const combined = await repository.getSelectedChangesPatch(entries);
+    expect(getDiff).toHaveBeenCalledTimes(2);
+    expect(await repository.getSelectedChangesPatch(entries)).toBe(combined);
+    const [added, working, indexed] = combined.getFilePatches();
+    expect(added.toStringIn(combined.getBuffer())).toContain("+new file");
+    expect(working.toStringIn(combined.getBuffer())).toContain("-in the index");
+    expect(working.toStringIn(combined.getBuffer())).toContain("+in the worktree");
+    expect(indexed.toStringIn(combined.getBuffer())).toContain("-first repository");
+    expect(indexed.toStringIn(combined.getBuffer())).toContain("+in the index");
+    const hunk = combined.getStagePatchForHunk(working.getHunks()[0]);
+    try {
+      await repository.applyPatchToIndex(hunk);
+    } finally {
+      hunk.dispose();
+    }
+    expect(combined.isDisposed()).toBeTrue();
+    const refreshed = await repository.getSelectedChangesPatch(entries);
+    expect(refreshed.getFilePatches().map((file) => file.getKey())).toEqual([
+      "unstaged:new.txt",
+      "staged:same.txt",
+    ]);
+    expect(refreshed.toString()).toContain("+in the worktree");
+    expect(refreshed.toString()).not.toContain("in the index");
+    expect(await repositories[1].getStagedChanges()).toEqual([]);
+  });
+
+  it("unstages complete additions across two selected files without leaving empty index entries", async () => {
+    jasmine.useRealClock();
+    const repository = repositories[0];
+    await commitPaths(["same.txt"]);
+    const names = ["first file.txt", "second.txt"];
+    await Promise.all(
+      names.map((name) =>
+        fs.writeFile(path.join(repository.getWorkingDirectoryPath(), name), name + "\n"),
+      ),
+    );
+    await repository.stageFiles(names);
+    const combined = await repository.getSelectedChangesPatch(
+      names.map((relPath) => ({ relPath, stagingStatus: "staged" })),
+    );
+    const rows = combined.getFilePatches().flatMap((file) => file.getHunks()[0].getBufferRows());
+    const patch = combined.getUnstagePatchForLines(new Set(rows));
+    try {
+      expect(patch.getFilePatches()).toHaveSize(2);
+      await repository.applyPatchToIndex(patch);
+    } finally {
+      patch.dispose();
+    }
+    await coreRepositories[0].refreshStatusSnapshot();
+    expect(await repository.getStagedChanges()).toEqual([]);
+    expect((await repository.getUnstagedChanges()).map((row) => row.filePath)).toEqual(names);
+  });
+
   it("stages and unstages a dropped file only in the panel's repository", async () => {
     jasmine.useRealClock();
     await commitPaths(["same.txt"]);

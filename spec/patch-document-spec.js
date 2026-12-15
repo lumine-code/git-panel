@@ -8,6 +8,10 @@ describe("patch document identity", () => {
     const documents = [
       PatchDocument.file(workdir, path.join("nested", "a %2F + ż.txt"), "unstaged"),
       PatchDocument.file(workdir, "staged.txt", "staged"),
+      PatchDocument.selection(workdir, [
+        { relPath: path.join("nested", "a %2F + ż.txt"), stagingStatus: "unstaged" },
+        { relPath: path.join("nested", "a %2F + ż.txt"), stagingStatus: "staged" },
+      ]),
       PatchDocument.staged(workdir),
       PatchDocument.commit(workdir, "feature/a%2F+ż"),
     ];
@@ -57,6 +61,10 @@ describe("patch document identity", () => {
       "lumine-git://patch/file/unstaged?workdir=repo",
       "lumine-git://patch/file/unknown/a.txt?workdir=repo",
       "lumine-git://patch/file/unstaged/nested/a.txt?workdir=repo",
+      "lumine-git://patch/selection/staged/a?workdir=repo",
+      "lumine-git://patch/selection/staged/a/staged/a?workdir=repo",
+      "lumine-git://patch/selection/unknown/a/staged/a?workdir=repo",
+      "lumine-git://patch/selection/unstaged/..%2Fa/staged/b?workdir=repo",
       "lumine-git://patch/commit?workdir=repo",
       "lumine-git://patch/commit/abc/extra?workdir=repo",
       "lumine-git://patch/staged-all/extra?workdir=repo",

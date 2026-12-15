@@ -166,10 +166,11 @@ describe("primary-click list selection", () => {
     expect(descriptor.kind).toBe("paths");
     expect(descriptor.allowedLocations).toEqual(["center"]);
     expect(descriptor.effect).toBe("copy");
-    expect(descriptor.items).toEqual(
+    expect(descriptor.items).toHaveSize(1);
+    expect(PatchDocument.fromURI(descriptor.items[0].path).entries).toEqual(
       [items[0], items[2], items[4]].map(({ filePath }) => ({
-        type: "file",
-        path: PatchDocument.file(import.meta.dirname, filePath, "unstaged").getURI(),
+        relPath: filePath,
+        stagingStatus: "unstaged",
       })),
     );
     window.dispatchEvent(new MouseEvent("mouseup"));
@@ -226,7 +227,7 @@ describe("primary-click list selection", () => {
     expect(view.listElementsByItem.get(conflict).draggable).toBeFalse();
     mouse(items[0], "mousedown");
     const { descriptor } = drag(view.listElementsByItem.get(items[0]));
-    expect(descriptor.items.length).toBe(7);
+    expect(PatchDocument.fromURI(descriptor.items[0].path).entries).toHaveSize(7);
     const preview = view.dragImage;
     expect(preview.textContent).toContain("+2 more");
     await view.destroy();

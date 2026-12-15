@@ -1750,6 +1750,11 @@ pre.git-panel-Message-description {
   white-space: nowrap;
   padding: 0 var(--ui-spacing);
 }
+.git-panel-FilePatchHeaderView-stage {
+  margin-right: var(--ui-spacing);
+  color: var(--text-color-subtle);
+  font-weight: normal;
+}
 .git-panel-FilePatchView-message {
   color: var(--syntax-text-color);
   font-family: var(--ui-font-family);

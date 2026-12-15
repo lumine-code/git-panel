@@ -32,7 +32,9 @@ To install `git-panel` search for it in the Install pane of the Lumine settings,
 
 Click a file in Unstaged Changes or Staged Changes to preview its diff. Double-click to stage or unstage it. The two sections share one selection. Shift-click selects a range, Ctrl-click (Cmd-click on macOS) toggles individual files, and combining both modifiers adds a range. Shift+Up and Shift+Down extend or shrink the selection across sections. Ctrl+A (Cmd+A on macOS) selects both sections and leaves merge conflicts separate.
 
-Drag any selected row into the editor to open permanent diff tabs in list order. Drop on a pane edge to open them together in a new split, or on the tab bar to choose their position. Selecting both entries for a partially staged file opens its unstaged and staged diffs separately.
+Drag any selected row into the editor to open the whole selection in one permanent diff tab. Drop on a pane edge to open it in a new split, or on the tab bar to choose its position. Shift+Left previews the same selection and Left moves focus into the diff.
+
+The combined diff follows list order. Each file header identifies the unstaged or staged changes, so a partially staged file can appear twice. Both layouts let you collapse each entry independently, stage or unstage a file or hunk, and navigate between changes. Select lines from one side of the index to stage or unstage them together. Open a single file to discard lines.
 
 Enter stages or unstages the selection when all selected rows belong to one section. A mixed selection disables Enter and Discard Changes in Selected Files. Stage All and Unstage All still apply to their entire sections.
 
@@ -87,8 +89,8 @@ Commands available in `.git-panel-StagingView`:
 - `git-panel:split-left`: open selected working-tree files in a new pane to the left,
 - `git-panel:split-right`: open selected working-tree files in a new pane to the right,
 - `git-panel:discard-changes-in-selected-files`: discard changes in selected files,
-- `git-panel:show-diff-view`: show diff for selected file,
-- `git-panel:focus-diff-view`: show and focus diff for selected file,
+- `git-panel:show-diff-view`: preview the selected changes together,
+- `git-panel:focus-diff-view`: show and focus the diff of the selected changes,
 - `git-panel:activate-next-list`: move focus to next file list,
 - `git-panel:activate-previous-list`: move focus to previous file list,
 - `git-panel:resolve-file-as-ours`: resolve selected file as ours,

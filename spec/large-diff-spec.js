@@ -117,6 +117,7 @@ describe("large Git diffs", () => {
       const error = Object.assign(new Error("Git diff exceeds the output limit"), { code });
       const notificationManager = { addError: jasmine.createSpy("addError") };
       const view = {
+        showPatchDocument: StagingView.prototype.showPatchDocument,
         props: {
           workingDirectoryPath: "example-repository",
           workspace: { open: jasmine.createSpy("open").and.rejectWith(error) },
@@ -137,6 +138,7 @@ describe("large Git diffs", () => {
     const error = new Error("Repository read failed");
     const notificationManager = { addError: jasmine.createSpy("addError") };
     const view = {
+      showPatchDocument: StagingView.prototype.showPatchDocument,
       props: {
         workingDirectoryPath: "example-repository",
         workspace: { open: jasmine.createSpy("open").and.rejectWith(error) },
