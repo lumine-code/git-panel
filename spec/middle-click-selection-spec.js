@@ -14,7 +14,6 @@ describe("middle-click list selection", () => {
       const focus = jasmine.createSpy();
       const view = {
         state: { selection },
-        mouseSelectionInProgress: false,
         refRoot: {
           map(callback) {
             callback({ focus });
@@ -39,7 +38,7 @@ describe("middle-click list selection", () => {
       expect(event.stopPropagation).toHaveBeenCalled();
       expect(selection.selectItem).toHaveBeenCalledWith(item);
       expect(view.state.selection).toBe(nextSelection);
-      expect(view.mouseSelectionInProgress).toBe(false);
+      expect(view.rowPress).toBeNull();
       expect(focus).toHaveBeenCalled();
     }
   });

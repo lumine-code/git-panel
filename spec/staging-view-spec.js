@@ -92,18 +92,29 @@ describe("native staging list updates", () => {
     const menu = view.element.querySelector('[aria-label="More staging actions"]');
     const footer = () => view.element.querySelector(".git-panel-StagingView-group-truncatedMsg");
     expect(footer()).toBeNull();
-    await flushViews(() => view.selectLast());
+    await flushViews(() => view.quietlySelectItem(changes.at(-1).filePath, "unstaged"));
     const expanded = [{ filePath: "a.txt", status: "added" }, ...changes];
     await flushViews(() => view.update({ ...view.props, unstagedChanges: expanded }));
     expect(view.state.selection.getHeadItem()).toBe(changes[999]);
     expect(list.querySelector(".is-selected").textContent).toContain(changes[999].filePath);
     await flushViews(() => lumine.commands.dispatch(list, "core:select-up"));
     expect(footer().textContent).toContain("2 selected, 1 on other pages");
+    await flushViews(() => view.selectNext());
     await flushViews(() => lumine.commands.dispatch(list, "core:select-all"));
     expect(footer().textContent).toContain("1001 selected, 1000 on other pages");
     const refreshed = expanded.map((item) => ({ ...item }));
     await flushViews(() => view.update({ ...view.props, unstagedChanges: refreshed }));
     expect(footer().textContent).toContain("1001 selected, 1000 on other pages");
+    expect(view.state.selection.getSelectedCount()).toBe(1002);
+    menu.click();
+    expect(lumine.commands.canDispatch(menu, "git-panel:discard-selected")).toBeFalse();
+    await lumine.commands.dispatch(menu, "git-panel:discard-selected");
+    expect(discard).not.toHaveBeenCalled();
+    await flushViews(() =>
+      view.updateState({
+        selection: view.state.selection.addOrSubtractSelection(view.props.stagedChanges[0]),
+      }),
+    );
     menu.click();
     expect(show).toHaveBeenCalled();
     expect(show.calls.mostRecent().args[1][0].label).toContain("1001 Selected Files");

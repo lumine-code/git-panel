@@ -34,7 +34,7 @@ describe("staging selection across asynchronous refreshes", () => {
     });
     jasmine.attachToDOM(view.element);
     await flushViews(async () => {});
-    spyOn(view, "didSelectSingleItem");
+    spyOn(view, "showFilePatchItem");
     return unstagedChanges;
   }
 
@@ -42,7 +42,8 @@ describe("staging selection across asynchronous refreshes", () => {
     const row = view.listElementsByItem.get(item);
     await flushViews(() => {
       row.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0, ...modifiers }));
-      window.dispatchEvent(new MouseEvent("mouseup", { button: 0, ...modifiers }));
+      row.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0, ...modifiers }));
+      row.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0, ...modifiers }));
     });
   }
 
@@ -144,24 +145,24 @@ describe("staging selection across asynchronous refreshes", () => {
     expect(selectedPaths()).toEqual(["b.txt"]);
   });
 
-  it("preserves each list independently when staged and unstaged paths overlap", async () => {
+  it("preserves a range across lists when staged and unstaged paths overlap", async () => {
     const staged = changesFor("a.txt", "b.txt", "c.txt", "d.txt");
     const unstaged = await createView(staged);
     await click(unstaged[1]);
     await click(unstaged[3], { shiftKey: true });
-    await click(staged[0]);
     await click(staged[1], { shiftKey: true });
 
     await refreshLists();
     expect(view.state.selection.getActiveListKey()).toBe("staged");
     expect(selectedPaths("staged")).toEqual(["a.txt", "b.txt"]);
-    expect(selectedPaths("unstaged")).toEqual([]);
-
-    await flushViews(() => view.activateList("unstaged"));
-    expect(selectedPaths("unstaged")).toEqual(["b.txt", "c.txt", "d.txt"]);
+    expect(selectedPaths()).toEqual(["b.txt", "c.txt", "d.txt", "e.txt"]);
+    activeItem.and.returnValue({ whenHydrated: () => Promise.resolve(patchItem("b.txt")) });
+    await flushViews(() => view.syncWithWorkspace());
+    expect(view.state.selection.getSelectedCount()).toBe(6);
+    await click(view.props.unstagedChanges[2], { shiftKey: true });
+    expect(selectedPaths()).toEqual(["b.txt", "c.txt"]);
     expect(selectedPaths("staged")).toEqual([]);
-
-    await flushViews(() => view.activateList("staged"));
+    await click(view.props.stagedChanges[1], { shiftKey: true });
     expect(selectedPaths("staged")).toEqual(["a.txt", "b.txt"]);
   });
 

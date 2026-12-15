@@ -75,7 +75,7 @@ describe("staging list scrollbar navigation", () => {
       }),
     );
     await flushViews(() =>
-      view.updateState({ selection: view.state.selection.activateListKey("staged").coalesce() }),
+      view.updateState({ selection: view.state.selection.activateListKey("staged") }),
     );
     const port = view.listRefs.get("staged").getOr(null);
     port.scrollTop = 10;

@@ -1505,6 +1505,14 @@ pre.git-panel-Message-description {
   min-height: 0;
   overflow: auto;
 }
+.git-panel-StagingView-drag {
+  position: fixed;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  will-change: transform;
+  color: var(--text-color-selected);
+  background: var(--background-color-selected);
+}
 .git-panel-StagingView-group-truncatedMsg {
   display: flex;
   justify-content: space-between;
@@ -1516,11 +1524,11 @@ pre.git-panel-Message-description {
 .git-panel-StagingView-group-truncatedMsg strong {
   display: block;
 }
-.git-panel-StagingView-group.is-focused .is-selected {
+.git-panel-StagingView-group .is-selected {
   color: var(--text-color-selected);
   background: var(--background-color-selected);
 }
-.git-panel-StagingView:focus .git-panel-StagingView-group.is-focused .is-selected {
+.git-panel-StagingView:focus .git-panel-StagingView-group .is-selected {
   color: var(--accent-foreground-color);
   background: var(--accent-background-color);
 }

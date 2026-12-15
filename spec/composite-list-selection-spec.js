@@ -16,7 +16,7 @@ describe("CompositeListSelection", () => {
     const original = buildSelection();
 
     // The staging view routinely replaces its selection with copies — a
-    // selection change, a coalesce, a workspace sync. A copy created before
+    // selection change, a workspace sync. A copy created before
     // getNextUpdatePromise() was called must still resolve that promise when
     // it processes the next list update; losing it left the staging guard
     // stuck and every further click swallowed.

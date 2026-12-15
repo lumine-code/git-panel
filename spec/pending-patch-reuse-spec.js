@@ -296,6 +296,71 @@ describe("pending patch pane item reuse", () => {
     stylesheet?.dispose();
   });
 
+  it("drops permanent file diffs into the chosen pane and a single adjacent split", async () => {
+    const shared = path.join("nested", "a #1.txt");
+    const staging = new StagingView({
+      workspace: lumine.workspace,
+      commands: lumine.commands,
+      workingDirectoryPath: workingDirectory,
+      unstagedChanges: [{ filePath: shared, status: "modified" }],
+      stagedChanges: [shared, "two.txt"].map((filePath) => ({ filePath, status: "modified" })),
+    });
+    jasmine.attachToDOM(staging.element);
+    const destination = pane.getElement().querySelector(":scope > .item-views");
+    spyOn(destination, "getBoundingClientRect").and.returnValue({
+      left: 0,
+      top: 0,
+      width: 120,
+      height: 90,
+    });
+    async function drop(item, clientX, expectedURI) {
+      const row = staging.listElementsByItem.get(item);
+      expect(row.draggable).toBeTrue();
+      const dataTransfer = new DataTransfer();
+      const options = { bubbles: true, cancelable: true, dataTransfer, clientX, clientY: 45 };
+      row.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      expect(row.dispatchEvent(new DragEvent("dragstart", options))).toBeTrue();
+      expect(destination.dispatchEvent(new DragEvent("dragover", options))).toBeFalse();
+      expect(destination.dispatchEvent(new DragEvent("drop", options))).toBeFalse();
+      row.dispatchEvent(new DragEvent("dragend", options));
+      await globalThis.conditionPromise(
+        () => lumine.workspace.getActivePaneItem()?.getURI?.() === expectedURI,
+        "the dropped patch to become active",
+      );
+      await flushViews(() => {});
+    }
+
+    try {
+      await drop(staging.props.unstagedChanges[0], 60, uriFor(shared));
+      const unstaged = pane.getActiveItem();
+      await unstaged.getPatchLoadedPromise();
+      expect(unstaged.getHydratedView().getStagingStatus()).toBe("unstaged");
+      expect(pane.getPendingItem()).toBeFalsy();
+
+      await staging.selectAll();
+      await drop(staging.props.unstagedChanges[0], 110, uriFor("two.txt", "staged"));
+      const split = lumine.workspace.getCenter().getActivePane();
+      expect(split).not.toBe(pane);
+      expect(pane.getContainer().getPanes().length).toBe(2);
+      expect(pane.getItems()).toEqual([unstaged]);
+      expect(split.getPendingItem()).toBeFalsy();
+      expect(split.getItems().map((item) => item.getURI())).toEqual([
+        uriFor(shared),
+        uriFor(shared, "staged"),
+        uriFor("two.txt", "staged"),
+      ]);
+      for (const item of split.getItems()) {
+        await item.getPatchLoadedPromise();
+        expect(item.getHydratedView().getStagingStatus()).toBe(
+          item === split.getItems()[0] ? "unstaged" : "staged",
+        );
+      }
+      expect(staging.state.selection.getSelectedCount()).toBe(3);
+    } finally {
+      await staging.destroy();
+    }
+  });
+
   it("keeps the host, view and editor while publishing the new path, stage and URI", async () => {
     const item = await initialItem();
     const view = item.getHydratedView();

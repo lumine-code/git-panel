@@ -35,11 +35,8 @@ describe("changed-file selection across list refreshes", () => {
     const original = rows("a", "b", "c", "d", "e");
     const selection = new ListSelection({ items: original })
       .addOrSubtractSelection(original[2])
-      .coalesce()
       .addOrSubtractSelection(original[4])
-      .coalesce()
-      .addOrSubtractSelection(original[2])
-      .coalesce();
+      .addOrSubtractSelection(original[2]);
     const refreshed = rows("a", "b", "c", "d", "e", "f");
     const updated = selection.setItems(refreshed, idForItem);
 
@@ -59,7 +56,7 @@ describe("changed-file selection across list refreshes", () => {
     expect(selectedPaths(updated)).toEqual(["b.txt", "c.txt", "d.txt"]);
     expect(updated.getSelectedCount()).toBe(3);
     expect(updated.getHeadItem()).toBe(refreshed[0]);
-    expect(selectedPaths(updated.coalesce())).toEqual(["b.txt", "c.txt", "d.txt"]);
+    expect(updated.getItems()[updated.getTailIndex()]).toBe(refreshed[2]);
   });
 
   it("retains the surviving selected rows when the selection head disappears", () => {
@@ -77,9 +74,7 @@ describe("changed-file selection across list refreshes", () => {
 
   it("keeps an explicitly empty selection when rows are refreshed or inserted", () => {
     const original = rows("a", "b");
-    const selection = new ListSelection({ items: original })
-      .addOrSubtractSelection(original[0])
-      .coalesce();
+    const selection = new ListSelection({ items: original }).addOrSubtractSelection(original[0]);
     const refreshed = selection.setItems(rows("a", "b"), idForItem);
     const extended = refreshed.setItems(rows("a", "b", "c"), idForItem);
 
@@ -130,10 +125,10 @@ describe("changed-file selection across list refreshes", () => {
 
     expect(updated.getActiveListKey()).toBe("staged");
     expect(Array.from(updated.getSelectedItems())).toEqual([refreshedStaged[0]]);
-    expect(updated.activateListKey("unstaged").getSelectedCount()).toBe(0);
+    expect(updated.activateListKey("unstaged")).toBe(updated);
   });
 
-  it("keeps selections separate when the same file appears in staged and unstaged lists", () => {
+  it("tracks both patches of a partially staged path independently across refreshes", () => {
     const unstaged = rows("a", "shared", "b");
     const staged = rows("shared", "c");
     const selection = new CompositeListSelection({
@@ -144,9 +139,7 @@ describe("changed-file selection across list refreshes", () => {
       idForItem,
     })
       .selectItem(unstaged[1])
-      .selectRangeToItem(unstaged[2])
-      .selectItem(staged[0])
-      .selectRangeToItem(staged[1]);
+      .selectRangeToItem(staged[0]);
     const refreshedUnstaged = rows("a", "shared", "b");
     const refreshedStaged = rows("shared", "c");
     const updated = selection.updateLists([
@@ -155,11 +148,17 @@ describe("changed-file selection across list refreshes", () => {
     ]);
 
     expect(updated.getActiveListKey()).toBe("staged");
-    expect(selectedPaths(updated)).toEqual(["c.txt", "shared.txt"]);
-    expect(updated.getHeadItem()).toBe(refreshedStaged[1]);
-    const updatedUnstaged = updated.activateListKey("unstaged");
-    expect(selectedPaths(updatedUnstaged)).toEqual(["b.txt", "shared.txt"]);
-    expect(updatedUnstaged.getHeadItem()).toBe(refreshedUnstaged[2]);
-    expect(updatedUnstaged.getSelectedItems().has(refreshedStaged[0])).toBe(false);
+    expect([...updated.getSelectedItems()]).toEqual([
+      ...refreshedUnstaged.slice(1),
+      refreshedStaged[0],
+    ]);
+    expect(updated.getHeadItem()).toBe(refreshedStaged[0]);
+    expect(updated.getSingleListKey()).toBeNull();
+    const onlyStaged = updated.updateLists([
+      ["unstaged", rows("a")],
+      ["staged", refreshedStaged],
+    ]);
+    expect([...onlyStaged.getSelectedItems()]).toEqual([refreshedStaged[0]]);
+    expect(onlyStaged.getSingleListKey()).toBe("staged");
   });
 });
