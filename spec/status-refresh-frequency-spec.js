@@ -302,7 +302,6 @@ describe("shared project worktree updates", () => {
         "-m",
         "base",
       );
-      fs.writeFileSync(tracked, "first dirty content\n");
       lumine.project.setPaths([directory]);
       await lumine.project.getWatcherPromise(directory);
       core = await lumine.repositories.resolveForPath(directory);
@@ -321,6 +320,26 @@ describe("shared project worktree updates", () => {
       ).toBeFalse();
 
       const model = context.getRepository();
+      // FSEvents can retain a creation flag on the first write seen by a
+      // recursive watch. Establish the dirty baseline on both live streams
+      // before asserting how the next, ordinary update is routed.
+      const observed = new Set();
+      const record = (stream) => (events) => {
+        if (events.some((event) => event.path === tracked)) observed.add(stream);
+      };
+      const projectChange = lumine.project.onDidChangeFiles(record("project"));
+      const rawChange = context.observer.currentFileWatcher.onDidChange(record("raw"));
+      try {
+        fs.writeFileSync(tracked, "first dirty content\n");
+        await globalThis.conditionPromise(
+          () => observed.size === 2,
+          "both Git watchers to observe the initial dirty file",
+        );
+        await core.refreshStatusSnapshot();
+      } finally {
+        projectChange.dispose();
+        rawChange.dispose();
+      }
       const initialSnapshot = core.getStatusSnapshot();
       const initial = await model.getFilePatchForPath("tracked.txt");
       expect(initial.getBuffer().getText()).toContain("first dirty content");
