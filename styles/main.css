@@ -1429,7 +1429,8 @@ pre.git-panel-Message-description {
 .git-panel-StagingView-group:where(:has(.git-panel-StagingView-list > *)) {
   margin-bottom: auto;
 }
-.git-panel-StagingView-group.is-drop-target {
+.git-panel-StagingView-group.is-drop-target,
+.git-panel-ChangesView-header.is-drop-target {
   outline: 2px solid var(--accent-indicator-color);
   outline-offset: -2px;
 }

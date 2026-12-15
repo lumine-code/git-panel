@@ -41,6 +41,26 @@ describe("patch document identity", () => {
     expect(commit.isReadOnly()).toBe(true);
   });
 
+  it("appends only new entries from the same worktree and keeps opposite sides distinct", () => {
+    const first = PatchDocument.file("repo", "a.txt", "unstaged");
+    const incoming = PatchDocument.selection("repo", [
+      { relPath: "a.txt", stagingStatus: "unstaged" },
+      { relPath: "a.txt", stagingStatus: "staged" },
+      { relPath: "b.txt", stagingStatus: "staged" },
+    ]);
+    expect(first.append(incoming)).toEqual(incoming);
+    expect(incoming.append(first)).toBe(incoming);
+    expect(first.append(PatchDocument.file("other", "x.txt", "staged"))).toBe(first);
+    const commit = PatchDocument.commit("repo", "abc");
+    expect(commit.append(incoming)).toBe(commit);
+    const all = PatchDocument.staged("repo");
+    const displayed = [{ isPresent: () => true, getPath: () => "b.txt" }];
+    expect(all.append(first, displayed).entries).toEqual([
+      { relPath: "b.txt", stagingStatus: "staged" },
+      { relPath: "a.txt", stagingStatus: "unstaged" },
+    ]);
+  });
+
   it("gives forward-slash and native nested paths the same canonical identity", () => {
     for (const stage of ["staged", "unstaged"]) {
       const forwardSlash = PatchDocument.file(import.meta.dirname, "nested/a.txt", stage);

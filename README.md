@@ -34,6 +34,8 @@ Click a file in Unstaged Changes or Staged Changes to preview its diff. Double-c
 
 Drag any selected row into the editor to open the whole selection in one permanent diff tab. Drop on a pane edge to open it in a new split, or on the tab bar to choose its position. Shift+Left previews the same selection and Left moves focus into the diff.
 
+Drop files from the same repository on the top bar of an open diff to append them to that tab. The bar highlights over the title and layout buttons. An extended preview stays open as a permanent tab. Each path appears at most once per staging status. Extending the all-staged preview turns the displayed files and the new entries into a fixed selection.
+
 The combined diff follows list order. Each file header identifies the unstaged or staged changes, so a partially staged file can appear twice. Both layouts let you collapse each entry independently, stage or unstage a file or hunk, and navigate between changes. Select lines from one side of the index to stage or unstage them together. Open a single file to discard lines.
 
 Enter stages or unstages the selection when all selected rows belong to one section. A mixed selection disables Enter and Discard Changes in Selected Files. Stage All and Unstage All still apply to their entire sections.

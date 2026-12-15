@@ -390,6 +390,124 @@ describe("pending patch pane item reuse", () => {
     }
   });
 
+  it("extends the same tab on its header, including the layout buttons, without splitting", async () => {
+    const item = await initialItem("one.txt");
+    const patch = item.getHydratedView();
+    const controller = patch.refPatchController.get();
+    const buffer = controller.props.multiFilePatch.getBuffer();
+    const staging = new StagingView({
+      workspace: lumine.workspace,
+      commands: lumine.commands,
+      workingDirectoryPath: workingDirectory,
+      unstagedChanges: ["one.txt", "two.txt"].map((filePath) => ({ filePath, status: "modified" })),
+      stagedChanges: [{ filePath: "one.txt", status: "modified" }],
+    });
+    jasmine.attachToDOM(staging.element);
+    const header = item.getElement().querySelector(".git-panel-ChangesView-header");
+    const changed = jasmine.createSpy("URI changed");
+    item.onDidChangeURI(changed);
+    async function drop(change, target) {
+      const row = staging.listElementsByItem.get(change);
+      const options = {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: new DataTransfer(),
+        clientY: 1,
+      };
+      row.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      row.dispatchEvent(new DragEvent("dragstart", options));
+      target.dispatchEvent(new DragEvent("dragover", options));
+      expect(header.classList.contains("is-drop-target")).toBeTrue();
+      expect(lumine.workspaceDrops.overlay.classList.contains("visible")).toBeFalse();
+      target.dispatchEvent(new DragEvent("drop", options));
+      row.dispatchEvent(new DragEvent("dragend", options));
+      await flushViews(() => patch.appendQueue?.pending);
+      expect(header.classList.contains("is-drop-target")).toBeFalse();
+    }
+
+    try {
+      const [one, two] = staging.props.unstagedChanges;
+      const [indexed] = staging.props.stagedChanges;
+      await drop(one, header);
+      expect(changed).not.toHaveBeenCalled();
+      expect(pane.getPendingItem()).toBe(item);
+      // Other file drags keep the ordinary pane drop target, even on the bar.
+      const transfer = new DataTransfer();
+      lumine.workspaceDrops.write(transfer, {
+        kind: "paths",
+        source: { windowId: lumine.window.getId() },
+        items: [{ type: "file", path: uriFor("other.txt") }],
+      });
+      header.dispatchEvent(
+        new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: transfer }),
+      );
+      expect(header.classList.contains("is-drop-target")).toBeFalse();
+      expect(lumine.workspaceDrops.overlay.classList.contains("visible")).toBeTrue();
+      header.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer: transfer }));
+      await drop(two, header.querySelector("h3"));
+      expect(pane.getPendingItem()).toBeFalsy();
+      expect(pane.itemForURI(uriFor("one.txt"))).toBeFalsy();
+      expect(changed).toHaveBeenCalledTimes(1);
+      const view = controller.refView.get();
+      const first = controller.props.multiFilePatch.getFilePatches()[0];
+      await view.changePatchRenderStatus(first, false);
+      await controller.setDiffView("side-by-side");
+      await settleEditors(item);
+      await staging.selectAll();
+      await drop(indexed, header.querySelector("button"));
+      await flushViews(() => registration.update({ ...registration.props }));
+      expect(changed).toHaveBeenCalledTimes(2);
+      expect(item.getURI()).toBe(staging.selectedDocument().getURI());
+      expect(item.serialize().uri).toBe(item.getURI());
+      expect(item.getTitle()).toBe("2 Unstaged · 1 Staged");
+      expect(pane.itemForURI(item.getURI())).toBe(item);
+      expect(pane.getItems()).toEqual([item]);
+      expect(pane.getContainer().getPanes()).toEqual([pane]);
+      expect(patch.refPatchController.get()).toBe(controller);
+      expect(controller.props.multiFilePatch.getBuffer()).toBe(buffer);
+      expect(controller.getDiffView()).toBe("side-by-side");
+      expect(
+        controller.props.multiFilePatch
+          .getFilePatches()
+          .map((file) => file.getRenderStatus().isVisible()),
+      ).toEqual([false, true, true]);
+      expect(repository.stageFiles).not.toHaveBeenCalled();
+      expect(repository.unstageFiles).not.toHaveBeenCalled();
+    } finally {
+      await staging.destroy();
+    }
+  });
+
+  it("queues additions to a permanent tab and keeps the previous diff on failure", async () => {
+    const item = await initialItem();
+    item.terminatePendingState();
+    const view = item.getHydratedView();
+    const add = (name) =>
+      view.appendPatches(PatchDocument.file(workingDirectory, name, "staged"), pane);
+    const warning = spyOn(lumine.notifications, "addError");
+    const read = repository.getSelectedChangesPatch.bind(repository);
+    spyOn(repository, "getSelectedChangesPatch").and.callFake(async (entries) => {
+      if (entries.some((entry) => entry.relPath === "broken.txt"))
+        throw new Error("Cannot read changes");
+      return read(entries);
+    });
+    await Promise.all([add("two.txt"), add("three.txt")]);
+    expect(view.getDocument().entries.map((entry) => entry.relPath)).toEqual([
+      "one.txt",
+      "two.txt",
+      "three.txt",
+    ]);
+    const uri = item.getURI();
+    const patch = view.refPatchController.get().props.multiFilePatch;
+    await add("broken.txt");
+    expect(warning).toHaveBeenCalledTimes(1);
+    expect(item.getURI()).toBe(uri);
+    expect(view.refPatchController.get().props.multiFilePatch).toBe(patch);
+    await add("four.txt");
+    expect(view.getDocument().entries).toHaveSize(4);
+    expect(pane.getItems()).toEqual([item]);
+  });
+
   it("drops a permanent combined diff into a single adjacent split", async () => {
     const shared = path.join("nested", "a #1.txt");
     const staging = new StagingView({
