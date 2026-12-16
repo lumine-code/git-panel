@@ -54,6 +54,24 @@ describe("repository snapshot cache ownership", () => {
     emitter?.dispose();
   });
 
+  it("opens a large file directly on either side while deferring it in a combined diff", async () => {
+    const change = raw();
+    change.hunks[0].lines.push(...Array(900).fill(" context"));
+    change.hunks[0].oldLineCount = change.hunks[0].newLineCount = 901;
+    createState({
+      getDiffsForFilePath: async () => [change],
+      getStagedChangesPatch: async () => [change],
+    });
+    const combined = await state.getStagedChangesPatch();
+    expect(combined.getBuffer().isEmpty()).toBeTrue();
+    for (const staged of [true, false]) {
+      const patch = await state.getFilePatchForPath("example.txt", { staged });
+      expect(patch.getBuffer().getLineCount()).toBe(902);
+      expect(patch.getFilePatches()[0].getHunks()).toHaveSize(1);
+    }
+    expect(combined.getBuffer().isEmpty()).toBeTrue();
+  });
+
   it("releases evicted cache ownership while a shared consumer keeps its model alive", async () => {
     createState();
     const first = await state.getFilePatchForPath("example.txt");
