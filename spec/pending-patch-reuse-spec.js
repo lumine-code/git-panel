@@ -421,7 +421,7 @@ describe("pending patch pane item reuse", () => {
       expect(lumine.workspaceDrops.overlay.classList.contains("visible")).toBeFalse();
       target.dispatchEvent(new DragEvent("drop", options));
       row.dispatchEvent(new DragEvent("dragend", options));
-      await flushViews(() => patch.appendQueue?.pending);
+      await flushViews(() => patch.editQueue?.pending);
       expect(header.classList.contains("is-drop-target")).toBeFalse();
     }
 
@@ -459,7 +459,7 @@ describe("pending patch pane item reuse", () => {
       expect(changed).toHaveBeenCalledTimes(2);
       expect(item.getURI()).toBe(staging.selectedDocument().getURI());
       expect(item.serialize().uri).toBe(item.getURI());
-      expect(item.getTitle()).toBe("2 Unstaged · 1 Staged");
+      expect(item.getTitle()).toBe("Selected Changes (2)");
       expect(pane.itemForURI(item.getURI())).toBe(item);
       expect(pane.getItems()).toEqual([item]);
       expect(pane.getContainer().getPanes()).toEqual([pane]);
@@ -476,6 +476,86 @@ describe("pending patch pane item reuse", () => {
     } finally {
       await staging.destroy();
     }
+  });
+
+  it("updates the file and side counts on refresh while the selection URI remains stable", async () => {
+    const entries = [
+      { relPath: "one.txt", stagingStatus: "unstaged" },
+      { relPath: "two.txt", stagingStatus: "unstaged" },
+      { relPath: "one.txt", stagingStatus: "staged" },
+    ];
+    const uri = PatchDocument.selection(workingDirectory, entries).getURI();
+    const get = repository.getSelectedChangesPatch.bind(repository);
+    let active = entries;
+    spyOn(repository, "getSelectedChangesPatch").and.callFake(() => get(active));
+    const item = await open(uri);
+    await item.getPatchLoadedPromise();
+    const counter = () =>
+      item.getElement().querySelector(".git-panel-ChangesView-counts").textContent;
+    expect(item.getTitle()).toBe("Selected Changes (2)");
+    expect(counter()).toContain("1 Staged");
+    const titles = jasmine.createSpy("update title");
+    item.onDidChangeTitle(titles);
+    for (const remaining of [entries.slice(0, 2), entries.slice(0, 1), [], entries]) {
+      active = remaining;
+      emitter.emit("did-update");
+      await flushViews(() => {});
+      const count = new Set(active.map((entry) => entry.relPath)).size;
+      expect(item.getTitle()).toBe("Selected Changes (" + count + ")");
+      expect(counter()).toContain((active.includes(entries[2]) ? "1" : "0") + " Staged");
+      expect(item.getURI()).toBe(uri);
+      expect(item.serialize().uri).toBe(uri);
+    }
+    expect(titles).toHaveBeenCalledTimes(3);
+  });
+
+  it("removes one path and status at a time without touching Git and returns to a file", async () => {
+    const selection = PatchDocument.selection(workingDirectory, [
+      { relPath: "one.txt", stagingStatus: "unstaged" },
+      { relPath: "two.txt", stagingStatus: "unstaged" },
+      { relPath: "one.txt", stagingStatus: "staged" },
+    ]);
+    const item = await open(selection.getURI());
+    await item.getPatchLoadedPromise();
+    const patch = item.getHydratedView();
+    const controller = patch.refPatchController.get();
+    const buttons = () => item.getElement().querySelectorAll(".git-panel-removePatch");
+    const counts = () =>
+      item.getElement().querySelector(".git-panel-ChangesView-counts").textContent;
+    expect(counts()).toContain("2 Unstaged");
+    expect(counts()).toContain("1 Staged");
+    expect(buttons()).toHaveSize(3);
+    buttons()[0].click();
+    await flushViews(() => patch.editQueue?.pending);
+    expect(patch.getDocument().entries).toEqual(selection.entries.slice(1));
+    expect(counts()).toContain("1 Unstaged");
+    expect(buttons()).toHaveSize(2);
+    await controller.setDiffView("side-by-side");
+    await settleEditors(item);
+    buttons()[0].click();
+    await flushViews(() => patch.editQueue?.pending);
+    expect(pane.getItems()).toEqual([item]);
+    expect(item.serialize().uri).toBe(uriFor("one.txt", "staged"));
+    expect(controller.getDiffView()).toBe("side-by-side");
+    expect(buttons()).toHaveSize(0);
+    expect(repository.stageFiles).not.toHaveBeenCalled();
+    expect(repository.unstageFiles).not.toHaveBeenCalled();
+    expect(repository.applyPatchToIndex).not.toHaveBeenCalled();
+  });
+
+  it("reuses a remaining file already open in the same pane when removing an entry", async () => {
+    const single = await open(uriFor("one.txt"), { pending: false });
+    await single.getPatchLoadedPromise();
+    const selection = PatchDocument.selection(workingDirectory, [
+      { relPath: "one.txt", stagingStatus: "unstaged" },
+      { relPath: "two.txt", stagingStatus: "staged" },
+    ]);
+    const combined = await open(selection.getURI(), { pending: false });
+    await combined.getPatchLoadedPromise();
+    await combined.getHydratedView().removePatch("staged:two.txt");
+    expect(pane.getActiveItem()).toBe(single);
+    expect(pane.getItems()).toEqual([single]);
+    expect(combined.isDestroyed()).toBeTrue();
   });
 
   it("queues additions to a permanent tab and keeps the previous diff on failure", async () => {

@@ -163,16 +163,14 @@ describe("loading initially collapsed side-by-side files", () => {
     const smallRecord = pair().sharedHeaderRecords.get(smallHunk);
     const smallElement = smallRecord.element;
     for (let iteration = 0; iteration < 2; iteration++) {
-      await click(fileHeader(large).querySelector(".git-panel-FilePatchView-showDiffButton"));
+      await click(fileHeader(large).querySelector(".git-panel-FilePatchView-collapseButton"));
       expect(fileHeader(large).querySelector(".git-panel-FilePatchView-message")).toBeNull();
       expect(pair().sharedHeaderRecords.get(smallHunk)).toBe(smallRecord);
       expect(smallRecord.element).toBe(smallElement);
       expectHeaderOwnership();
       await click(fileHeader(large).querySelector(".git-panel-FilePatchView-collapseButton"));
       expect(large.getRenderStatus().isVisible()).toBe(false);
-      expect(
-        fileHeader(large).querySelector(".git-panel-FilePatchView-showDiffButton"),
-      ).not.toBeNull();
+      expect(fileHeader(large).querySelector(".git-panel-FilePatchView-showDiffButton")).toBeNull();
       expect(pair().sharedHeaderRecords.get(smallHunk)).toBe(smallRecord);
       expect(smallRecord.element).toBe(smallElement);
       expectHeaderOwnership();
@@ -180,7 +178,7 @@ describe("loading initially collapsed side-by-side files", () => {
     await click(fileHeader(small).querySelector(".git-panel-FilePatchView-collapseButton"));
     expect(small.getRenderStatus().isVisible()).toBe(false);
     expect(large.getRenderStatus().isVisible()).toBe(false);
-    await click(fileHeader(large).querySelector(".git-panel-FilePatchView-showDiffButton"));
+    await click(fileHeader(large).querySelector(".git-panel-FilePatchView-collapseButton"));
     expect(large.getRenderStatus().isVisible()).toBe(true);
     expect(small.getRenderStatus().isVisible()).toBe(false);
     expectHeaderOwnership();

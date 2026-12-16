@@ -36,7 +36,11 @@ Drag any selected row into the editor to open the whole selection in one permane
 
 Drop files from the same repository on the top bar of an open diff to append them to that tab. The bar highlights over the title and layout buttons. An extended preview stays open as a permanent tab. Each path appears at most once per staging status. Extending the all-staged preview turns the displayed files and the new entries into a fixed selection.
 
-The combined diff follows list order. Each file header identifies the unstaged or staged changes, so a partially staged file can appear twice. Both layouts let you collapse each entry independently, stage or unstage a file or hunk, and navigate between changes. Select lines from one side of the index to stage or unstage them together. Open a single file to discard lines.
+The combined diff follows list order. Its counters track distinct files and the changes currently visible on each side of the index. A partially staged file can appear twice. Use × on a file header to remove just that entry from the view. This leaves the working tree and index untouched. Removing the penultimate entry returns the tab to a single-file diff.
+
+File headers stay visible while you scroll through long files. Use the arrow beside a filename to fold its changes. Expand All also loads deferred diffs. Collapse All leaves just the file headers. Use Stop to interrupt a large batch. Both layouts share these controls.
+
+File and hunk buttons act on their own sections. Selecting lines across hunks shows a separate action bar with the selection count. Copy the full selection there or stage or unstage lines from a single side of the index. Open an unstaged file individually to discard lines.
 
 Enter stages or unstages the selection when all selected rows belong to one section. A mixed selection disables Enter and Discard Changes in Selected Files. Stage All and Unstage All still apply to their entire sections.
 
@@ -111,6 +115,11 @@ Commands available in `.git-panel-RecentCommits`:
 - `git-panel:copy-commit-sha`: copy commit SHA to clipboard,
 - `git-panel:copy-commit-subject`: copy commit subject to clipboard,
 - `git-panel:checkout-to-commit`: check out the commit.
+
+Commands available in a multi-file diff:
+
+- `git-panel:expand-all`: expand all available file sections, including deferred changes,
+- `git-panel:collapse-all`: collapse the file sections and keep their headers visible.
 
 Commands available in `.git-panel-FilePatchView`:
 

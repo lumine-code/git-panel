@@ -79,7 +79,10 @@
             {
               "label": "Close Empty Diff Views",
               "command": "git-panel:close-empty-diff-views"
-            }
+            },
+            { "type": "separator" },
+            { "label": "Expand All", "command": "git-panel:expand-all" },
+            { "label": "Collapse All", "command": "git-panel:collapse-all" }
           ]
         }
       ]
@@ -180,6 +183,13 @@
       {
         "type": "separator"
       }
+    ],
+    ".git-panel-FilePatchView--mixed": [
+      { "type": "separator" },
+      { "label": "Open File", "command": "git-panel:jump-to-file" },
+      { "label": "Open File in Next Pane", "command": "git-panel:jump-to-file-in-next-pane" },
+      { "label": "Stage or Unstage Selection", "command": "core:confirm" },
+      { "type": "separator" }
     ],
     ".git-panel-FilePatchView--staged": [
       {

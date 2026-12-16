@@ -129,6 +129,53 @@ module.exports = {
         return imageVersionsReady("side-by-side");
       },
     },
+    {
+      id: "selected-changes",
+      file: "demo-selection.png",
+      caption: "Review staged and unstaged files together with independent file and hunk actions.",
+      async run({ lumine, fixture, packagePath, project, waitFor }) {
+        const fs = require("node:fs");
+        fs.copyFileSync(
+          packagePath("git-panel", "demo/Version Control/signal.png"),
+          fixture("Version Control/signal.png"),
+        );
+        fs.writeFileSync(
+          fixture("Version Control/range.js"),
+          "export function range(samples) {\n  return Math.max(...samples) - Math.min(...samples);\n}\n",
+        );
+        const lease = await lumine.repositories.add(project, { persist: false });
+        try {
+          await lease.repository.refreshStatusSnapshot();
+        } finally {
+          lease.dispose();
+        }
+        await waitFor(() => {
+          const rows = document.querySelectorAll(
+            ".git-panel-StagingView-list > .git-panel-FilePatchListView-item",
+          );
+          return (
+            rows.length === 2 &&
+            rows[0].textContent.includes("range.js") &&
+            rows[1].textContent.includes("signal.js")
+          );
+        }, "one file on each side of the index");
+        const list = document.querySelector(".git-panel-StagingView");
+        list.focus();
+        await lumine.commands.dispatch(list, "core:select-all");
+        await lumine.commands.dispatch(list, "git-panel:focus-diff-view");
+        selectDiffView("unified");
+      },
+      ready() {
+        return (
+          avatarsReady() &&
+          document.querySelectorAll(".git-panel-removePatch").length === 2 &&
+          document.querySelectorAll(".git-panel-HunkHeaderView").length >= 2 &&
+          document.querySelector(
+            '.git-panel-DiffViewToggle button[data-diff-view="unified"].selected',
+          )
+        );
+      },
+    },
   ],
   async cleanup() {},
 };

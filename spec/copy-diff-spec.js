@@ -210,8 +210,13 @@ describe("copying a diff from mounted chunk controls", () => {
       await mount(layout);
       await selectLines("new one", "old two");
       const before = selection();
-      expect(copyButton(0).getAttribute("aria-label")).toBe("Copy Selected Lines as Diff");
+      expect(copyButton(0).getAttribute("aria-label")).toBe("Copy 1 Line as Diff");
       await flushViews(() => clickCopy(0));
+      expect(clipboard.write).toHaveBeenCalledTimes(1);
+      expect(clipboard.write.calls.first().args[0]).toContain("+new one");
+      expect(clipboard.write.calls.first().args[0]).not.toContain("-old two");
+      clipboard.write.calls.reset();
+      await flushViews(() => view.element.querySelector(".git-panel-copySelected").click());
       expect(clipboard.write).toHaveBeenCalledOnceWith(selectedDiff);
       expect(selection()).toEqual(before);
       expectNoMutation();
@@ -250,7 +255,7 @@ describe("copying a diff from mounted chunk controls", () => {
     });
     await selectLines("new one", "old other");
     const before = selection();
-    await flushViews(() => clickCopy(0));
+    await flushViews(() => view.element.querySelector(".git-panel-copySelected").click());
     expect(clipboard.write).toHaveBeenCalledOnceWith(
       fileHeader +
         "@@ -10,3 +10,4 @@\n before one\n old one\n+new one\n after one\n" +

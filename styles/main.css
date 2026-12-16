@@ -1646,6 +1646,7 @@ pre.git-panel-Message-description {
 }
 /* changes-view.css */
 .git-panel-ChangesView {
+  container: git-diff / inline-size;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -1656,21 +1657,97 @@ pre.git-panel-Message-description {
 }
 .git-panel-ChangesView-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
   gap: var(--ui-spacing);
   flex: 0 0 auto;
-  padding: calc(var(--ui-spacing) * 2);
+  padding: var(--ui-spacing) calc(var(--ui-spacing) * 1.3);
   border-bottom: 1px solid var(--pane-item-border-color);
   background-color: var(--pane-item-background-color);
 }
 .git-panel-ChangesView-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ui-spacing);
+  white-space: nowrap;
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: 1.4em;
+  font-size: 1.12em;
   line-height: 1.3;
   color: var(--text-color-highlight);
 }
+.git-panel-ChangesView-counts,
+.git-panel-DiffToolbar,
+.git-panel-DiffFolds,
+.git-panel-SelectionActions {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-spacing);
+}
+.git-panel-ChangesView-counts {
+  font-size: var(--ui-font-size);
+  font-weight: 400;
+  color: var(--text-color-subtle);
+}
+.git-panel-ChangesView-counts span + span::before {
+  content: "·";
+  margin-right: var(--ui-spacing);
+}
+.git-panel-ChangesView-dropHint {
+  display: none;
+}
+.git-panel-ChangesView-header.is-drop-target {
+  background: color-mix(
+    in srgb,
+    var(--accent-background-color) 12%,
+    var(--pane-item-background-color)
+  );
+}
+.git-panel-ChangesView-header.is-drop-target .git-panel-ChangesView-title {
+  display: none;
+}
+.git-panel-ChangesView-header.is-drop-target .git-panel-ChangesView-dropHint {
+  display: block;
+  flex: 1;
+  color: var(--text-color-highlight);
+  font-weight: 600;
+}
+.git-panel-DiffToolbar {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.git-panel-DiffFolds {
+  gap: 2px;
+  padding-right: var(--ui-spacing);
+  border-right: 1px solid var(--base-border-color);
+}
+.git-panel-DiffFolds button {
+  background: transparent;
+  color: var(--text-color);
+  padding: 0 calc(var(--ui-spacing) * 0.65);
+  height: 2.2em;
+  border: 0;
+  border-radius: var(--ui-border-radius);
+}
+.git-panel-DiffFolds button:enabled:hover,
+.git-panel-FilePatchView-collapseButton:hover {
+  background: var(--background-color-highlight);
+}
+.git-panel-DiffFolds button:disabled,
+.git-panel-DiffHeaderButton:disabled {
+  opacity: 0.45;
+}
+.git-panel-SelectionActions {
+  flex-wrap: wrap;
+  padding: calc(var(--ui-spacing) * 0.5) var(--ui-spacing);
+  background: var(--panel-heading-background-color);
+  border-bottom: 1px solid var(--base-border-color);
+}
+.git-panel-SelectionActions > span {
+  margin-right: auto;
+}
+
 .git-panel-ChangesView--compact .git-panel-ChangesView-header {
   padding: var(--ui-spacing);
 }
@@ -1712,49 +1789,102 @@ pre.git-panel-Message-description {
   font-size: var(--ui-font-size);
   line-height: normal;
 }
-.git-panel-FilePatchView-controlBlock .git-panel-FilePatchView-header {
-  margin: calc(var(--ui-spacing) * 4) var(--ui-spacing) var(--ui-spacing);
-}
 .git-panel-FilePatchView-controlBlock .git-panel-HunkHeaderView {
-  margin: var(--ui-spacing);
+  margin: round(up, var(--ui-spacing) * 0.75, 1px) 0 0;
 }
 .git-panel-FilePatchView-controlBlock--adjacent .git-panel-HunkHeaderView {
   margin-top: 0;
+  border-top: 0;
+}
+.git-panel-FilePatchView-controlBlock.is-pinned-file {
+  z-index: 2;
+}
+.git-panel-FilePatchView-controlBlock.is-pinned-file .git-panel-FilePatchView-header {
+  visibility: visible;
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 2px 4px #0001;
 }
 .git-panel-FilePatchView-header {
   display: flex;
-  flex-wrap: nowrap;
   align-items: stretch;
-  border: 1px solid var(--base-border-color);
-  border-radius: var(--ui-border-radius);
+  margin: 0;
+  border-bottom: 1px solid var(--base-border-color);
   font-family: var(--ui-font-family);
   font-size: var(--ui-font-size);
   color: var(--text-color);
   background-color: var(--panel-heading-background-color);
   cursor: default;
 }
-.git-panel-FilePatchHeaderView-button {
+
+.git-panel-FilePatchHeaderView-button,
+.git-panel-removePatch {
   flex-shrink: 0;
   white-space: nowrap;
 }
-.git-panel-FilePatchHeaderView-button.icon-move-up::before,
-.git-panel-FilePatchHeaderView-button.icon-move-down::before {
+.git-panel-DiffHeaderButton.icon-move-up::before,
+.git-panel-DiffHeaderButton.icon-move-down::before {
   font-size: 1em;
-  margin-right: 0.5em;
+  margin-right: 0.45em;
+}
+.git-panel-FilePatchView-title,
+.git-panel-FilePatchHeaderView-path {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: calc(var(--ui-spacing) * 0.8);
+  white-space: nowrap;
 }
 .git-panel-FilePatchView-title {
   flex: 1;
-  min-width: 0;
-  line-height: 2.4;
+  line-height: round(up, 2.6em, 1px);
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   padding: 0 var(--ui-spacing);
 }
-.git-panel-FilePatchHeaderView-stage {
-  margin-right: var(--ui-spacing);
+.git-panel-FilePatchHeaderView-basename,
+.git-panel-FilePatchHeaderView-directory {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.git-panel-FilePatchHeaderView-basename {
+  color: var(--text-color-highlight);
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.git-panel-FilePatchHeaderView-directory {
   color: var(--text-color-subtle);
-  font-weight: normal;
+}
+.git-panel-FilePatchHeaderView-stage {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  flex: none;
+  color: var(--text-color);
+  font-size: 0.92em;
+}
+.git-panel-FilePatchHeaderView-stage::before {
+  content: "";
+  width: 0.65em;
+  height: 0.65em;
+  box-sizing: border-box;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.git-panel-FilePatchHeaderView-stage.is-staged::before {
+  background: currentColor;
+}
+.git-panel-removePatch.icon::before {
+  margin-right: 0;
+}
+.git-panel-FilePatchView .git-panel-DeferredDiff {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-spacing);
+  font-size: var(--ui-font-size);
+  padding: var(--ui-spacing);
+  margin: 0;
 }
 .git-panel-FilePatchView-message {
   color: var(--syntax-text-color);
@@ -1766,8 +1896,8 @@ pre.git-panel-Message-description {
   background: transparent;
   border: none;
   color: var(--text-color-highlight);
-  font-size: 18px;
-  margin-bottom: 15px;
+  font-size: inherit;
+  font-weight: 600;
 }
 .git-panel-FilePatchView-showDiffButton:hover {
   color: var(--git-panel-color-blue);
@@ -1912,7 +2042,7 @@ pre.git-panel-Message-description {
   bottom: 0;
 }
 .git-panel-SideBySidePatchView-placeholder {
-  background-color: color-mix(in srgb, var(--syntax-text-color) 4%, var(--syntax-background-color));
+  background-color: color-mix(in srgb, var(--syntax-text-color) 2%, var(--syntax-background-color));
 }
 .git-panel-FilePatchView-meta {
   font-family: var(--ui-font-family);
@@ -2299,15 +2429,14 @@ pre.git-panel-Message-description {
   font-family: var(--editor-font-family);
   font-size: var(--ui-font-size);
   white-space: nowrap;
-  border: 1px solid var(--base-border-color);
-  border-radius: var(--ui-border-radius);
-  background-color: color-mix(in srgb, var(--syntax-text-color) 0%, var(--syntax-background-color));
+  border-block: 1px solid var(--base-border-color);
+  background-color: color-mix(in srgb, var(--syntax-text-color) 4%, var(--syntax-background-color));
   cursor: default;
 }
 .git-panel-HunkHeaderView-title {
   flex: 1;
-  line-height: 2.4;
-  padding: 0 var(--ui-spacing);
+  line-height: 2;
+  padding: 0 var(--ui-spacing) 0 var(--git-panel-code-start, var(--ui-spacing));
   color: var(--text-color-subtle);
   overflow: hidden;
   white-space: nowrap;
@@ -2331,7 +2460,7 @@ pre.git-panel-Message-description {
   font-family: var(--ui-font-family);
   font-size: inherit;
   border: none;
-  border-left: inherit;
+  border-left: 1px solid var(--base-border-color);
   border-radius: 0;
   color: inherit;
   background: transparent;
@@ -2369,6 +2498,31 @@ pre.git-panel-Message-description {
   --git-panel-header-active-background: hsl(from var(--accent-background-color) h s calc(l - 4));
   color: var(--accent-foreground-color);
   background-color: var(--accent-background-color);
+}
+
+@container git-diff (width < 760px) {
+  .git-panel-DiffFolds button span,
+  .git-panel-FilePatchHeaderView-button:not(.icon-move-up, .icon-move-down) span {
+    display: none;
+  }
+  .git-panel-DiffFolds button.icon::before,
+  .git-panel-FilePatchHeaderView-button.icon:not(.icon-move-up, .icon-move-down)::before {
+    margin-right: 0;
+  }
+}
+@container git-diff (width < 510px) {
+  .git-panel-ChangesView-title {
+    flex-basis: 100%;
+  }
+  .git-panel-FilePatchHeaderView-directory {
+    display: none;
+  }
+  .git-panel-FilePatchHeaderView-button span {
+    display: none;
+  }
+  .git-panel-FilePatchHeaderView-button.icon::before {
+    margin-right: 0;
+  }
 }
 
 /* lumine-text-editor.css */

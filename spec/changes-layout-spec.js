@@ -147,6 +147,101 @@ describe("changes diff layout", () => {
     return view.element.querySelector(`[data-diff-view="${mode}"]`);
   }
 
+  it("can stop a long batch between frames and resume from the remaining files", async () => {
+    const patch = await mount(
+      surfaces[2],
+      Array.from({ length: 70 }, (_, i) => diff("group-" + i + ".js")),
+    );
+    const run = view.collapseAll();
+    view.stopFolding();
+    await run;
+    await renderEditors();
+    const visible = () =>
+      patch.getFilePatches().filter((file) => file.getRenderStatus().isVisible()).length;
+    expect(visible()).toBeGreaterThan(0);
+    expect(visible()).toBeLessThan(70);
+    await view.collapseAll();
+    await renderEditors();
+    expect(visible()).toBe(0);
+    await view.expandAll();
+    await renderEditors();
+    expect(visible()).toBe(70);
+    expect(
+      patch
+        .getBuffer()
+        .getText()
+        .match(/new value/g),
+    ).toHaveSize(70);
+    expect(
+      patch
+        .getFilePatches()
+        .every((file) => patch.getFilePatchAt(file.getHunks()[0].getRange().start.row) === file),
+    ).toBeTrue();
+  }, 30000);
+
+  for (const layout of ["unified", "side-by-side"]) {
+    it(`folds all files in batches without selecting the inserted text in ${layout}`, async () => {
+      const patch = await mount(
+        surfaces[2],
+        Array.from({ length: 6 }, (_, i) => diff("file-" + i + ".js")),
+      );
+      await view.setDiffView(layout);
+      await renderEditors();
+      const expand = () => view.element.querySelector('[aria-label="Expand All"]');
+      const collapse = () => view.element.querySelector('[aria-label="Collapse All"]');
+      expect(expand().disabled).toBeTrue();
+      expect(collapse().disabled).toBeFalse();
+      const stats = spyOn(patch, "refreshWordDiffStats").and.callThrough();
+      const target = patchView().getScrollmapEditor().getElement();
+      expect(lumine.commands.canDispatch(target, "git-panel:collapse-all")).toBeTrue();
+      await lumine.commands.dispatch(target, "git-panel:collapse-all");
+      await renderEditors();
+      expect(stats).toHaveBeenCalledTimes(1);
+      expect(view.element.querySelectorAll(".git-panel-FilePatchView-header")).toHaveSize(6);
+      expect(view.element.querySelectorAll(".git-panel-HunkHeaderView")).toHaveSize(0);
+      expect(view.element.querySelector(".git-panel-FilePatchView-showDiffButton")).toBeNull();
+      expect(expand().disabled).toBeFalse();
+      expect(collapse().disabled).toBeTrue();
+      expand().click();
+      await renderEditors();
+      await renderEditors();
+      expect(patch.getFilePatches().every((file) => file.getHunks().length === 1)).toBeTrue();
+      expect(view.element.querySelectorAll(".git-panel-HunkHeaderView")).toHaveSize(6);
+      expect(view.element.querySelector(".git-panel-SelectionActions")).toBeNull();
+      expect(stats).toHaveBeenCalledTimes(2);
+      expect(lumine.commands.canDispatch(target, "git-panel:expand-all")).toBeFalse();
+    });
+
+    it(`pins one file header while scrolling in ${layout}`, async () => {
+      const lines = Array.from({ length: 120 }, (_, i) => " context " + i);
+      await mount(
+        surfaces[2],
+        ["a.js", "b.js"].map((path) => diff(path, "old", "new", lines)),
+      );
+      await view.setDiffView(layout);
+      await renderEditors();
+      const editor = patchView().getScrollmapEditor().getElement();
+      editor.setScrollTop(810);
+      await renderEditors();
+      const pinned = () =>
+        view.element.querySelectorAll(".is-pinned-file .git-panel-FilePatchView-header");
+      expect(pinned()).toHaveSize(1);
+      expect(pinned()[0].textContent).toContain("a.js");
+      expect(getComputedStyle(pinned()[0]).visibility).toBe("visible");
+      expect(pinned()[0].getBoundingClientRect().top).toBeCloseTo(
+        editor.getBoundingClientRect().top,
+        0,
+      );
+      editor.setScrollTop(editor.getMaxScrollTop());
+      await renderEditors();
+      expect(pinned()).toHaveSize(1);
+      expect(pinned()[0].textContent).toContain("b.js");
+      editor.setScrollTop(0);
+      await renderEditors();
+      expect(pinned()).toHaveSize(0);
+    });
+  }
+
   async function renderEditors() {
     for (let pass = 0; pass < 3; pass++) {
       await flushViews(async () => {});

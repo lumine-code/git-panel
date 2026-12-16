@@ -194,10 +194,11 @@ describe("shared side-by-side diff headers", () => {
     await paint();
     await paint();
     expect(first.getRenderStatus().isVisible()).toBe(false);
-    expect(view.element.querySelectorAll(".git-panel-FilePatchView-showDiffButton").length).toBe(1);
+    expect(view.element.querySelector(".git-panel-FilePatchView-showDiffButton")).toBeNull();
+    expect(collapse.getAttribute("aria-expanded")).toBe("false");
     expect(view.element.querySelectorAll(".git-panel-HunkHeaderView").length).toBe(1);
     expectAligned(pair);
-    const load = view.element.querySelector(".git-panel-FilePatchView-showDiffButton");
+    const load = collapse;
     await flushViews(() => load.click());
     await paint();
     await paint();
@@ -210,7 +211,10 @@ describe("shared side-by-side diff headers", () => {
     const pair = await mount([diff("first.txt"), diff("second.txt")], {
       renderStatusOverrides: { "first.txt": COLLAPSED, "second.txt": COLLAPSED },
     });
-    expect(view.element.querySelectorAll(".git-panel-FilePatchView-showDiffButton").length).toBe(2);
+    expect(view.element.querySelector(".git-panel-FilePatchView-showDiffButton")).toBeNull();
+    expect(
+      view.element.querySelectorAll(".git-panel-FilePatchView-collapseButton[aria-expanded=false]"),
+    ).toHaveSize(2);
     for (const side of ["old", "new"]) {
       const editor = pair.editors[side].get();
       // Multiple synthetic anchor rows produce a nonempty buffer, so hiding
@@ -294,7 +298,7 @@ describe("shared side-by-side diff headers", () => {
     await paint();
     await paint();
     expectAligned(pair);
-    const load = view.element.querySelector(".git-panel-FilePatchView-showDiffButton");
+    const load = view.element.querySelector(".git-panel-FilePatchView-collapseButton");
     await flushViews(() => load.click());
     await paint();
     await paint();

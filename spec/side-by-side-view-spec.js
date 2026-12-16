@@ -537,8 +537,13 @@ describe("mounted side-by-side diff view", () => {
     expectThumbPosition(newElement.getScrollTop());
     clickTrackAt(newElement.getScrollHeight());
     await renderEditors();
-    expect(newElement.getScrollTop()).toBe(newElement.getMaxScrollTop());
-    expect(oldElement.getScrollTop()).toBe(oldElement.getMaxScrollTop());
+    // The track uses fractional block geometry. The editor caps it at the nearest physical pixel.
+    const bottom = lumine.scrollbars.getGeometry(newElement);
+    const end = Math.min(bottom.scrollHeight - bottom.viewportHeight, newElement.getMaxScrollTop());
+    expect(newElement.getScrollTop()).toBe(end);
+    expect(oldElement.getScrollTop()).toBe(end);
+    expect(Math.round(end)).toBe(oldElement.getMaxScrollTop());
+    expectThumbPosition(end);
     container.style.height = "420px";
     oldElement.style.height = "100%";
     newElement.style.height = "100%";

@@ -151,9 +151,15 @@ describe("full-width diff controls", () => {
       const style = getComputedStyle(header);
       const rect = header.getBoundingClientRect();
       expect(style.marginLeft).toBe(style.marginRight);
-      expect(parseFloat(style.marginLeft)).toBeGreaterThan(0);
-      expect(rect.left - parseFloat(style.marginLeft)).toBeCloseTo(left, 0);
-      expect(rect.right + parseFloat(style.marginRight)).toBeCloseTo(right, 0);
+      expect(parseFloat(style.marginLeft)).toBe(0);
+      expect(parseFloat(style.borderRadius)).toBe(0);
+      expect(rect.left).toBeCloseTo(left, 0);
+      const title = header.querySelector(".git-panel-HunkHeaderView-title");
+      if (title)
+        expect(parseFloat(getComputedStyle(title).paddingLeft)).toBe(
+          elements[0].getComponent().getGutterContainerWidth(),
+        );
+      expect(rect.right).toBeCloseTo(right, 0);
     }
     for (const record of records()) {
       expect(record.height).toBeGreaterThan(0);
@@ -239,7 +245,8 @@ describe("full-width diff controls", () => {
       const collapse = view.element.querySelector(".git-panel-FilePatchView-collapseButton");
       await flushViews(() => collapse.click());
       await paint();
-      expect(view.element.querySelector(".git-panel-FilePatchView-showDiffButton")).not.toBeNull();
+      expect(view.element.querySelector(".git-panel-FilePatchView-showDiffButton")).toBeNull();
+      expect(collapse.getAttribute("aria-expanded")).toBe("false");
       assertEdges();
     });
   }
@@ -342,7 +349,14 @@ describe("full-width diff controls", () => {
     return Array.from(view.element.querySelectorAll(selector), (element) => {
       const style = getComputedStyle(element);
       return {
-        ...Object.fromEntries(properties.map((property) => [property, style[property]])),
+        ...Object.fromEntries(
+          properties
+            .filter(
+              (property) =>
+                !(selector === ".git-panel-HunkHeaderView-title" && property === "paddingLeft"),
+            )
+            .map((property) => [property, style[property]]),
+        ),
         height: element.getBoundingClientRect().height,
       };
     });
