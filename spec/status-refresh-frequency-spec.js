@@ -89,7 +89,10 @@ describe("status refresh frequency", () => {
         },
       },
     );
-    spyOn(lumine.repositories, "getForPath").withArgs(directory).and.returnValue(core);
+    // The editor resolves its own workspace root during teardown while the
+    // spy is still installed. Only the fixture belongs to this repository.
+    const lookup = spyOn(lumine.repositories, "getForPath").and.callThrough();
+    lookup.withArgs(directory).and.returnValue(core);
     spyOn(lumine.repositories, "add").and.resolveTo({ repository: core, dispose() {} });
     spyOn(lumine.fileWatchClient, "watchDirectory").and.callFake((root) => ({
       ready: Promise.resolve(),
