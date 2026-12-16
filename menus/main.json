@@ -81,6 +81,8 @@
               "command": "git-panel:close-empty-diff-views"
             },
             { "type": "separator" },
+            { "label": "Copy Selected Diff", "command": "git-panel:copy-selected-diff" },
+            { "label": "Toggle Diff View", "command": "git-panel:toggle-diff-view" },
             { "label": "Expand All", "command": "git-panel:expand-all" },
             { "label": "Collapse All", "command": "git-panel:collapse-all" }
           ]

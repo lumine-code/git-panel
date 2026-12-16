@@ -91,7 +91,7 @@ describe("mounted diff chunk refreshes", () => {
     }
   }
 
-  async function mount(hunks) {
+  async function mount(hunks, overrides = {}) {
     source = build(hunks);
     view = new PatchContainer({
       repository,
@@ -107,6 +107,7 @@ describe("mounted diff chunk refreshes", () => {
       surface: () => {},
       discardLines,
       undoLastDiscard: () => {},
+      ...overrides,
     });
     container.appendChild(view.element);
     await settle();
@@ -142,7 +143,85 @@ describe("mounted diff chunk refreshes", () => {
     button.click();
   }
 
+  for (const [layout, direction, expected] of [
+    ["unified", "down", 2],
+    ["side-by-side", "up", 0],
+  ]) {
+    it(`continues from the removed middle hunk with ${direction} in ${layout}`, async () => {
+      const bindings = lumine.keymaps.add(
+        "git-panel-diff-keyboard-spec",
+        lumine.keymaps.readKeymap(path.join(import.meta.dirname, "../keymaps/main.json")),
+      );
+      const clipboard = { write: jasmine.createSpy("copy diff").and.resolveTo() };
+      const surface = jasmine.createSpy("surface");
+      const press = async (key) => {
+        const event = new KeyboardEvent("keydown", { cancelable: true });
+        await flushViews(() =>
+          lumine.keymaps.dispatchKeystroke(key, document.activeElement, event),
+        );
+        expect(event.defaultPrevented).withContext(key).toBeTrue();
+        await settle();
+      };
+      try {
+        const hunks = [hunk(0, 3), hunk(1, 3), hunk(2, 3)];
+        await mount(hunks, { surface, clipboard });
+        const controller = refPatchController.get();
+        const patchView = controller.refView.get();
+        controller.focus();
+        if (layout === "side-by-side") await press("v");
+        expect(controller.getDiffView()).toBe(layout);
+        await press("f7");
+        expect(patchView.getSelectedHunks()[0].getSectionHeading()).toBe("section 1");
+        await press("c");
+        expect(clipboard.write).toHaveBeenCalledTimes(1);
+        expect(clipboard.write.calls.first().args[0]).toContain("new 1:0");
+        source = build([hunks[0], hunks[2]]);
+        await press("enter");
+        expect(repository.applyPatchToIndex).toHaveBeenCalledTimes(1);
+        expect(controller.state.selectedRows.size).toBe(0);
+        expect(lumine.commands.canDispatch(document.activeElement, "core:confirm")).toBeFalse();
+        expect(
+          lumine.commands.canDispatch(document.activeElement, "git-panel:copy-selected-diff"),
+        ).toBeFalse();
+        expect(patchView.element.contains(document.activeElement)).toBeTrue();
+        await press(direction);
+        expect(patchView.getSelectedHunks()[0].getSectionHeading()).toBe("section " + expected);
+        await press("escape");
+        expect(surface).toHaveBeenCalledTimes(1);
+      } finally {
+        bindings.dispose();
+      }
+    });
+  }
+
   for (const kind of ["stage", "delete"]) {
+    it(`leaves no line or hunk selected after ${kind} removes the selected hunk`, async () => {
+      const hunks = [hunk(0, 3), hunk(1, 3)];
+      await mount(hunks);
+      const controller = refPatchController.get();
+      expect(controller.state.selectedRows.size).toBeGreaterThan(0);
+      source = build([hunks[1]]);
+      await flushViews(() => clickChunk(kind, 0));
+      await settle();
+      expect(editor().getText()).toContain("new 1:0");
+      expect(editor().getSelectedBufferRange().isEmpty()).toBeTrue();
+      expect(controller.state.selectedRows.size).toBe(0);
+      expect(view.element.querySelector(".git-panel-FilePatchView-line--selected")).toBeNull();
+      expect(view.element.querySelector(".git-panel-HunkHeaderView--isSelected")).toBeNull();
+      expect(view.element.querySelector(".git-panel-stageSelected").disabled).toBeTrue();
+      const patchView = controller.refView.get();
+      expect(patchView.getCanonicalSelectionRanges()).toEqual([]);
+      expect(patchView.getNavigationHeaders()[0].stackCount).toBe(0);
+      expect(patchView.getScrollmapState().markers.some((marker) => marker.current)).toBeFalse();
+      source = build([hunks[1]]);
+      await flushViews(() => emitter.emit("did-update"));
+      await settle();
+      expect(controller.state.selectedRows.size).toBe(0);
+      await flushViews(() => patchView.selectNextHunk());
+      await settle();
+      expect(controller.state.selectedRows.size).toBeGreaterThan(0);
+    });
+
     it(`keeps the editor and viewport while a ${kind} chunk refresh waits, then removes its hunk`, async () => {
       const hunks = [hunk(0), hunk(1), hunk(2)];
       await mount(hunks);
@@ -316,6 +395,7 @@ describe("mounted diff chunk refreshes", () => {
     await mount([hunk(0, 20)]);
     const previousEditor = editor();
     const previousBuffer = previousEditor.getBuffer();
+    previousEditor.getElement().focus();
     const empty = buildMultiFilePatch([]);
     patches.push(empty);
     source = empty;
@@ -331,5 +411,7 @@ describe("mounted diff chunk refreshes", () => {
     );
     expect(view.element.querySelector(".git-panel-Loader")).toBeNull();
     expect(previousEditor.isDestroyed()).toBe(false);
+    expect(document.activeElement).toBe(refPatchController.get().refView.get().element);
+    expect(lumine.commands.canDispatch(document.activeElement, "git-panel:surface")).toBeTrue();
   });
 });

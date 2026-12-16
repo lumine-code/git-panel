@@ -89,8 +89,20 @@
     "delete": "git-panel:selectbox-delete",
     "escape": "git-panel:selectbox-escape"
   },
+  ".git-panel-ChangesView--canSurface": {
+    "escape": "git-panel:surface"
+  },
+  ".git-panel-ChangesView--canSurface lumine-text-editor:not([mini])": {
+    "escape": "git-panel:surface"
+  },
   ".git-panel-FilePatchView lumine-text-editor:not([mini])": {
     "enter": "core:confirm",
+    "tab": "native!",
+    "shift-tab": "native!",
+    "f7": "git-panel:select-next-hunk",
+    "shift-f7": "git-panel:select-previous-hunk",
+    "c": "git-panel:copy-selected-diff",
+    "v": "git-panel:toggle-diff-view",
     "o": "git-panel:jump-to-file",
     "p": "git-panel:jump-to-file-in-next-pane",
     "/": "git-panel:toggle-patch-selection-mode",

@@ -126,8 +126,11 @@ Commands available in `.git-panel-RecentCommits`:
 - `git-panel:copy-commit-subject`: copy commit subject to clipboard,
 - `git-panel:checkout-to-commit`: check out the commit.
 
-Commands available in a multi-file diff:
+Commands available in the diff view:
 
+- `git-panel:surface`: return to the list that opened the diff,
+- `git-panel:copy-selected-diff`: copy the selected changes as a unified diff,
+- `git-panel:toggle-diff-view`: switch between Unified and Side by Side,
 - `git-panel:expand-all`: expand all available file sections, including deferred changes,
 - `git-panel:collapse-all`: collapse the file sections and keep their headers visible.
 
@@ -138,7 +141,6 @@ Commands available in `.git-panel-FilePatchView`:
 - `git-panel:toggle-patch-selection-mode`: select by hunk instead of by line, or back again,
 - `git-panel:jump-to-file`: open the source file at the selected line,
 - `git-panel:jump-to-file-in-next-pane`: open the source file at the selected line in the next pane, splitting right if needed,
-- `git-panel:surface`: return to the changed-file list,
 - `git-panel:discard-selected-lines`: discard the selected changed lines,
 - `git-panel:stage-file-mode-change`: stage the change to a file's permission bits,
 - `git-panel:unstage-file-mode-change`: unstage the change to a file's permission bits,
