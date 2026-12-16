@@ -1789,12 +1789,14 @@ pre.git-panel-Message-description {
   font-size: var(--ui-font-size);
   line-height: normal;
 }
+.git-panel-FilePatchView-controlBlock .git-panel-FilePatchView-header {
+  margin: calc(var(--ui-spacing) * 4) var(--ui-spacing) var(--ui-spacing);
+}
 .git-panel-FilePatchView-controlBlock .git-panel-HunkHeaderView {
-  margin: round(up, var(--ui-spacing) * 0.75, 1px) 0 0;
+  margin: var(--ui-spacing);
 }
 .git-panel-FilePatchView-controlBlock--adjacent .git-panel-HunkHeaderView {
   margin-top: 0;
-  border-top: 0;
 }
 .git-panel-FilePatchView-controlBlock.is-pinned-file {
   z-index: 2;
@@ -1807,16 +1809,16 @@ pre.git-panel-Message-description {
 }
 .git-panel-FilePatchView-header {
   display: flex;
+  flex-wrap: nowrap;
   align-items: stretch;
-  margin: 0;
-  border-bottom: 1px solid var(--base-border-color);
+  border: 1px solid var(--base-border-color);
+  border-radius: var(--ui-border-radius);
   font-family: var(--ui-font-family);
   font-size: var(--ui-font-size);
   color: var(--text-color);
   background-color: var(--panel-heading-background-color);
   cursor: default;
 }
-
 .git-panel-FilePatchHeaderView-button,
 .git-panel-removePatch {
   flex-shrink: 0;
@@ -1825,7 +1827,7 @@ pre.git-panel-Message-description {
 .git-panel-DiffHeaderButton.icon-move-up::before,
 .git-panel-DiffHeaderButton.icon-move-down::before {
   font-size: 1em;
-  margin-right: 0.45em;
+  margin-right: 0.5em;
 }
 .git-panel-FilePatchView-title,
 .git-panel-FilePatchHeaderView-path {
@@ -1837,7 +1839,7 @@ pre.git-panel-Message-description {
 }
 .git-panel-FilePatchView-title {
   flex: 1;
-  line-height: round(up, 2.6em, 1px);
+  line-height: 2.4;
   overflow: hidden;
   padding: 0 var(--ui-spacing);
 }
@@ -2429,14 +2431,15 @@ pre.git-panel-Message-description {
   font-family: var(--editor-font-family);
   font-size: var(--ui-font-size);
   white-space: nowrap;
-  border-block: 1px solid var(--base-border-color);
-  background-color: color-mix(in srgb, var(--syntax-text-color) 4%, var(--syntax-background-color));
+  border: 1px solid var(--base-border-color);
+  border-radius: var(--ui-border-radius);
+  background-color: color-mix(in srgb, var(--syntax-text-color) 0%, var(--syntax-background-color));
   cursor: default;
 }
 .git-panel-HunkHeaderView-title {
   flex: 1;
-  line-height: 2;
-  padding: 0 var(--ui-spacing) 0 var(--git-panel-code-start, var(--ui-spacing));
+  line-height: 2.4;
+  padding: 0 var(--ui-spacing);
   color: var(--text-color-subtle);
   overflow: hidden;
   white-space: nowrap;
@@ -2460,7 +2463,7 @@ pre.git-panel-Message-description {
   font-family: var(--ui-font-family);
   font-size: inherit;
   border: none;
-  border-left: 1px solid var(--base-border-color);
+  border-left: inherit;
   border-radius: 0;
   color: inherit;
   background: transparent;

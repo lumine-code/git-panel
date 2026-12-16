@@ -151,15 +151,11 @@ describe("full-width diff controls", () => {
       const style = getComputedStyle(header);
       const rect = header.getBoundingClientRect();
       expect(style.marginLeft).toBe(style.marginRight);
-      expect(parseFloat(style.marginLeft)).toBe(0);
-      expect(parseFloat(style.borderRadius)).toBe(0);
-      expect(rect.left).toBeCloseTo(left, 0);
-      const title = header.querySelector(".git-panel-HunkHeaderView-title");
-      if (title)
-        expect(parseFloat(getComputedStyle(title).paddingLeft)).toBe(
-          elements[0].getComponent().getGutterContainerWidth(),
-        );
-      expect(rect.right).toBeCloseTo(right, 0);
+      expect(parseFloat(style.marginLeft)).toBeGreaterThan(0);
+      expect(style.borderLeftStyle).toBe("solid");
+      expect(style.borderRightStyle).toBe("solid");
+      expect(rect.left - parseFloat(style.marginLeft)).toBeCloseTo(left, 0);
+      expect(rect.right + parseFloat(style.marginRight)).toBeCloseTo(right, 0);
     }
     for (const record of records()) {
       expect(record.height).toBeGreaterThan(0);
@@ -349,14 +345,7 @@ describe("full-width diff controls", () => {
     return Array.from(view.element.querySelectorAll(selector), (element) => {
       const style = getComputedStyle(element);
       return {
-        ...Object.fromEntries(
-          properties
-            .filter(
-              (property) =>
-                !(selector === ".git-panel-HunkHeaderView-title" && property === "paddingLeft"),
-            )
-            .map((property) => [property, style[property]]),
-        ),
+        ...Object.fromEntries(properties.map((property) => [property, style[property]])),
         height: element.getBoundingClientRect().height,
       };
     });
