@@ -1083,59 +1083,20 @@ lumine-dock.right .git-panel-CommitDetailView-moreText {
   color: color-mix(in srgb, var(--base-background-color) 66%, var(--text-color));
 }
 
-/* loader.css */
-/* Usage: ---------------------------------------------
-
-<div className="git-panel-Loader">
-  <span className="git-panel-Spinner"></span>
-</div>
-
---------------------------------------------------- */
-.git-panel-Loader {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 32px;
-  color: var(--accent-indicator-color);
+/* Keep the initial Git indicator visible across the handoff from the
+   lightweight dock host to repository discovery. */
+.git-panel-PaneItemHost-git > .dock-loading,
+.git-panel-PaneItemHost-git-patch > .dock-loading,
+.git-panel-Git-loading > .dock-loading {
+  animation: none;
 }
-.tooltip .git-panel-Loader {
-  color: inherit;
-}
-.git-panel-Spinner {
-  position: relative;
-  display: inline-block;
-  vertical-align: middle;
-  width: 2em;
-  height: 2em;
-}
-.git-panel-Spinner::before {
-  display: inline-block;
-  width: inherit;
-  height: inherit;
-  content: "";
-  background-color: currentColor;
-  mask: url("lumine://git-panel/img/git.svg") center / 60% no-repeat;
-}
-.git-panel-Spinner::after {
-  content: "";
+.git-panel-PaneItemHost-git-patch > .dock-loading {
   position: absolute;
-  width: inherit;
-  height: inherit;
-  top: 0;
-  left: 0;
-  border-right: 2px dotted;
-  border-bottom: 2px dotted;
-  border-left: 2px solid transparent;
-  border-radius: 1em;
-  animation:
-    git-panel-Spinner-animation 4s linear 12,
-    git-panel-Spinner-animation 4s 48s steps(12) 100;
+  inset: 0;
+  pointer-events: none;
 }
-@keyframes git-panel-Spinner-animation {
-  100% {
-    transform: rotate(360deg);
-  }
+.git-panel-PaneItemHost-git-patch:not([data-active-pane-item]) > .dock-loading {
+  display: none;
 }
 
 /* lumine-text-editor.css */

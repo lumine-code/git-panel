@@ -737,7 +737,11 @@ describe("pending patch pane item reuse", () => {
     const buffer = editor.getBuffer();
     const updates = [];
     const subscription = navigationAdapter.observeHeaders(item, (headers, options) => {
-      expect(options).toEqual({ instant: true });
+      expect(options).toEqual(
+        updates.length === 0
+          ? { instant: true, loading: false, synchronous: true }
+          : { instant: true, synchronous: true },
+      );
       updates.push(headers);
     });
     try {
@@ -926,9 +930,125 @@ describe("pending patch pane item reuse", () => {
     expect(lumine.workspace.paneForItem(item)).toBe(copied.pane);
   });
 
+  it("keeps the active editor until the staged preview and its first outline are ready", async () => {
+    const editor = await lumine.workspace.open();
+    editor.setText("Keep this document visible");
+    const gate = Promise.withResolvers();
+    repository.getStagedChangesPatch.and.returnValue(gate.promise);
+    const opening = open(PatchDocument.staged(workingDirectory).getURI());
+    try {
+      await globalThis.conditionPromise(
+        () => repository.getStagedChangesPatch.calls.count() > 0,
+        "staged preview read",
+      );
+      expect(pane.getActiveItem()).toBe(editor);
+      expect(pane.getElement().querySelector(".git-panel-Loader")).toBeNull();
+      expect(
+        pane.getElement().querySelector(".git-panel-openProgress, .loading-spinner-tiny"),
+      ).toBeNull();
+    } finally {
+      gate.resolve(multiPatchFor(workingDirectory));
+    }
+    const item = await opening;
+    expect(pane.getActiveItem()).toBe(item);
+    expect(pane.getElement().querySelector(".git-panel-openProgress")).toBeNull();
+    expect(item.getElement().querySelector(".git-panel-Loader, .dock-loading")).toBeNull();
+    expect(item.getElement().querySelectorAll(".git-panel-FilePatchView-header")).toHaveSize(2);
+    const outline = jasmine.createSpy("outline");
+    const subscription = navigationAdapter.observeHeaders(item, outline);
+    expect(outline).toHaveBeenCalledTimes(1);
+    expect(outline.calls.first().args[0]).toHaveSize(2);
+    subscription.dispose();
+  });
+
+  it("shows loading immediately for an active restored diff until the patch is ready", async () => {
+    stylesheet = lumine.themes.requireStylesheet(
+      path.join(import.meta.dirname, "..", "styles", "main.css"),
+    );
+    const gate = deferRead("restored.txt");
+    const item = factory({ deserializer: "PatchPaneItem", uri: uriFor("restored.txt") });
+    const loading = item.getElement().querySelector(".dock-loading");
+    expect(loading).not.toBeNull();
+    pane.addItem(item);
+    pane.activateItem(item);
+    await globalThis.conditionPromise(() => readPatch.calls.count() > 0, "restored diff read");
+    expect(item.isHydrated()).toBeTrue();
+    expect(loading.isConnected).toBeTrue();
+    expect(getComputedStyle(loading).animationName).toBe("none");
+    expect(getComputedStyle(loading).opacity).toBe("1");
+    expect(getComputedStyle(loading).display).not.toBe("none");
+    await lumine.workspace.open();
+    expect(getComputedStyle(loading).display).toBe("none");
+    pane.activateItem(item);
+    gate.resolve(patchFor("restored.txt"));
+    await item.getPatchLoadedPromise();
+    await settleEditors(item);
+    expect(item.getElement().querySelector(".dock-loading")).toBeNull();
+    expect(item.getElement().querySelector(".git-panel-FilePatchView-header")).not.toBeNull();
+  });
+
+  it("keeps an empty foreground pane free of intermediate diff views", async () => {
+    const gate = deferRead("initial.txt");
+    const opening = open(uriFor("initial.txt"));
+    try {
+      await globalThis.conditionPromise(() => readPatch.calls.count() > 0, "initial diff read");
+      expect(pane.getActiveItem()).toBeFalsy();
+      expect(
+        pane.getElement().querySelector(".git-panel-openProgress, .loading-indicator"),
+      ).toBeNull();
+    } finally {
+      gate.resolve(patchFor("initial.txt"));
+    }
+    const item = await opening;
+    expect(pane.getActiveItem()).toBe(item);
+    expect(item.getElement().querySelector(".git-panel-FilePatchView-header")).not.toBeNull();
+  });
+
+  it("retires the first offscreen preview immediately when another file wins", async () => {
+    const editor = await lumine.workspace.open();
+    const slow = deferRead("slow.txt");
+    const first = open(uriFor("slow.txt"));
+    await globalThis.conditionPromise(() => readPatch.calls.count() > 0, "first file read");
+    expect(pane.getActiveItem()).toBe(editor);
+    const retired = factory.calls.first().returnValue;
+    const next = await open(uriFor("new.txt"));
+    expect(await first).toBeUndefined();
+    expect(retired.isDestroyed()).toBeTrue();
+    slow.resolve(patchFor("slow.txt"));
+    await flushViews(() => {});
+    expect(pane.getActiveItem()).toBe(next);
+    expect(next.getURI()).toBe(uriFor("new.txt"));
+    expect(pane.getElement().querySelector(".git-panel-openProgress")).toBeNull();
+  });
+
+  it("displays an initial read error without a loading screen", async () => {
+    await lumine.workspace.open();
+    spyOn(console, "error");
+    readPatch.and.rejectWith(new Error("Failed diff read"));
+    const item = await open(uriFor("broken.txt"));
+    expect(pane.getElement().querySelector(".git-panel-openProgress")).toBeNull();
+    expect(item.getElement().querySelector(".git-panel-Loader")).toBeNull();
+    expect(item.getElement().textContent).toContain("Failed diff read");
+    expect(await item.getPatchLoadedPromise()).toBeNull();
+  });
+
+  it("cancels the offscreen preview when the user switches tabs during a read", async () => {
+    const first = await lumine.workspace.open();
+    await lumine.workspace.open();
+    const gate = deferRead("waiting.txt");
+    const opening = open(uriFor("waiting.txt"));
+    await globalThis.conditionPromise(() => readPatch.calls.count() > 0, "delayed file read");
+    pane.activateItem(first);
+    expect(await opening).toBeUndefined();
+    gate.resolve(patchFor("waiting.txt"));
+    await flushViews(() => {});
+    expect(pane.getActiveItem()).toBe(first);
+    expect(pane.getElement().querySelector(".git-panel-openProgress")).toBeNull();
+  });
+
   it("copies a loading document without waiting or moving focus when its renderer arrives", async () => {
     const gate = deferRead("loading.txt");
-    const item = await open(uriFor("loading.txt"));
+    const item = await open(uriFor("loading.txt"), { activateItem: false });
     const copy = item.copy();
     const button = document.createElement("button");
     jasmine.attachToDOM(button);

@@ -94,9 +94,10 @@ describe("git-panel reactivation", () => {
     const item = dock.getActivePaneItem();
     expect(dock.isVisible()).toBeTrue();
     expect(item.getURI()).toBe(GIT_TAB_URI);
-    expect(item.getElement().querySelector("[role=status]").textContent).toBe(
-      "Loading repository…",
-    );
+    const loading = item.getElement().querySelector("[role=status]");
+    expect(loading.textContent).toBe("Loading repository…");
+    expect(getComputedStyle(loading).animationName).toBe("none");
+    expect(getComputedStyle(loading).opacity).toBe("1");
     expect(activateRuntime).not.toHaveBeenCalled();
 
     paint();

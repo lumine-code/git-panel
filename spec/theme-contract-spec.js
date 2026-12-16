@@ -93,26 +93,32 @@ describe("git panel theme roles", () => {
   });
 
   it("colors the Git loading mark and its ring from the current theme accent", () => {
-    container.innerHTML =
-      '<div class="git-panel-Loader"><span class="git-panel-Spinner"></span></div>';
-    const spinner = container.querySelector(".git-panel-Spinner");
+    const status = lumine.views.createDockLoadingView({
+      icon: "git-panel-logo",
+      message: "Loading repository…",
+    });
+    container.append(status);
+    const spinner = status.querySelector(".dock-loading-icon > .icon");
     const mark = () => getComputedStyle(spinner, "::before");
-    const ring = () => getComputedStyle(spinner, "::after");
+    const ring = () => getComputedStyle(status.querySelector(".dock-loading-icon"), "::after");
 
     expect(mark().maskImage).toContain("/img/git.svg");
     expect(mark().backgroundColor).toBe("rgb(10, 20, 30)");
-    expect(ring().borderRightColor).toBe("rgb(10, 20, 30)");
+    expect(ring().borderTopColor).toBe("rgb(10, 20, 30)");
 
     container.style.setProperty("--accent-indicator-color", "rgb(80, 100, 120)");
     expect(mark().backgroundColor).toBe("rgb(80, 100, 120)");
-    expect(ring().borderRightColor).toBe("rgb(80, 100, 120)");
+    expect(ring().borderTopColor).toBe("rgb(80, 100, 120)");
   });
 
   it("loads the Git logo through the running package's asset protocol", async () => {
     lumine.packages.loadPackage(path.resolve(__dirname, ".."));
-    container.innerHTML =
-      '<div class="git-panel-Loader"><span class="git-panel-Spinner"></span></div>';
-    const spinner = container.querySelector(".git-panel-Spinner");
+    const status = lumine.views.createDockLoadingView({
+      icon: "git-panel-logo",
+      message: "Loading repository…",
+    });
+    container.append(status);
+    const spinner = status.querySelector(".dock-loading-icon > .icon");
     const mask = getComputedStyle(spinner, "::before").maskImage;
     const url = mask.match(/^url\("(.+)"\)$/)[1];
     const image = new Image();

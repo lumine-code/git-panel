@@ -162,6 +162,20 @@ describe("Git tab initial repository loading", () => {
     );
   });
 
+  it("only shows the loading status before the first completed Git tab in this package session", async () => {
+    const gitTabStartup = { ready: false };
+    await mount({ gitTabStartup, isLoading: true });
+    expectLoading();
+    await flushViews(() => view.update({ ...view.props, isLoading: false }));
+    expect(view.element.querySelector(".git-panel-StagingView")).not.toBeNull();
+    await view.destroy();
+    await mount({ gitTabStartup, isLoading: true });
+    expect(view.element.getAttribute("aria-busy")).toBe("true");
+    expect(view.element.querySelector(".dock-loading")).toBeNull();
+    await flushViews(() => view.update({ ...view.props, isLoading: false }));
+    expect(view.element.querySelector(".git-panel-StagingView")).not.toBeNull();
+  });
+
   it("offers Create and Clone only after discovery confirms there is no repository", async () => {
     await mount({ repository: repository({ absent: true }), isLoading: true });
     expectLoading();
@@ -313,7 +327,8 @@ describe("Git tab initial repository loading", () => {
         }),
       ),
     );
-    expect(view.element.querySelector(".git-panel-Git-loading")).not.toBeNull();
+    expect(view.element.querySelector(".git-panel-Git-loading")).toBeNull();
+    expect(view.element.querySelector(".git-panel-Git").getAttribute("aria-busy")).toBe("true");
     expect(view.element.querySelector(".git-panel-StagingView")).toBeNull();
     expect(view.element.querySelector(".git-panel-FilePatchListView-path")).toBeNull();
     expect(props.repositoryDataCache.has(props.repository)).toBe(false);
