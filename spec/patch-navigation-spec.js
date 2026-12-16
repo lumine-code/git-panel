@@ -118,7 +118,13 @@ describe("patch navigation outline", () => {
       const patch = build([diff("first.txt"), diff("second.txt")], { largeDiffThreshold: 1 });
       await mount(patch, layout);
       let headers;
-      subscriptions.add(view.observeNavigationHeaders((next) => (headers = next)));
+      const updates = [];
+      subscriptions.add(
+        view.observeNavigationHeaders((next) => {
+          headers = next;
+          updates.push(next);
+        }),
+      );
       expect(headers.map((header) => header.text)).toEqual(["first.txt", "second.txt"]);
       expect(headers.map((header) => header.children.length)).toEqual([2, 2]);
       expect(headers[1].children[1].text).toBe("@@ -20,2 +20,2 @@ second.txt section 20");
@@ -128,10 +134,12 @@ describe("patch navigation outline", () => {
       const input = document.createElement("input");
       container.append(input);
       input.focus();
+      updates.length = 0;
       await flushViews(() =>
         view.navigateToNavigationHeader(headers[1].children[1], { focus: false }),
       );
       await paint();
+      expect(updates).toHaveSize(1);
       const [first, second] = patch.getFilePatches();
       expect(first.getRenderStatus().isVisible()).toBe(false);
       expect(second.getRenderStatus().isVisible()).toBe(true);

@@ -669,12 +669,22 @@ describe("pending patch pane item reuse", () => {
             (header) => header.querySelector(".git-panel-FilePatchHeaderView-stage").textContent,
           ),
         ).toEqual(["Unstaged", "Staged", "Staged"]);
-        expect(headers[0].textContent).toContain("Stage File");
-        expect(headers[1].textContent).toContain("Unstage File");
+        expect(headers[0].querySelector(".icon-move-down").title).toBe("Stage File");
+        expect(headers[1].querySelector(".icon-move-up").title).toBe("Unstage File");
+        for (const header of headers) {
+          for (const action of header.querySelectorAll(".git-panel-DiffHeaderButton")) {
+            expect(action.textContent).toBe("");
+            expect(action.getAttribute("aria-label")).toBeTruthy();
+          }
+        }
         expect(new Set(view.getNavigationHeaders().map((header) => header.id)).size).toBe(3);
       }
       const rows = new Set(files.flatMap((file) => file.getHunks()[0].getBufferRows()));
       await controller.toggleRows(rows, "line");
+      await flushViews(() => {});
+      const toolbar = combined.getElement().querySelector(".git-panel-DiffToolbar");
+      expect(toolbar.querySelector(".git-panel-stageSelected").disabled).toBeTrue();
+      expect(toolbar.querySelector(".git-panel-copySelected").disabled).toBeFalse();
       expect(repository.applyPatchToIndex).not.toHaveBeenCalled();
       expect(controller.statusForRows(new Set(files[0].getHunks()[0].getBufferRows()))).toBe(
         "unstaged",

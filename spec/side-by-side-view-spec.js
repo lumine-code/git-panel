@@ -201,6 +201,31 @@ describe("mounted side-by-side diff view", () => {
   });
 
   for (const mode of ["unified", "side-by-side"]) {
+    it(`shrinks and reverses a ${mode} gutter drag around the pressed row`, async () => {
+      await mount(diff([hunk(["+one", "+two", "+three", "+four", "+five"])]));
+      await layout(mode);
+      const event = (type, bufferRow) => ({
+        bufferRow,
+        domEvent: new MouseEvent(type, { button: 0, buttons: 1 }),
+      });
+      if (mode === "unified") view.didMouseDownOnLineNumber(event("mousedown", 2));
+      else pair().didMouseDownOnLineNumber("new", event("mousedown", 2));
+      await settleSelection();
+      const move = async (row, expected) => {
+        if (mode === "unified") view.didMouseMoveOnLineNumber(event("mousemove", row));
+        else pair().didMouseMoveOnLineNumber("new", event("mousemove", row));
+        await settleSelection();
+        expect([...view.props.selectedRows]).toEqual(expected);
+      };
+      await move(4, [2, 3, 4]);
+      await move(3, [2, 3]);
+      await move(0, [0, 1, 2]);
+      await move(1, [1, 2]);
+      await move(2, [2]);
+      view.didMouseUp();
+      await move(0, [2]);
+    });
+
     for (const platform of ["win32", "linux", "darwin"]) {
       it(`adds and removes disjoint ranges with the primary click modifier in ${mode} on ${platform}`, async () => {
         await mount();
@@ -219,6 +244,13 @@ describe("mounted side-by-side diff view", () => {
           view.handleSelectionEvent(primary, last);
           expect(Array.from(nextSelection.selectedRows)).toEqual([1, 5]);
           view.handleSelectionEvent(primary, last);
+          expect(Array.from(nextSelection.selectedRows)).toEqual([1]);
+          view.handleSelectionEvent(primary, first);
+          expect(Array.from(nextSelection.selectedRows)).toEqual([]);
+          expect(view.getCanonicalSelectionRanges()).toEqual([]);
+          expect(view.getCanonicalCursorPositions()).toEqual([]);
+          expect(view.capturePresentationState().selectionRanges).toEqual([]);
+          view.handleSelectionEvent(primary, first);
           expect(Array.from(nextSelection.selectedRows)).toEqual([1]);
           if (platform === "darwin") {
             expect(view.handleSelectionEvent({ button: 0, ctrlKey: true }, last)).toBe(false);
@@ -264,6 +296,38 @@ describe("mounted side-by-side diff view", () => {
     });
   }
 
+  it("keeps disjoint selections across both gutters and clears the last one", async () => {
+    await mount(diff([hunk(["-before"]), hunk(["+after"], 20)]));
+    await layout("side-by-side");
+    const click = async (side, row, multiple) => {
+      pair().didMouseDownOnLineNumber(side, {
+        bufferRow: row,
+        domEvent: new MouseEvent("mousedown", {
+          button: 0,
+          ctrlKey: multiple && process.platform !== "darwin",
+          metaKey: multiple && process.platform === "darwin",
+        }),
+      });
+      view.didMouseUp();
+      await settleSelection();
+    };
+    await click("old", 0, false);
+    await click("new", 1, true);
+    expect([...view.props.selectedRows]).toEqual([0, 1]);
+    expect(view.getNavigationHeaders()[0].children.map((h) => h.currentCount)).toEqual([1, 1]);
+    expect(view.getScrollmapState().markers.filter((m) => m.level === 2 && m.current)).toHaveSize(
+      2,
+    );
+    await click("old", 0, true);
+    expect([...view.props.selectedRows]).toEqual([1]);
+    await click("new", 1, true);
+    expect([...view.props.selectedRows]).toEqual([]);
+    await layout("unified");
+    expect(view.getCanonicalSelectionRanges()).toEqual([]);
+    expect(view.getNavigationHeaders()[0].stackCount).toBe(0);
+    expect(view.getScrollmapState().markers.some((m) => m.current)).toBeFalse();
+  });
+
   it("navigates hunks and switches hunk or line selection through the registered commands", async () => {
     const patch = await mount();
     const [first, second] = patch.getFilePatches()[0].getHunks();
@@ -285,6 +349,37 @@ describe("mounted side-by-side diff view", () => {
     await settleSelection();
     expect(view.props.selectionMode).toBe("hunk");
     expect(Array.from(view.props.selectedRows)).toEqual([1, 2]);
+  });
+
+  it("moves selection markers between columns without rebuilding the patch or anchoring the viewport", async () => {
+    await mount();
+    await layout("side-by-side");
+    const columns = spyOn(pair(), "renderSide").and.callThrough();
+    const anchor = spyOn(pair(), "preservePatchViewport").and.callThrough();
+    const selected = (side) =>
+      editor(side)
+        .getLineDecorations()
+        .filter((decoration) =>
+          decoration.getProperties().class.includes("git-panel-FilePatchView-line--selected"),
+        );
+    for (const [side, other] of [
+      ["old", "new"],
+      ["new", "old"],
+    ]) {
+      editor(side).setSelectedBufferRange(
+        [
+          [1, 0],
+          [1, Infinity],
+        ],
+        { autoscroll: false },
+      );
+      await settleSelection();
+      expect(selected(side)).toHaveSize(1);
+      expect(selected(side)[0].getMarker().getBufferRange().start.row).toBe(1);
+      expect(selected(other)).toHaveSize(0);
+    }
+    expect(columns).not.toHaveBeenCalled();
+    expect(anchor).not.toHaveBeenCalled();
   });
 
   it("keeps word highlights attached to the changed words on their respective side", async () => {

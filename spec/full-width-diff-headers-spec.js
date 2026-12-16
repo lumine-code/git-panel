@@ -219,6 +219,24 @@ describe("full-width diff controls", () => {
       expect(first.element.style.visibility).toBe("visible");
     });
 
+    it(`explains a deferred single-file diff and loads its hunks in ${mode}`, async () => {
+      await mount(mode, {
+        surfaceKind: "file",
+        diffs: [file("large.txt", 20)],
+        options: { largeDiffThreshold: 10 },
+      });
+      const notice = view.element.querySelector(".git-panel-FilePatchView-load");
+      expect(notice.textContent).toContain("too large");
+      const buttons = view.element.querySelectorAll(".git-panel-FilePatchView-showDiffButton");
+      expect(buttons).toHaveSize(1);
+      expect(buttons[0].textContent).toBe("Load Diff");
+      expect(buttons[0].getBoundingClientRect().height).toBeGreaterThan(0);
+      await flushViews(() => buttons[0].click());
+      await paint();
+      expect(view.element.querySelector(".git-panel-FilePatchView-load")).toBeNull();
+      expect(view.element.querySelectorAll(".git-panel-HunkHeaderView")).toHaveSize(2);
+    });
+
     it(`keeps ${mode} collapsed gates and executable metadata full-width through loading`, async () => {
       const metadata = file("mode.txt", 0, "100755");
       metadata.hunks = [];
@@ -231,6 +249,9 @@ describe("full-width diff controls", () => {
       );
       assertEdges();
       const load = view.element.querySelector(".git-panel-FilePatchView-showDiffButton");
+      expect(load.closest(".git-panel-FilePatchView-header")).not.toBeNull();
+      expect(load.title).toContain("large file");
+      expect(view.element.querySelector(".git-panel-DeferredDiff")).toBeNull();
       await flushViews(() => load.click());
       await paint();
       expect(view.element.querySelector(".git-panel-FilePatchView-showDiffButton")).toBeNull();

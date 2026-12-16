@@ -95,11 +95,16 @@ describe("selection in mounted patch views", () => {
     await paint();
   }
 
-  async function clickHeader() {
+  async function clickHeader(multiple = false) {
     await flushViews(() => {
-      view.element
-        .querySelector(".git-panel-HunkHeaderView-title")
-        .dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+      view.element.querySelector(".git-panel-HunkHeaderView-title").dispatchEvent(
+        new MouseEvent("mousedown", {
+          bubbles: true,
+          button: 0,
+          ctrlKey: multiple && process.platform !== "darwin",
+          metaKey: multiple && process.platform === "darwin",
+        }),
+      );
     });
     await paint();
     expect(patchView().element.matches(":focus-within")).toBe(true);
@@ -130,6 +135,26 @@ describe("selection in mounted patch views", () => {
   }
 
   for (const layout of ["unified", "side-by-side"]) {
+    it(`clears the last ${layout} header without leaving a selectable first row`, async () => {
+      await mount(layout);
+      await clickHeader();
+      const readRows = spyOn(patchView(), "getSelectedRows").and.callThrough();
+      await clickHeader(true);
+      expect(readRows).toHaveBeenCalledTimes(1);
+      expect(patchView().getCanonicalSelectionRanges()).toEqual([]);
+      expect(controller().state.selectedRows.size).toBe(0);
+      expect(patchView().getNavigationHeaders()[0].stackCount).toBe(0);
+      expect(view.element.querySelector(".git-panel-stageSelected").disabled).toBeTrue();
+      expect(view.element.querySelector(".git-panel-HunkHeaderView--isSelected")).toBeNull();
+      expect(view.element.querySelector(".git-panel-FilePatchView-line--selected")).toBeNull();
+      expect(view.element.querySelector(".git-panel-HunkHeaderView-stageButton").textContent).toBe(
+        "Stage Hunk",
+      );
+      await clickHeader(true);
+      expect([...controller().state.selectedRows]).toEqual([0]);
+      expect(patchView().getNavigationHeaders()[0].stackCount).toBe(1);
+    });
+
     it(`selects a ${layout} hunk when clicking its header leaves the native range unchanged`, async () => {
       await mount(layout);
       if (layout === "unified") {

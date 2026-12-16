@@ -140,6 +140,17 @@ describe("side-by-side soft wrapping", () => {
     stylesheet.dispose();
   });
 
+  it("skips per-row measurements when neither column has wrapped or folded lines", async () => {
+    await mount([hunk(["-before", "+after", ...Array(200).fill(" context")])]);
+    const components = ["old", "new"].map((side) => editor(side).getElement().getComponent());
+    const lookups = ["old", "new"].map((side) =>
+      spyOn(editor(side), "screenRowForBufferRow").and.callThrough(),
+    );
+    const padding = pair().wrapAlignment.measurePadding(components);
+    for (const column of padding) expect(column.size).toBe(0);
+    for (const lookup of lookups) expect(lookup).not.toHaveBeenCalled();
+  });
+
   it("wraps both native columns by default and aligns shorter rows, missing rows, and headers", async () => {
     await mount();
     for (const side of ["old", "new"]) {

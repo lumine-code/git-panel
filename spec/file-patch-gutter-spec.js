@@ -205,6 +205,18 @@ describe("rendered file patch line-number gutters", () => {
     expect(view.element.style.getPropertyValue("--git-panel-line-number-content-width")).toBe(
       `${digits}ch`,
     );
+    for (const editor of view.element.querySelectorAll("lumine-text-editor")) {
+      const gutters = editor.querySelectorAll(".gutter.line-numbers");
+      let right = editor.getBoundingClientRect().left;
+      for (const gutter of gutters) {
+        const bounds = gutter.getBoundingClientRect();
+        expect(bounds.left).toBeCloseTo(right, 2);
+        expect(bounds.width).toBe(gutter.offsetWidth);
+        right = bounds.right;
+      }
+      const scrollView = editor.getComponent().refs.scrollContainer;
+      expect(right).toBeCloseTo(scrollView.getBoundingClientRect().left, 2);
+    }
     for (const side of ["old", "new"]) {
       const gutter = view.element.querySelector(`.gutter.${side}`);
       const number = Array.from(gutter.querySelectorAll(".line-number[data-buffer-row]")).find(
@@ -254,13 +266,26 @@ describe("rendered file patch line-number gutters", () => {
       await paint();
       assertGutterSpacing(334895);
 
-      for (const line of [12345678, 9]) {
+      for (const line of [12345678, 9, 300]) {
         const previousPatch = patch;
         patch = buildPatch(line);
         await flushViews(() => view.update({ ...view.props, multiFilePatch: patch }));
         previousPatch.dispose();
         await paint();
         assertGutterSpacing(line);
+      }
+
+      lumine.config.set("editor.fontSize", 14);
+      await paint();
+      assertGutterSpacing(300);
+      const icons = lumine.config.get("git-panel.showDiffIconGutter");
+      try {
+        lumine.config.set("git-panel.showDiffIconGutter", true);
+        await paint();
+        expect(view.element.querySelector(".gutter.icons")).not.toBeNull();
+        assertGutterSpacing(300);
+      } finally {
+        lumine.config.set("git-panel.showDiffIconGutter", icons);
       }
     });
   }

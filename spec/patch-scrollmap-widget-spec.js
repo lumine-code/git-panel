@@ -142,6 +142,26 @@ describe("patch scrollbar widget", () => {
   }
 
   for (const layout of ["unified", "side-by-side"]) {
+    it(`skips outline and scrollmap rebuilds within the same ${layout} hunk`, async () => {
+      subscriptions.add(consumeScrollmapWidget(Widget));
+      const patch = build([diff("first.txt")]);
+      await mount(patch, layout);
+      subscriptions.add(view.observeNavigationHeaders(() => {}));
+      const editor = view.getScrollmapEditor();
+      editor.setCursorBufferPosition([0, 1], { autoscroll: false });
+      await paint();
+      const state = spyOn(view, "getScrollmapState").and.callThrough();
+      const summaries = spyOn(patch.getFilePatches()[0], "getHunkSummaries").and.callThrough();
+      editor.setCursorBufferPosition([0, 2], { autoscroll: false });
+      await paint();
+      expect(summaries).not.toHaveBeenCalled();
+      expect(state).not.toHaveBeenCalled();
+      editor.setCursorBufferPosition([editor.getLastBufferRow(), 1], { autoscroll: false });
+      await paint();
+      expect(summaries).toHaveBeenCalled();
+      expect(state).toHaveBeenCalled();
+    });
+
     it(`draws no markers for compact ${layout} views without headers`, async () => {
       subscriptions.add(consumeScrollmapWidget(Widget));
       await mount(build([diff("first.txt")]), layout, container, { compact: true });

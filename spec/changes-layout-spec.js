@@ -147,13 +147,89 @@ describe("changes diff layout", () => {
     return view.element.querySelector(`[data-diff-view="${mode}"]`);
   }
 
+  it("shares the measured patch width between both unified gutters", async () => {
+    const patch = await mount(surfaces[2]);
+    const measure = spyOn(patch, "getMaxLineNumberWidth").and.callThrough();
+    const row = { bufferRow: 0, softWrapped: false };
+    expect(patchView().oldLineNumberLabel(row).trim()).toBe("1");
+    expect(patchView().newLineNumberLabel(row).trim()).toBe("1");
+    expect(measure).not.toHaveBeenCalled();
+  });
+
+  it("opens a tall first hunk at the file header", async () => {
+    await mount(surfaces[0], [diff("file-1.txt", "old", "new", Array(100).fill(" context"))]);
+    expect(patchView().refEditor.get().getElement().getScrollTop()).toBe(0);
+    expect(controller().state.selectionMode).toBe("hunk");
+  });
+
+  it("keeps both headers visible when the first short hunk wraps on attachment", async () => {
+    lumine.config.set("editor.scrollPastEnd", true);
+    container.style.width = "480px";
+    const line = "from sample import alpha, beta, gamma, delta, epsilon, theta, kappa";
+    await mount(surfaces[0], [diff("file-1.txt", line, line + ", omega", [" context"])]);
+    const editor = patchView().refEditor.get();
+    const element = editor.getElement();
+    expect(editor.getScreenLineCount()).toBeGreaterThan(editor.getLineCount());
+    expect(element.getMaxScrollTop()).toBeGreaterThan(0);
+    expect(element.getScrollTop()).toBe(0);
+    for (const selector of [".git-panel-FilePatchView-header", ".git-panel-HunkHeaderView"]) {
+      const header = view.element.querySelector(selector);
+      expect(getComputedStyle(header).visibility).toBe("visible");
+      expect(header.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        element.getBoundingClientRect().top,
+      );
+    }
+  });
+
+  it("groups the line action and two icon buttons without gaps", async () => {
+    await mount(surfaces[0]);
+    const actions = view.element.querySelector(".git-panel-SelectionActions");
+    const [stage, copy, discard] = actions.querySelectorAll("button");
+    expect(stage.textContent).toBe("Stage Lines");
+    expect(copy.textContent).toBe("");
+    expect(discard.textContent).toBe("");
+    expect(copy.getAttribute("aria-label")).toBe("Copy as Diff");
+    expect(discard.getAttribute("aria-label")).toBe("Discard Selected Lines");
+    expect(stage.getBoundingClientRect().right).toBe(copy.getBoundingClientRect().left);
+    expect(copy.getBoundingClientRect().right).toBe(discard.getBoundingClientRect().left);
+  });
+
+  it("keeps the fold controls available when their labels collapse in a narrow pane", async () => {
+    await mount(surfaces[2]);
+    const buttons = [...view.element.querySelectorAll(".git-panel-DiffFolds button")];
+    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Expand All",
+      "Collapse All",
+    ]);
+    for (const width of [800, 700, 1000]) {
+      container.style.width = width + "px";
+      await renderEditors();
+      for (const button of buttons) {
+        expect(button.getBoundingClientRect().width).toBeGreaterThan(0);
+        const label = button.querySelector(".git-panel-foldLabel");
+        expect(label.textContent).toBe(button.getAttribute("aria-label"));
+        expect(label.getBoundingClientRect().width > 0).toBe(width >= 820);
+      }
+    }
+  });
+
+  function pressToolbarButton(button) {
+    const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    const target = button.querySelector("span") || button;
+    if (target.dispatchEvent(press)) button.focus();
+    expect(press.defaultPrevented).withContext(button.title).toBeTrue();
+  }
+
   it("can stop a long batch between frames and resume from the remaining files", async () => {
     const patch = await mount(
       surfaces[2],
       Array.from({ length: 70 }, (_, i) => diff("group-" + i + ".js")),
     );
     const run = view.collapseAll();
-    view.stopFolding();
+    await flushViews(() => {});
+    const stop = view.element.querySelector(".git-panel-DiffFolds .icon-stop");
+    pressToolbarButton(stop);
+    stop.click();
     await run;
     await renderEditors();
     const visible = () =>
@@ -180,6 +256,258 @@ describe("changes diff layout", () => {
   }, 30000);
 
   for (const layout of ["unified", "side-by-side"]) {
+    it(`keeps focus outside the ${layout} diff while using the toolbar`, async () => {
+      await mount(surfaces[2]);
+      await view.setDiffView(layout);
+      await renderEditors();
+      const outside = document.createElement("button");
+      container.appendChild(outside);
+      outside.focus();
+      const toolbar = view.element.querySelector(".git-panel-DiffToolbar");
+      for (const action of toolbar.querySelectorAll(".git-panel-SelectionActions button")) {
+        pressToolbarButton(action);
+      }
+      for (const icon of ["fold", "unfold"]) {
+        const action = toolbar.querySelector(`.icon-${icon}`);
+        expect(action.disabled).toBeFalse();
+        pressToolbarButton(action);
+        action.click();
+        await renderEditors();
+        expect(document.activeElement).toBe(outside);
+      }
+      const other = layout === "unified" ? "side-by-side" : "unified";
+      pressToolbarButton(button(other));
+      await clickLayout(other);
+      expect(document.activeElement).toBe(outside);
+    });
+
+    for (const surface of surfaces.filter(({ kind }) => kind === "file")) {
+      it(`keeps focus and hunk highlighting unchanged while toggling ${surface.name} in ${layout}`, async () => {
+        const staged = surface.stagingStatus === "staged";
+        const method = staged ? "unstageFiles" : "stageFiles";
+        const gate = Promise.withResolvers();
+        repository[method] = jasmine.createSpy(method).and.returnValue(gate.promise);
+        await mount(surface);
+        await view.setDiffView(layout);
+        await renderEditors();
+        const action = view.element.querySelector(staged ? ".icon-move-up" : ".icon-move-down");
+        const hunk = view.element.querySelector(".git-panel-HunkHeaderView");
+        const outside = document.createElement("button");
+        container.appendChild(outside);
+        outside.focus();
+        const background = getComputedStyle(hunk).backgroundColor;
+        const rows = [...controller().state.selectedRows];
+        try {
+          const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+          if (action.dispatchEvent(press)) action.focus();
+          expect(press.defaultPrevented).toBeTrue();
+          await flushViews(() => action.click());
+          expect(repository[method]).toHaveBeenCalledOnceWith(["file-1.txt"]);
+          expect(document.activeElement).toBe(outside);
+          expect(getComputedStyle(hunk).backgroundColor).toBe(background);
+          expect([...controller().state.selectedRows]).toEqual(rows);
+        } finally {
+          gate.resolve();
+        }
+      });
+
+      it(`aligns the icon-only actions for ${surface.name} in ${layout}`, async () => {
+        await mount(surface);
+        await view.setDiffView(layout);
+        for (const width of [1000, 360]) {
+          container.style.width = width + "px";
+          await renderEditors();
+          const icons = (selector) =>
+            [...view.element.querySelectorAll(selector + " .git-panel-DiffHeaderButton.icon")].map(
+              (button) => button.getBoundingClientRect(),
+            );
+          const file = icons(".git-panel-FilePatchView-header");
+          const hunk = icons(".git-panel-HunkHeaderView");
+          const toolbar = icons(".git-panel-SelectionActions");
+          expect(file).toHaveSize(4);
+          expect(hunk).toHaveSize(2);
+          expect(toolbar).toHaveSize(2);
+          expect(file[0].width).toBeGreaterThan(0);
+          for (const rect of [...file, ...hunk, ...toolbar]) expect(rect.width).toBe(file[0].width);
+          for (const action of ["copyButton", "discardButton"]) {
+            const left = (header) =>
+              view.element
+                .querySelector(`.git-panel-${header}HeaderView-${action}`)
+                .getBoundingClientRect().left;
+            expect(left("Hunk")).toBeCloseTo(left("FilePatch"), 1);
+          }
+        }
+      });
+    }
+
+    it(`keeps the collapsed list visible and publishes only the final file when reopening a ${layout} diff`, async () => {
+      const patch = await mount(
+        surfaces[2],
+        Array.from({ length: 5 }, (_, i) =>
+          diff("file-" + i + ".js", "old", "new", Array(60).fill(" context")),
+        ),
+      );
+      await view.setDiffView(layout);
+      await renderEditors();
+      const current = [];
+      const observation = patchView().observeNavigationHeaders((headers) => {
+        current.push(
+          headers
+            .flatMap((file) => [file, ...file.children])
+            .filter((item) => item.currentCount)
+            .map((item) => item.text),
+        );
+      });
+      const headers = () => [...view.element.querySelectorAll(".git-panel-FilePatchView-header")];
+      try {
+        for (const index of [2, 0, 4]) {
+          current.length = 0;
+          await flushViews(() => view.collapseAll());
+          await renderEditors();
+          expect(current.length).toBeLessThanOrEqual(1);
+          expect(patch.getBuffer().isEmpty()).toBeTrue();
+          const all = headers();
+          expect(all).toHaveSize(5);
+          for (const header of all) expect(getComputedStyle(header).visibility).toBe("visible");
+          const gap = all[1].getBoundingClientRect().top - all[0].getBoundingClientRect().bottom;
+          expect(gap).toBeGreaterThanOrEqual(0);
+          expect(gap).toBeLessThan(40);
+          for (const editor of view.element.querySelectorAll("lumine-text-editor")) {
+            const component = editor.getComponent();
+            for (const block of editor.getModel().getDecorations({ type: "block" })) {
+              expect(component.heightsByBlockDecoration.get(block)).toBeGreaterThan(0);
+            }
+          }
+          current.length = 0;
+          const header = all[index];
+          const top = header.getBoundingClientRect().top;
+          header.querySelector(".git-panel-FilePatchView-collapseButton").click();
+          expect(header.querySelector("[aria-expanded]").getAttribute("aria-expanded")).toBe(
+            "true",
+          );
+          expect(header.getBoundingClientRect().top).toBeCloseTo(top, 0);
+          await renderEditors();
+          expect(header.getBoundingClientRect().top).toBeCloseTo(top, 0);
+          expect(current).toEqual([["file-" + index + ".js"]]);
+          expect(headers()).toHaveSize(5);
+          expect(view.element.querySelectorAll(".git-panel-HunkHeaderView")).toHaveSize(1);
+          expect(patch.getFilePatches()[index].getRenderStatus().isVisible()).toBeTrue();
+          expect(controller().state.selectedRows.size).toBe(0);
+        }
+      } finally {
+        observation.dispose();
+      }
+    });
+
+    it(`keeps only visible parts of a cross-file selection when folding in ${layout}`, async () => {
+      const patch = await mount(surfaces[2], [diff("a"), diff("b"), diff("c")]);
+      await view.setDiffView(layout);
+      await renderEditors();
+      const [a, b, c] = patch.getFilePatches();
+      const range = (file) => file.getHunks()[0].getRange();
+      const selectedFiles = () => [...patchView().getSelectedFilePatches()];
+      await flushViews(() =>
+        patchView().setCanonicalSelectionRanges([new Range(range(a).start, range(c).end)], {
+          autoscroll: false,
+        }),
+      );
+      await flushViews(() => patchView().changePatchRenderStatus(b, false));
+      expect(selectedFiles()).toEqual([a, c]);
+      await flushViews(() => patchView().changePatchRenderStatus(b, true));
+      expect(selectedFiles()).toEqual([a, c]);
+      expect([...controller().state.selectedRows]).toEqual([1, 2, 9, 10]);
+      await flushViews(() => patchView().changePatchRenderStatus(a, false));
+      expect(selectedFiles()).toEqual([c]);
+      expect(
+        patchView()
+          .getNavigationHeaders()
+          .map((file) => file.stackCount),
+      ).toEqual([0, 0, 1]);
+      expect(
+        patchView()
+          .getScrollmapState()
+          .markers.filter((m) => m.level === 2 && m.current),
+      ).toHaveSize(1);
+      await flushViews(() => patchView().changePatchRenderStatus(c, false));
+      expect(patchView().getCanonicalSelectionRanges()).toEqual([]);
+      expect(controller().state.selectedRows.size).toBe(0);
+      await flushViews(() => view.expandAll());
+      expect(patchView().getCanonicalSelectionRanges()).toEqual([]);
+      await flushViews(() => view.setDiffView(layout === "unified" ? "side-by-side" : "unified"));
+      expect(patchView().getCanonicalSelectionRanges()).toEqual([]);
+      expect(controller().state.selectedRows.size).toBe(0);
+    });
+
+    it(`folds and unfolds the file from the full ${layout} title up to the first file action`, async () => {
+      const patch = await mount(surfaces[2]);
+      await view.setDiffView(layout);
+      await renderEditors();
+      const header = view.element.querySelector(".git-panel-FilePatchView-header");
+      const toggle = header.querySelector(".git-panel-FilePatchView-collapseButton");
+      const firstAction = header.querySelector(".git-panel-FilePatchHeaderView-button");
+      expect(toggle.getBoundingClientRect().right).toBeCloseTo(
+        firstAction.getBoundingClientRect().left,
+        1,
+      );
+      await flushViews(() =>
+        toggle.querySelector(".git-panel-FilePatchHeaderView-basename").click(),
+      );
+      await renderEditors();
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(patch.getFilePatches()[1].getRenderStatus().isVisible()).toBeTrue();
+      await flushViews(() => toggle.querySelector(".git-panel-FilePatchView-title").click());
+      await renderEditors();
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+      expect(patch.getFilePatches()[0].getRenderStatus().isVisible()).toBeTrue();
+    });
+
+    it(`keeps both scroll offsets when selecting a tall ${layout} hunk from its header`, async () => {
+      const patch = await mount(surfaces[2], [
+        diff("first.js"),
+        diff(
+          "second.js",
+          "old",
+          "new",
+          Array.from({ length: 95 }, (_, i) => " context " + i),
+        ),
+      ]);
+      await view.setDiffView(layout);
+      await renderEditors();
+      const editors = [...view.element.querySelectorAll("lumine-text-editor")];
+      const target = patch.getFilePatches()[1].getHunks()[0];
+      const header = view.element.querySelectorAll(".git-panel-HunkHeaderView-title")[1];
+      const top = header.getBoundingClientRect().top - editors[0].getBoundingClientRect().top;
+      editors[0].setScrollTop(editors[0].getScrollTop() + top - 75);
+      await renderEditors();
+      const offsets = () =>
+        editors.map((editor) => [editor.getScrollTop(), editor.getScrollLeft()]);
+      const before = offsets();
+      expect(before[0][0]).toBeGreaterThan(0);
+      const primary = process.platform === "darwin" ? { metaKey: true } : { ctrlKey: true };
+      for (const modifiers of [{}, { shiftKey: true }, primary]) {
+        await flushViews(() =>
+          patchView().setCanonicalSelectionRanges(
+            [patch.getFilePatches()[0].getHunks()[0].getRange()],
+            { autoscroll: false },
+          ),
+        );
+        await renderEditors();
+        await flushViews(() => {
+          header.dispatchEvent(
+            new MouseEvent("mousedown", {
+              button: 0,
+              bubbles: true,
+              cancelable: true,
+              ...modifiers,
+            }),
+          );
+        });
+        await renderEditors();
+        expect(patchView().getSelectedHunks()).toContain(target);
+        expect(offsets()).toEqual(before);
+      }
+    });
+
     it(`folds all files in batches without selecting the inserted text in ${layout}`, async () => {
       const patch = await mount(
         surfaces[2],
@@ -189,6 +517,11 @@ describe("changes diff layout", () => {
       await renderEditors();
       const expand = () => view.element.querySelector('[aria-label="Expand All"]');
       const collapse = () => view.element.querySelector('[aria-label="Collapse All"]');
+      const stage = view.element.querySelector(".git-panel-stageSelected");
+      const copy = view.element.querySelector(".git-panel-copySelected");
+      expect(
+        Array.from(view.element.querySelectorAll(".git-panel-DiffToolbar button")).slice(0, 4),
+      ).toEqual([expand(), collapse(), stage, copy]);
       expect(expand().disabled).toBeTrue();
       expect(collapse().disabled).toBeFalse();
       const stats = spyOn(patch, "refreshWordDiffStats").and.callThrough();
@@ -202,17 +535,21 @@ describe("changes diff layout", () => {
       expect(view.element.querySelector(".git-panel-FilePatchView-showDiffButton")).toBeNull();
       expect(expand().disabled).toBeFalse();
       expect(collapse().disabled).toBeTrue();
+      expect(stage.disabled).toBeTrue();
+      expect(copy.disabled).toBeTrue();
       expand().click();
       await renderEditors();
       await renderEditors();
       expect(patch.getFilePatches().every((file) => file.getHunks().length === 1)).toBeTrue();
       expect(view.element.querySelectorAll(".git-panel-HunkHeaderView")).toHaveSize(6);
-      expect(view.element.querySelector(".git-panel-SelectionActions")).toBeNull();
+      expect(view.element.querySelector(".git-panel-stageSelected")).toBe(stage);
+      expect(view.element.querySelector(".git-panel-copySelected")).toBe(copy);
+      expect(controller().state.selectedRows.size).toBe(0);
       expect(stats).toHaveBeenCalledTimes(2);
       expect(lumine.commands.canDispatch(target, "git-panel:expand-all")).toBeFalse();
     });
 
-    it(`pins one file header while scrolling in ${layout}`, async () => {
+    it(`scrolls file headers out of view while keeping the toolbar in place in ${layout}`, async () => {
       const lines = Array.from({ length: 120 }, (_, i) => " context " + i);
       await mount(
         surfaces[2],
@@ -221,24 +558,36 @@ describe("changes diff layout", () => {
       await view.setDiffView(layout);
       await renderEditors();
       const editor = patchView().getScrollmapEditor().getElement();
-      editor.setScrollTop(810);
-      await renderEditors();
-      const pinned = () =>
-        view.element.querySelectorAll(".is-pinned-file .git-panel-FilePatchView-header");
-      expect(pinned()).toHaveSize(1);
-      expect(pinned()[0].textContent).toContain("a.js");
-      expect(getComputedStyle(pinned()[0]).visibility).toBe("visible");
-      expect(pinned()[0].getBoundingClientRect().top).toBeCloseTo(
-        editor.getBoundingClientRect().top,
-        0,
-      );
-      editor.setScrollTop(editor.getMaxScrollTop());
-      await renderEditors();
-      expect(pinned()).toHaveSize(1);
-      expect(pinned()[0].textContent).toContain("b.js");
       editor.setScrollTop(0);
       await renderEditors();
-      expect(pinned()).toHaveSize(0);
+      const toolbar = view.element.querySelector(".git-panel-ChangesView-header");
+      const toolbarTop = toolbar.getBoundingClientRect().top;
+      const headers = () => [...view.element.querySelectorAll(".git-panel-FilePatchView-header")];
+      const visible = () =>
+        headers().filter((header) => {
+          const rect = header.getBoundingClientRect();
+          const viewport = editor.getBoundingClientRect();
+          return (
+            getComputedStyle(header).visibility === "visible" &&
+            rect.bottom > viewport.top &&
+            rect.top < viewport.bottom
+          );
+        });
+      expect(visible()).toHaveSize(1);
+      const firstTop = visible()[0].getBoundingClientRect().top;
+      editor.setScrollTop(20);
+      await renderEditors();
+      expect(visible()[0].getBoundingClientRect().top).toBeCloseTo(firstTop - 20, 0);
+      for (const top of [810, editor.getMaxScrollTop()]) {
+        editor.setScrollTop(top);
+        await renderEditors();
+        expect(visible()).toHaveSize(0);
+        expect(toolbar.getBoundingClientRect().top).toBe(toolbarTop);
+      }
+      editor.setScrollTop(0);
+      await renderEditors();
+      expect(visible()).toHaveSize(1);
+      expect(visible()[0].textContent).toContain("a.js");
     });
   }
 
@@ -282,6 +631,39 @@ describe("changes diff layout", () => {
       .map((range) => range.serialize());
   }
 
+  it("paints Unified at the restored position on the first frame after Side by Side", async () => {
+    await mount(
+      surfaces[2],
+      Array.from({ length: 6 }, (_, index) =>
+        diff(`file-${index}.js`, "old", "new", Array(12).fill(" wrapped context".repeat(6))),
+      ),
+    );
+    await clickLayout("side-by-side");
+    const side = pair().editors.new.get().getElement();
+    side.focus();
+    side.setScrollTop(1200);
+    await renderEditors();
+    expect(side.getScrollTop()).toBeGreaterThan(0);
+    const ranges = selectedRanges();
+    button("unified").click();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expectHeader(surfaces[2], "unified");
+    const editor = patchView().refEditor.get().getElement();
+    const frame = () => ({
+      top: editor.getComponent().renderedScrollTop,
+      ranges: selectedRanges(),
+      headers: [...view.element.querySelectorAll(".git-panel-FilePatchView-header")]
+        .filter((header) => getComputedStyle(header).visibility === "visible")
+        .map((header) => [header.textContent, header.getBoundingClientRect().top]),
+    });
+    const first = frame();
+    expect(first.top).toBeGreaterThan(0);
+    expect(first.ranges).toEqual(ranges);
+    expect(editor.contains(document.activeElement)).toBeTrue();
+    await renderEditors();
+    expect(frame()).toEqual(first);
+  });
+
   for (const surface of surfaces) {
     describe(surface.name, () => {
       it("defaults to unified and switches the whole patch through one header toggle", async () => {
@@ -297,8 +679,12 @@ describe("changes diff layout", () => {
         expect(pair().editors.old.get().getText()).toContain("old value");
         expect(pair().editors.new.get().getText()).toContain("new value");
         expectHeader(surface, "side-by-side");
+        expect(patchView().fullWidthHeaders.observedElement).toBeNull();
 
         await clickLayout("unified");
+        expect(patchView().fullWidthHeaders.observedElement).toBe(
+          patchView().refEditor.get().getElement(),
+        );
         expect(controller().getDiffView()).toBe("unified");
         expect(view.element.querySelectorAll("lumine-text-editor").length).toBe(1);
         expect(patchView().refEditor.get().getBuffer()).toBe(patch.getBuffer());

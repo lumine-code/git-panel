@@ -200,6 +200,23 @@ describe("mounted Side by Side chunk refreshes", () => {
   }
 
   for (const kind of ["stage", "delete"]) {
+    it(`clears both columns after ${kind} removes the selected hunk`, async () => {
+      const hunks = [hunk(0, 3), hunk(1, 3)];
+      await mount(hunks);
+      const controller = refPatchController.get();
+      expect(controller.state.selectedRows.size).toBeGreaterThan(0);
+      source = build([hunks[1]]);
+      await flushViews(() => clickChunk(kind, 0));
+      await settle();
+      expect(editor("new").getText()).toContain("after 1:0");
+      expect(pair().getCanonicalSelectionRanges()).toEqual([]);
+      expect(controller.state.selectedRows.size).toBe(0);
+      expect(controller.refView.get().getNavigationHeaders()[0].stackCount).toBe(0);
+      expect(view.element.querySelector(".git-panel-FilePatchView-line--selected")).toBeNull();
+      expect(view.element.querySelector(".git-panel-HunkHeaderView--isSelected")).toBeNull();
+      expect(view.element.querySelector(".git-panel-stageSelected").disabled).toBeTrue();
+    });
+
     it(`keeps both wrapped viewports through the visible ${kind} chunk control and its refresh`, async () => {
       const hunks = [hunk(0), hunk(1), hunk(2)];
       await mount(hunks);

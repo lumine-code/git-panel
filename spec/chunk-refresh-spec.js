@@ -192,6 +192,38 @@ describe("mounted diff chunk refreshes", () => {
     }, 15000);
   }
 
+  it("keeps a selection on surviving text when staging an earlier hunk shifts its rows", async () => {
+    const hunks = [hunk(0, 2), hunk(1, 3)];
+    await mount(hunks);
+    await flushViews(() =>
+      editor().setSelectedBufferRange(
+        [
+          [5, 0],
+          [5, 3],
+        ],
+        { autoscroll: false },
+      ),
+    );
+    expect(editor().getSelectedText()).toBe("new");
+    source = build([{ ...hunks[1], oldStartLine: 304 }]);
+    await flushViews(() => clickChunk("stage", 0));
+    await settle();
+    expect(editor().getSelectedText()).toBe("new");
+    expect([...refPatchController.get().state.selectedRows]).toEqual([1]);
+  });
+
+  it("does not select a new hunk inserted between previously selected changes", async () => {
+    const hunks = [hunk(0, 2), hunk(1, 2), hunk(2, 2)];
+    await mount([hunks[0], hunks[2]]);
+    await flushViews(() => editor().selectAll());
+    expect(refPatchController.get().state.selectedRows.size).toBe(8);
+    source = build(hunks);
+    await flushViews(() => emitter.emit("did-update"));
+    await settle();
+    expect([...refPatchController.get().state.selectedRows]).toEqual([0, 1, 2, 3, 8, 9, 10, 11]);
+    expect(editor().getSelectedBufferRanges()).toHaveSize(2);
+  });
+
   it("retains the viewport through sequential wrapped refreshes and rebuilt headers", async () => {
     const hunks = [hunk(0, 24, 15), hunk(1, 24, 15), hunk(2, 24, 15), hunk(3, 24, 15)];
     await mount(hunks);

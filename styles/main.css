@@ -1100,9 +1100,6 @@ lumine-dock.right .git-panel-CommitDetailView-moreText {
   width: 100%;
   height: 100%;
 }
-.git-panel-LumineTextEditor-empty .cursor-line {
-  display: none;
-}
 
 /* message.css */
 /* Usage: ---------------------------------------------
@@ -1673,7 +1670,6 @@ pre.git-panel-Message-description {
 .git-panel-DiffFolds {
   gap: 2px;
   padding-right: var(--ui-spacing);
-  border-right: 1px solid var(--base-border-color);
 }
 .git-panel-DiffFolds button {
   background: transparent;
@@ -1692,13 +1688,23 @@ pre.git-panel-Message-description {
   opacity: 0.45;
 }
 .git-panel-SelectionActions {
-  flex-wrap: wrap;
-  padding: calc(var(--ui-spacing) * 0.5) var(--ui-spacing);
-  background: var(--panel-heading-background-color);
-  border-bottom: 1px solid var(--base-border-color);
+  gap: 0;
+  align-items: stretch;
+  height: calc(2.4em + 2px);
+  white-space: nowrap;
+  font-size: var(--ui-font-size);
+  color: var(--text-color);
+  background: var(--syntax-background-color);
+  border: 1px solid var(--base-border-color);
+  border-radius: var(--ui-border-radius);
 }
-.git-panel-SelectionActions > span {
-  margin-right: auto;
+.git-panel-SelectionActions .git-panel-DiffHeaderButton:first-child {
+  border-left: none;
+  border-top-left-radius: inherit;
+  border-bottom-left-radius: inherit;
+}
+.git-panel-DiffViewToggle .git-panel-layoutIcon {
+  display: none;
 }
 
 .git-panel-ChangesView--compact .git-panel-ChangesView-header {
@@ -1748,17 +1754,9 @@ pre.git-panel-Message-description {
 .git-panel-FilePatchView-controlBlock .git-panel-HunkHeaderView {
   margin: var(--ui-spacing);
 }
+.git-panel-FilePatchView-controlBlock--adjacent .git-panel-FilePatchView-header,
 .git-panel-FilePatchView-controlBlock--adjacent .git-panel-HunkHeaderView {
   margin-top: 0;
-}
-.git-panel-FilePatchView-controlBlock.is-pinned-file {
-  z-index: 2;
-}
-.git-panel-FilePatchView-controlBlock.is-pinned-file .git-panel-FilePatchView-header {
-  visibility: visible;
-  position: relative;
-  z-index: 1;
-  box-shadow: 0 2px 4px #0001;
 }
 .git-panel-FilePatchView-header {
   display: flex;
@@ -1771,16 +1769,6 @@ pre.git-panel-Message-description {
   color: var(--text-color);
   background-color: var(--panel-heading-background-color);
   cursor: default;
-}
-.git-panel-FilePatchHeaderView-button,
-.git-panel-removePatch {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-.git-panel-DiffHeaderButton.icon-move-up::before,
-.git-panel-DiffHeaderButton.icon-move-down::before {
-  font-size: 1em;
-  margin-right: 0.5em;
 }
 .git-panel-FilePatchView-title,
 .git-panel-FilePatchHeaderView-path {
@@ -1811,35 +1799,9 @@ pre.git-panel-Message-description {
   color: var(--text-color-subtle);
 }
 .git-panel-FilePatchHeaderView-stage {
-  display: flex;
-  align-items: center;
-  gap: 0.4em;
   flex: none;
   color: var(--text-color);
   font-size: 0.92em;
-}
-.git-panel-FilePatchHeaderView-stage::before {
-  content: "";
-  width: 0.65em;
-  height: 0.65em;
-  box-sizing: border-box;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-}
-.git-panel-FilePatchHeaderView-stage.is-staged::before {
-  background: currentColor;
-}
-.git-panel-removePatch.icon::before {
-  margin-right: 0;
-}
-.git-panel-FilePatchView .git-panel-DeferredDiff {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ui-spacing);
-  font-size: var(--ui-font-size);
-  padding: var(--ui-spacing);
-  margin: 0;
 }
 .git-panel-FilePatchView-message {
   color: var(--syntax-text-color);
@@ -1847,23 +1809,41 @@ pre.git-panel-Message-description {
   text-align: center;
   margin: 15px 0 0 0;
 }
-.git-panel-FilePatchView-showDiffButton {
-  background: transparent;
-  border: none;
-  color: var(--text-color-highlight);
-  font-size: inherit;
-  font-weight: 600;
-}
-.git-panel-FilePatchView-showDiffButton:hover {
-  color: var(--git-panel-color-blue);
+.git-panel-FilePatchView-load {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ui-spacing);
+  margin: calc(2 * var(--ui-spacing)) var(--ui-spacing);
+  color: var(--text-color-subtle);
+  text-align: center;
 }
 .git-panel-FilePatchView-collapseButton {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  font: inherit;
+  color: inherit;
+  text-align: left;
   background: transparent;
   border: none;
-  padding: calc(var(--ui-spacing) / 1.5);
+  border-radius: var(--ui-border-radius) 0 0 var(--ui-border-radius);
+  padding: 0;
 }
-.git-panel-FilePatchView-collapseButton + .git-panel-FilePatchView-title {
+.git-panel-FilePatchView-collapseButton:only-child {
+  border-radius: inherit;
+}
+.git-panel-FilePatchView-collapseButton:focus-visible {
+  outline: 2px auto var(--accent-indicator-color);
+  outline-offset: -2px;
+}
+.git-panel-FilePatchView-collapseButton > .git-panel-FilePatchView-title {
   padding-left: 0;
+}
+.git-panel-FilePatchView-collapseButtonIcon {
+  flex: none;
+  padding: 0 calc(var(--ui-spacing) / 1.5);
 }
 .git-panel-FilePatchView-collapseButtonIcon:before {
   margin-right: 0;
@@ -1951,9 +1931,8 @@ pre.git-panel-Message-description {
   min-width: 0;
   min-height: 0;
 }
-.git-panel-SideBySidePatchView lumine-text-editor .line.cursor-line {
-  /* The hidden caret must not paint a current-line overlay in either diff
-     column. Keep change and explicit-selection backgrounds intact. */
+.git-panel-FilePatchView lumine-text-editor .line.cursor-line {
+  /* The hidden caret must not highlight a fallback row after a hunk disappears. */
   box-shadow: none;
 }
 .git-panel-SideBySidePatchView-column[data-diff-side="old"] .vertical-scrollbar {
@@ -2263,14 +2242,16 @@ pre.git-panel-Message-description {
 }
 .git-panel-FilePatchView .gutter.old .line-number,
 .git-panel-FilePatchView .gutter.new .line-number {
-  width: calc(var(--git-panel-line-number-content-width, 5ch) + 1ch + 0.5em);
+  /* The editor places text at the integer offsetWidth of all gutters.
+     Snap each column before summing so their painted edges meet the text. */
+  width: round(up, var(--git-panel-line-number-content-width, 5ch) + 1ch + 0.5em, 1px);
   opacity: 1;
   padding: 0 1ch 0 0.5em;
 }
 .git-panel-FilePatchView .gutter.icons .line-number {
   padding: 0;
   opacity: 1;
-  width: 2ch;
+  width: round(up, 2ch, 1px);
   font-family: var(--ui-font-family);
   text-align: center;
   color: color-mix(in srgb, var(--syntax-gutter-text-color) 50%, var(--syntax-text-color));
@@ -2434,10 +2415,16 @@ pre.git-panel-Message-description {
 :is(.git-panel-HunkHeaderView-copyButton, .git-panel-HunkHeaderView-discardButton) .keystroke {
   margin-right: 1em;
 }
-:is(.git-panel-HunkHeaderView-copyButton, .git-panel-HunkHeaderView-discardButton):before {
-  text-align: left;
-  width: auto;
-  vertical-align: 2px;
+.git-panel-DiffHeaderButton.icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  inline-size: calc(var(--ui-icon-size) + 2 * var(--ui-spacing) + 1px);
+  padding-inline: 0;
+}
+.git-panel-DiffHeaderButton.icon::before {
+  margin-right: 0;
 }
 .git-panel-HunkHeaderView--isSelected {
   color: var(--text-color-selected);
@@ -2456,28 +2443,59 @@ pre.git-panel-Message-description {
   background-color: var(--accent-background-color);
 }
 
-@container git-diff (width < 760px) {
-  .git-panel-DiffFolds button span,
-  .git-panel-FilePatchHeaderView-button:not(.icon-move-up, .icon-move-down) span {
+@container git-diff (width < 820px) {
+  /* A :has() selector ending in span also runs against editor syntax tokens. */
+  .git-panel-foldLabel {
     display: none;
   }
-  .git-panel-DiffFolds button.icon::before,
-  .git-panel-FilePatchHeaderView-button.icon:not(.icon-move-up, .icon-move-down)::before {
+  .git-panel-DiffFolds button.icon::before {
     margin-right: 0;
   }
 }
+@container git-diff (510px <= width < 600px) {
+  .git-panel-ChangesView-header:has(.git-panel-SelectionActions) .git-panel-ChangesView-counts {
+    display: none;
+  }
+}
 @container git-diff (width < 510px) {
+  .git-panel-DiffToolbar {
+    flex-wrap: wrap;
+    max-width: 100%;
+    justify-content: flex-end;
+  }
   .git-panel-ChangesView-title {
     flex-basis: 100%;
   }
   .git-panel-FilePatchHeaderView-directory {
     display: none;
   }
-  .git-panel-FilePatchHeaderView-button span {
+}
+@container git-diff (width < 410px) {
+  .git-panel-DiffHeaderButton.icon {
+    inline-size: calc(var(--ui-icon-size) + 0.8 * var(--ui-spacing) + 1px);
+  }
+  .git-panel-FilePatchView-collapseButtonIcon {
+    padding-inline: calc(var(--ui-spacing) * 0.4);
+  }
+  .git-panel-DiffFolds {
+    padding-right: 0;
+  }
+  .git-panel-DiffToolbar:has(.git-panel-SelectionActions) .git-panel-layoutLabel {
     display: none;
   }
-  .git-panel-FilePatchHeaderView-button.icon::before {
+  .git-panel-DiffToolbar:has(.git-panel-SelectionActions) .git-panel-layoutIcon {
+    display: inline;
+  }
+  .git-panel-DiffToolbar .git-panel-layoutIcon::before {
     margin-right: 0;
+  }
+  .git-panel-DiffToolbar,
+  .git-panel-FilePatchView-title {
+    gap: calc(var(--ui-spacing) * 0.5);
+  }
+  .git-panel-SelectionActions .git-panel-stageSelected,
+  .git-panel-DiffToolbar .btn {
+    padding-inline: calc(var(--ui-spacing) * 0.6);
   }
 }
 
@@ -2487,7 +2505,8 @@ pre.git-panel-Message-description {
   height: 100%;
 }
 .git-panel-LumineTextEditor-empty .cursor-line {
-  display: none;
+  /* The editor measures neighboring blocks relative to this row's bounds. */
+  visibility: hidden;
 }
 /* Standalone diff markers follow the native scrollbar geometry. */
 .git-panel-patch-scrollmap.simplemap {
@@ -2518,9 +2537,6 @@ pre.git-panel-Message-description {
 
 /* Respect reduced motion while retaining visible status indicators. */
 @media (prefers-reduced-motion: reduce) {
-  .git-panel-Spinner::after {
-    animation: none;
-  }
   .git-panel-RecentCommit-avatar,
   .git-panel-CommitView-editor {
     transition: none;

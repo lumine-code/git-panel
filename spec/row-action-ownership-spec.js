@@ -103,6 +103,73 @@ describe("Patch row action snapshot ownership", () => {
       expect(text).toBe("before\n");
     });
   }
+  it("discards unstaged rows across files and restores them together without changing the index", async () => {
+    jasmine.useRealClock();
+    const { default: Repository } = requireCurrent("../lib/models/repository");
+    const { default: GitRootController } = requireCurrent("../lib/controllers/git-root-controller");
+    const { createViewModel } = requireCurrent("./helpers/etch");
+    const cwd = path.join(directory, "a");
+    const git = async (...args) => (await execute("git", args, { cwd, windowsHide: true })).stdout;
+    await git("config", "core.autocrlf", "false");
+    await fs.writeFile(path.join(cwd, "second.txt"), "keep\n");
+    await git("add", "--", "second.txt");
+    await fs.writeFile(path.join(cwd, "second.txt"), "keep\nremove\nretain\n");
+    await fs.writeFile(path.join(cwd, "untouched.txt"), "leave alone\n");
+    await repositories[0].refreshStatusSnapshot();
+    const repo = new Repository(cwd);
+    const owner = createViewModel(GitRootController, {
+      repository: repo,
+      workspace: lumine.workspace,
+      busySignal: null,
+      gitTabTracker: { ensureVisible() {} },
+      notificationManager: lumine.notifications,
+      confirm: async () => 0,
+    });
+    try {
+      await repo.getLoadPromise();
+      const entries = [
+        { relPath: "a.txt", stagingStatus: "staged" },
+        { relPath: "a.txt", stagingStatus: "unstaged" },
+        { relPath: "second.txt", stagingStatus: "unstaged" },
+        { relPath: "untouched.txt", stagingStatus: "unstaged" },
+      ];
+      const patch = await repo.getSelectedChangesPatch(entries);
+      const [staged, first, second] = patch.getFilePatches();
+      const row = (file) => file.getHunks()[0].getChanges()[0].getBufferRows()[0];
+      const rows = new Set([...first.getHunks()[0].getBufferRows(), row(second)]);
+      const index = await git("ls-files", "--stage");
+      const apply = spyOn(repo, "applyPatchToWorkdir").and.callThrough();
+      const check = spyOn(owner, "ensureNoUnsavedFiles").and.returnValue(false);
+      await owner.discardLines(patch, new Set([...rows, row(staged)]));
+      expect(check).not.toHaveBeenCalled();
+      await owner.discardLines(patch, rows);
+      expect(check.calls.mostRecent().args[0]).toEqual(["a.txt", "second.txt"]);
+      expect(apply).not.toHaveBeenCalled();
+      check.and.callThrough();
+      await owner.discardLines(patch, rows);
+      expect(apply).toHaveBeenCalledTimes(1);
+      const read = (file) => fs.readFile(path.join(cwd, file), "utf8");
+      expect(await read("a.txt")).toBe("before\n");
+      expect(await read("second.txt")).toBe("keep\nretain\n");
+      expect(await read("untouched.txt")).toBe("leave alone\n");
+      expect(await git("ls-files", "--stage")).toBe(index);
+      expect(
+        repo
+          .getLastHistorySnapshots()
+          .map((entry) => entry.filePath)
+          .sort(),
+      ).toEqual(["a.txt", "second.txt"]);
+      await owner.undoLastDiscard();
+      expect(await read("a.txt")).toBe("after\n");
+      expect(await read("second.txt")).toBe("keep\nremove\nretain\n");
+      expect(await git("ls-files", "--stage")).toBe(index);
+      expect(repo.getLastHistorySnapshots()).toEqual([]);
+    } finally {
+      owner.destroy();
+      repo.destroy();
+    }
+  });
+
   it("keeps foreign performance entries when the actual native view is destroyed", async () => {
     const name = "owned-test-other-package-mark";
     performance.mark(name);

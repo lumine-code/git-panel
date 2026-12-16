@@ -42,9 +42,15 @@ Drop files from the same repository on the top bar of an open diff to append the
 
 The combined diff follows list order. Its counters track distinct files and the changes currently visible on each side of the index. A partially staged file can appear twice. Use × on a file header to remove just that entry from the view. This leaves the working tree and index untouched. Removing the penultimate entry returns the tab to a single-file diff.
 
-File headers stay visible while you scroll through long files. Use the arrow beside a filename to fold its changes. Expand All also loads deferred diffs. Collapse All leaves just the file headers. Use Stop to interrupt a large batch. Both layouts share these controls.
+File headers scroll with their changes. The diff toolbar stays at the top. Click the arrow, filename or empty title area to fold or unfold a file. Expand All also loads deferred diffs. Collapse All leaves just the file headers. Use Stop to interrupt a large batch. Both layouts share these controls.
 
-File and hunk buttons act on their own sections. Selecting lines across hunks shows a separate action bar with the selection count. Copy the full selection there or stage or unstage lines from a single side of the index. Open an unstaged file individually to discard lines.
+Copy Diff copies the complete text diff for that file and staging status, even when folded. Discard File removes only that file’s unstaged changes. Use Undo Last Discard in the Git panel to restore them. The angle brackets jump to the file, and × removes a section from the view.
+
+File and hunk buttons act on their own sections. Click a hunk header to select the whole hunk without scrolling. The top bar always offers selection actions, whether you select one changed line or changes across several hunks. Use Copy as Diff there to copy the whole selection, or stage or unstage lines from a single side of the index.
+
+Drag over line numbers to select a range. Selections can include rows from both columns in Side by Side. Removing the last range clears the selection. Folding a file drops its selected rows and keeps the selected parts of other files. Newly loaded changes stay outside the selection. After staging a hunk, navigate to the next or previous hunk to continue from its former position.
+
+Use the trash icon on an unstaged hunk to discard the entire hunk or just its selected lines. The toolbar’s Discard action and Backspace work across files when every selected change is unstaged. In a combined diff, Undo restores the whole operation if all affected files belong to that tab’s unstaged entries. You can also use Undo Last Discard in the Git panel.
 
 Enter stages or unstages the selection when all selected rows belong to one section. A mixed selection disables Enter and Discard Changes in Selected Files. Stage All and Unstage All still apply to their entire sections.
 

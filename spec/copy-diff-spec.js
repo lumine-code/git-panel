@@ -2,7 +2,8 @@
 import path from "path";
 import { Range } from "lumine";
 import ChangesView from "../lib/views/changes-view.js";
-import { buildMultiFilePatch } from "../lib/models/patch/index.js";
+import PatchDocument from "../lib/models/patch-document.js";
+import { buildMultiFilePatch, buildSelectionPatch } from "../lib/models/patch/index.js";
 import { flushViews } from "./helpers/etch.js";
 
 function hunk(before, oldText, newText, after, start) {
@@ -78,10 +79,10 @@ describe("copying a diff from mounted chunk controls", () => {
   }
 
   async function mount(layout, options = {}) {
-    const { files = [changedFile()], ...props } = options;
+    const { files = [changedFile()], multiFilePatch = build(files), ...props } = options;
     view = new ChangesView({
       title: "Changes",
-      multiFilePatch: build(files),
+      multiFilePatch,
       stagingStatus: "unstaged",
       surfaceKind: "file",
       readOnly: false,
@@ -193,6 +194,280 @@ describe("copying a diff from mounted chunk controls", () => {
   }
 
   for (const layout of ["unified", "side-by-side"]) {
+    it(`excludes the next nonempty row at column zero from all ${layout} selection actions`, async () => {
+      const file = changedFile([
+        {
+          oldStartLine: 1,
+          oldLineCount: 2,
+          newStartLine: 1,
+          newLineCount: 4,
+          heading: "",
+          lines: [" before", "+first", "+second", " after"],
+        },
+      ]);
+      await mount(layout, { files: [file] });
+      const editor = patchView().refEditor.get();
+      await flushViews(() =>
+        editor.setSelectedBufferRange(
+          [
+            [1, 0],
+            [2, 0],
+          ],
+          { autoscroll: false },
+        ),
+      );
+      await flushViews(() => {});
+      expect(editor.getSelectedText()).toBe("first\n");
+      expect([...controller().state.selectedRows]).toEqual([1]);
+      const click = (name) =>
+        flushViews(() => view.element.querySelector(`.git-panel-${name}Selected`).click());
+      await click("copy");
+      const copied = clipboard.write.calls.first().args[0];
+      expect(copied).toContain("+first");
+      expect(copied).not.toContain("+second");
+      await click("discard");
+      expect(discardLines).toHaveBeenCalledOnceWith(
+        controller().props.multiFilePatch,
+        new Set([1]),
+        repository,
+      );
+      const applied = [];
+      repository.applyPatchToIndex.and.callFake(async (patch) => applied.push(patch.toString()));
+      await click("stage");
+      expect(applied).toEqual([copied]);
+    });
+
+    for (const stagingStatus of ["unstaged", "staged"]) {
+      it(`keeps focus and selection on other lines when using ${stagingStatus} ${layout} hunk buttons`, async () => {
+        await mount(layout, { stagingStatus });
+        await selectLines("new one");
+        const before = selection();
+        const outside = document.createElement("button");
+        container.appendChild(outside);
+        outside.focus();
+        const second = view.element.querySelectorAll(".git-panel-HunkHeaderView")[1];
+        const click = async (action) => {
+          const button = second.querySelector(`.git-panel-HunkHeaderView-${action}Button`);
+          const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+          if (button.dispatchEvent(press)) button.focus();
+          expect(press.defaultPrevented).toBeTrue();
+          await flushViews(() => button.click());
+          expect(document.activeElement).toBe(outside);
+          expect(selection()).toEqual(before);
+        };
+        await click("copy");
+        expect(clipboard.write).toHaveBeenCalledOnceWith(fileHeader + secondHunk + "\n");
+        if (stagingStatus === "unstaged") {
+          await click("discard");
+          const patch = controller().props.multiFilePatch;
+          const lines = patch.getBuffer().getText().split("\n");
+          expect(discardLines).toHaveBeenCalledOnceWith(
+            patch,
+            new Set([lines.indexOf("old two"), lines.indexOf("new two")]),
+            repository,
+          );
+        }
+        await click("stage");
+        expect(repository.applyPatchToIndex).toHaveBeenCalledTimes(1);
+      });
+    }
+
+    it(`undoes one complete discard only when every path belongs to the ${layout} unstaged entries`, async () => {
+      const entries = [
+        { relPath: "example.txt", stagingStatus: "unstaged" },
+        { relPath: "other.txt", stagingStatus: "unstaged" },
+        { relPath: "staged-only.txt", stagingStatus: "staged" },
+      ];
+      const snapshots = [{ filePath: "example.txt" }, { filePath: "other.txt" }];
+      repository.getLastHistorySnapshots = () => snapshots;
+      const undoLastDiscard = jasmine.createSpy("undo combined discard").and.resolveTo();
+      await mount(layout, {
+        multiFilePatch: buildSelectionPatch([
+          { stagingStatus: "unstaged", diffs: [changedFile()] },
+        ]),
+        document: PatchDocument.selection(repository.getWorkingDirectoryPath(), entries),
+        surfaceKind: "selection",
+        stagingStatus: null,
+        undoLastDiscard,
+      });
+      patches.push(controller().props.multiFilePatch);
+      const target = patchView().getScrollmapEditor().getElement();
+      expect(lumine.commands.canDispatch(target, "core:undo")).toBeTrue();
+      await flushViews(() => lumine.commands.dispatch(target, "core:undo"));
+      expect(undoLastDiscard).toHaveBeenCalledOnceWith(null, repository);
+      snapshots.push({ filePath: "staged-only.txt" });
+      expect(controller().canUndoLastDiscard()).toBeFalse();
+      await controller().undoLastDiscard(null);
+      snapshots.length = 0;
+      expect(controller().canUndoLastDiscard()).toBeFalse();
+      expect(undoLastDiscard).toHaveBeenCalledTimes(1);
+    });
+
+    it(`discards only the clicked unstaged hunk or its selected lines in a mixed ${layout} diff`, async () => {
+      const patch = buildSelectionPatch([
+        {
+          stagingStatus: "staged",
+          diffs: [changedFile([hunk("before", "head", "index", "after", 1)])],
+        },
+        { stagingStatus: "unstaged", diffs: [changedFile()] },
+      ]);
+      patches.push(patch);
+      await mount(layout, { multiFilePatch: patch, surfaceKind: "selection", stagingStatus: null });
+      const target = patchView().getScrollmapEditor().getElement();
+      const command = "git-panel:discard-selected-lines";
+      const local = (index) =>
+        view.element
+          .querySelectorAll(".git-panel-HunkHeaderView")
+          [index].querySelector(".git-panel-HunkHeaderView-discardButton");
+      const toolbar = view.element.querySelector(".git-panel-discardSelected");
+      expect(local(0).disabled).toBeTrue();
+      local(0).click();
+      expectNoMutation();
+      await selectLines("index", "new one", "old two");
+      expect(toolbar.disabled).toBeTrue();
+      expect(lumine.commands.canDispatch(target, command)).toBeFalse();
+      await controller().discardRows();
+      expectNoMutation();
+      const rows = [...controller().state.selectedRows];
+      expect(local(1).getAttribute("aria-label")).toBe("Discard Lines");
+      await flushViews(() => local(1).click());
+      expect(discardLines).toHaveBeenCalledOnceWith(patch, new Set([rows[1]]), repository);
+      expect([...controller().state.selectedRows]).toEqual(rows);
+      expect(toolbar.disabled).toBeTrue();
+      discardLines.calls.reset();
+      await selectLines("new one");
+      expect(toolbar.disabled).toBeFalse();
+      expect(lumine.commands.canDispatch(target, command)).toBeTrue();
+      expect(local(2).getAttribute("aria-label")).toBe("Discard Hunk");
+      await flushViews(() => local(2).click());
+      expect(discardLines).toHaveBeenCalledOnceWith(
+        patch,
+        new Set([rows[2], rows[2] + 1]),
+        repository,
+      );
+    });
+
+    it(`discards the full unstaged selection across files from the ${layout} toolbar and command`, async () => {
+      const other = {
+        ...changedFile([hunk("context", "old other", "new other", "end", 1)]),
+        oldPath: "other.txt",
+        newPath: "other.txt",
+      };
+      const patch = buildSelectionPatch([
+        { stagingStatus: "unstaged", diffs: [changedFile()] },
+        { stagingStatus: "unstaged", diffs: [other] },
+        { stagingStatus: "staged", diffs: [changedFile([hunk("a", "head", "index", "b", 1)])] },
+      ]);
+      patches.push(patch);
+      await mount(layout, { multiFilePatch: patch, surfaceKind: "selection", stagingStatus: null });
+      await selectLines("new one", "old other");
+      const rows = new Set(controller().state.selectedRows);
+      const action = view.element.querySelector(".git-panel-discardSelected");
+      expect(action.disabled).toBeFalse();
+      await flushViews(() => action.click());
+      expect(discardLines).toHaveBeenCalledOnceWith(patch, rows, repository);
+      discardLines.calls.reset();
+      await flushViews(() =>
+        lumine.commands.dispatch(
+          patchView().getScrollmapEditor().getElement(),
+          "git-panel:discard-selected-lines",
+        ),
+      );
+      expect(discardLines).toHaveBeenCalledOnceWith(patch, rows, repository);
+      expect(repository.applyPatchToIndex).not.toHaveBeenCalled();
+    });
+
+    it(`copies and discards only the requested side of a partially staged file in ${layout}`, async () => {
+      const staged = changedFile([hunk("context", "head", "index", "after", 1)]);
+      const patch = buildSelectionPatch([
+        { stagingStatus: "unstaged", diffs: [changedFile()] },
+        { stagingStatus: "staged", diffs: [staged] },
+      ]);
+      patches.push(patch);
+      const discard = jasmine.createSpy("discard files").and.resolveTo();
+      await mount(layout, {
+        multiFilePatch: patch,
+        surfaceKind: "selection",
+        stagingStatus: null,
+        discardWorkDirChangesForPaths: discard,
+      });
+      await selectLines("new one");
+      const before = selection();
+      const [working, indexed] = view.element.querySelectorAll(".git-panel-FilePatchView-header");
+      const copyButton = (header) =>
+        header.querySelector(".git-panel-FilePatchHeaderView-copyButton");
+      const discardButton = (header) =>
+        header.querySelector(".git-panel-FilePatchHeaderView-discardButton");
+      copyButton(working).click();
+      expect(clipboard.write).toHaveBeenCalledOnceWith(fileHeader + firstHunk + secondHunk);
+      clipboard.write.calls.reset();
+      copyButton(indexed).click();
+      expect(clipboard.write).toHaveBeenCalledOnceWith(
+        fileHeader + "@@ -1,3 +1,3 @@\n context\n-head\n+index\n after\n",
+      );
+      expect(selection()).toEqual(before);
+      expect(discardButton(indexed).disabled).toBeTrue();
+      discardButton(indexed).click();
+      await controller().discardFile(patch.getFilePatches()[1]);
+      expect(discard).not.toHaveBeenCalled();
+      expect(discardButton(working).disabled).toBeFalse();
+      await flushViews(() => discardButton(working).click());
+      expect(discard).toHaveBeenCalledOnceWith(["example.txt"], repository);
+      expectNoMutation();
+    });
+
+    it(`copies a folded or deferred file in ${layout} without expanding it`, async () => {
+      const patch = buildMultiFilePatch([changedFile()], { largeDiffThreshold: 1 });
+      patches.push(patch);
+      await mount(layout, { multiFilePatch: patch, surfaceKind: "selection" });
+      const file = patch.getFilePatches()[0];
+      for (let i = 0; i < 2; i++) {
+        const status = file.getRenderStatus();
+        const copy = view.element.querySelector(".git-panel-FilePatchHeaderView-copyButton");
+        copy.click();
+        expect(clipboard.write).toHaveBeenCalledOnceWith(fileHeader + firstHunk + secondHunk);
+        expect(file.getRenderStatus()).toBe(status);
+        expect(patch.getBuffer().isEmpty()).toBeTrue();
+        clipboard.write.calls.reset();
+        await flushViews(() => patchView().changePatchRenderStatus(file, true));
+        expect(file.getHunks()).toHaveSize(2);
+        await flushViews(() => patchView().changePatchRenderStatus(file, false));
+      }
+      expectNoMutation();
+    });
+
+    it(`keeps the active ${layout} header and toolbar in sync after switching layouts`, async () => {
+      await mount(layout === "unified" ? "side-by-side" : "unified");
+      await flushViews(() => view.setDiffView(layout));
+      const renderEditor = spyOn(patchView(), "renderPatchEditor").and.callThrough();
+      await selectLines("new one");
+      expect(copyButton(0).getAttribute("aria-label")).toBe("Copy Lines as Diff");
+      await selectLines("old two");
+      expect(copyButton(0).getAttribute("aria-label")).toBe("Copy Hunk Diff");
+      expect(copyButton(1).getAttribute("aria-label")).toBe("Copy Lines as Diff");
+      expect(view.element.querySelector(".git-panel-discardSelected").disabled).toBeFalse();
+      expect(renderEditor).not.toHaveBeenCalled();
+    });
+
+    it(`updates only affected ${layout} headers while extending a selection and discards the selected lines`, async () => {
+      await mount(layout);
+      await selectLines("new one");
+      const discard = view.element.querySelector(".git-panel-discardSelected");
+      const renderEditor = spyOn(patchView(), "renderPatchEditor").and.callThrough();
+      await selectLines("new one", "old two");
+      expect(copyButton(1).getAttribute("aria-label")).toBe("Copy Lines as Diff");
+      await selectLines("old two");
+      expect(copyButton(0).getAttribute("aria-label")).toBe("Copy Hunk Diff");
+      expect(renderEditor).not.toHaveBeenCalled();
+      expect(discard.disabled).toBeFalse();
+      await flushViews(() => discard.click());
+      expect(discardLines).toHaveBeenCalledOnceWith(
+        controller().props.multiFilePatch,
+        controller().state.selectedRows,
+        repository,
+      );
+    });
+
     it(`copies the clicked ${layout} chunk when selected lines belong to another chunk`, async () => {
       await mount(layout);
       await selectLines("new one");
@@ -208,9 +483,22 @@ describe("copying a diff from mounted chunk controls", () => {
 
     it(`copies disjoint selected ${layout} changes across chunks with context and adjusted counts`, async () => {
       await mount(layout);
+      const header = view.element.querySelector(".git-panel-ChangesView-header");
+      const height = header.getBoundingClientRect().height;
+      const stage = header.querySelector(".git-panel-stageSelected");
+      const copy = header.querySelector(".git-panel-copySelected");
       await selectLines("new one", "old two");
+      expect(header.querySelector(".git-panel-SelectionActions")).not.toBeNull();
+      expect(header.querySelector(".git-panel-copySelected")).not.toBeNull();
+      expect(stage.textContent).toBe("Stage Lines");
+      expect(stage.title).toContain("2 lines in 2 hunks");
+      expect(header.getBoundingClientRect().height).toBe(height);
+      expect(patchView().element.querySelector(".git-panel-SelectionActions")).toBeNull();
       const before = selection();
-      expect(copyButton(0).getAttribute("aria-label")).toBe("Copy 1 Line as Diff");
+      expect(copyButton(0).getAttribute("aria-label")).toBe("Copy Lines as Diff");
+      expect(view.element.querySelector(".git-panel-HunkHeaderView-stageButton").textContent).toBe(
+        "Stage Lines",
+      );
       await flushViews(() => clickCopy(0));
       expect(clipboard.write).toHaveBeenCalledTimes(1);
       expect(clipboard.write.calls.first().args[0]).toContain("+new one");
@@ -220,6 +508,48 @@ describe("copying a diff from mounted chunk controls", () => {
       expect(clipboard.write).toHaveBeenCalledOnceWith(selectedDiff);
       expect(selection()).toEqual(before);
       expectNoMutation();
+      await selectLines("new one");
+      expect(header.querySelector(".git-panel-stageSelected")).toBe(stage);
+      expect(header.querySelector(".git-panel-copySelected")).toBe(copy);
+      expect(stage.textContent).toBe("Stage Lines");
+      expect(stage.title).toContain("1 line in 1 hunk");
+      expect(stage.disabled).toBeFalse();
+      expect(copy.disabled).toBeFalse();
+      clipboard.write.calls.reset();
+      await flushViews(() => copy.click());
+      expect(clipboard.write).toHaveBeenCalledTimes(1);
+      expect(clipboard.write.calls.first().args[0]).toContain("+new one");
+      expect(clipboard.write.calls.first().args[0]).not.toContain("-old two");
+      const applied = [];
+      repository.applyPatchToIndex.and.callFake(async (patch) => applied.push(patch.toString()));
+      await flushViews(() => stage.click());
+      expect(applied).toEqual([clipboard.write.calls.first().args[0]]);
+    });
+
+    it(`keeps disabled toolbar actions over unchanged context in ${layout}`, async () => {
+      await mount(layout, { stagingStatus: "staged" });
+      const stage = view.element.querySelector(".git-panel-stageSelected");
+      const copy = view.element.querySelector(".git-panel-copySelected");
+      await selectLines("old one", "new one");
+      expect(stage.textContent).toBe("Unstage Lines");
+      expect(view.element.querySelector(".git-panel-discardSelected").disabled).toBeTrue();
+      expect(stage.title).toContain("2 lines in 1 hunk");
+      expect(view.element.querySelector(".git-panel-HunkHeaderView-stageButton").textContent).toBe(
+        "Unstage Lines",
+      );
+      await flushViews(() =>
+        patchView().setCanonicalSelectionRanges([new Range([0, 0], [0, 0])], { autoscroll: false }),
+      );
+      await flushViews(() => {});
+      expect(view.element.querySelector(".git-panel-stageSelected")).toBe(stage);
+      expect(view.element.querySelector(".git-panel-copySelected")).toBe(copy);
+      expect(stage.disabled).toBeTrue();
+      expect(copy.disabled).toBeTrue();
+      expect(stage.getAttribute("aria-label")).toBe("Unstage Lines");
+      stage.click();
+      copy.click();
+      expectNoMutation();
+      expect(clipboard.write).not.toHaveBeenCalled();
     });
 
     it(`copies forward changes from a staged ${layout} chunk without unstaging them`, async () => {
@@ -229,10 +559,34 @@ describe("copying a diff from mounted chunk controls", () => {
       expectNoMutation();
     });
 
+    it(`unstages the full selection from the ${layout} toolbar while keeping local controls`, async () => {
+      await mount(layout, { stagingStatus: "staged" });
+      await selectLines("new one", "old two");
+      const top = view.element.querySelector(".git-panel-ChangesView-header");
+      const action = top.querySelector(".git-panel-stageSelected");
+      expect(action.textContent).toBe("Unstage Lines");
+      expect(action.disabled).toBeFalse();
+      const local = view.element.querySelectorAll(".git-panel-HunkHeaderView-stageButton");
+      expect([...local].map((button) => button.textContent)).toEqual([
+        "Unstage Lines",
+        "Unstage Lines",
+      ]);
+      const reversed = controller().props.multiFilePatch.getUnstagePatchForLines(
+        controller().state.selectedRows,
+      );
+      patches.push(reversed);
+      const applied = [];
+      repository.applyPatchToIndex.and.callFake(async (patch) => applied.push(patch.toString()));
+      await flushViews(() => action.click());
+      expect(applied).toEqual([reversed.toString()]);
+      expect(action.disabled).toBeTrue();
+    });
+
     it(`keeps copy available on a read-only ${layout} commit`, async () => {
       await mount(layout, { readOnly: true, surfaceKind: "commit" });
       expect(view.element.querySelector(".git-panel-HunkHeaderView-stageButton")).toBeNull();
       expect(view.element.querySelector(".git-panel-HunkHeaderView-discardButton")).toBeNull();
+      expect(view.element.querySelector(".git-panel-discardSelected")).toBeNull();
       const before = selection();
       await flushViews(() => clickCopy(0));
       expect(clipboard.write).toHaveBeenCalledOnceWith(fileHeader + firstHunk + "\n");
@@ -254,6 +608,7 @@ describe("copying a diff from mounted chunk controls", () => {
       ],
     });
     await selectLines("new one", "old other");
+    expect(view.element.querySelector(".git-panel-discardSelected").disabled).toBeFalse();
     const before = selection();
     await flushViews(() => view.element.querySelector(".git-panel-copySelected").click());
     expect(clipboard.write).toHaveBeenCalledOnceWith(
@@ -263,6 +618,15 @@ describe("copying a diff from mounted chunk controls", () => {
         "@@ -30,3 +30,2 @@\n before other\n-old other\n after other\n\n",
     );
     expect(selection()).toEqual(before);
+    expectNoMutation();
+  });
+
+  it("copies mode-only file changes without empty text hunks", async () => {
+    await mount("unified", { files: [{ ...changedFile([]), newMode: "100755" }] });
+    view.element.querySelector(".git-panel-FilePatchHeaderView-copyButton").click();
+    expect(clipboard.write).toHaveBeenCalledOnceWith(
+      "diff --git a/example.txt b/example.txt\nold mode 100644\nnew mode 100755\n",
+    );
     expectNoMutation();
   });
 
