@@ -2,7 +2,7 @@
   "title": "git-panel",
   "description": "Review an unstaged patch beside the Git staging panel.",
   "recordedOn": "2026-12-16",
-  "sourceRevision": "ea5e13ff96ec0b3ef09eb93bc0c98f3df1485733",
+  "sourceRevision": "f6e69d5b2072b8235ed7ab48cbae525fbb845548",
   "themeSourceRevision": "b66ca43e61c9579c2758855ae8ca611ca75b0ebf",
   "mode": "normal",
   "fontSettings": "default",
@@ -25,18 +25,18 @@
   "sources": {
     "editor": {
       "revision": "3a6de1d71467538a432be3db593da6fa1e3b8ac9",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "dirty": true,
+      "workingTreeHash": "1b494a0547b2fc600cca362a0e3a0a76da614e270dab019e37dc2c3ab4b4e054"
     },
     "package": {
-      "revision": "ea5e13ff96ec0b3ef09eb93bc0c98f3df1485733",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "revision": "f6e69d5b2072b8235ed7ab48cbae525fbb845548",
+      "dirty": true,
+      "workingTreeHash": "ecae371fe1c004d455a9713699b7069652d11ad602b7a13570f8a229268ee6ea"
     },
     "git-panel": {
-      "revision": "ea5e13ff96ec0b3ef09eb93bc0c98f3df1485733",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "revision": "f6e69d5b2072b8235ed7ab48cbae525fbb845548",
+      "dirty": true,
+      "workingTreeHash": "ecae371fe1c004d455a9713699b7069652d11ad602b7a13570f8a229268ee6ea"
     },
     "language-javascript": {
       "revision": "bc24ba3362acc16e2178f92d443b3e93eee91ca2",
@@ -74,28 +74,28 @@
       "label": "Review an unstaged patch beside the Git staging panel.",
       "width": 1200,
       "height": 600,
-      "sha256": "cea5f7b52814a534766910c025ed62dd1123a4a9844a7c75bc31299678b3f5cb"
+      "sha256": "87bcfac0a9af9e1df55a2181fd992eb33eef0a8d1c249032ebd40d7965567c13"
     },
     {
       "file": "demo-images.png",
       "label": "Drag the divider between old and new image versions in the unified patch view.",
       "width": 1200,
       "height": 600,
-      "sha256": "79f7791b3c9d63e0968ea3c71410f956fc260c9a52cb9622a05205666f420d7c"
+      "sha256": "ed909199f48dfc55c2e8beb3d373509853cfda0658b414c4b90e1c21d1e3a3c4"
     },
     {
       "file": "demo-images-side-by-side.png",
       "label": "Inspect old and new image versions side by side.",
       "width": 1200,
       "height": 600,
-      "sha256": "023a9752956f774b3e7134deef3f67f5184dbf89e649d3853c948bc629b011eb"
+      "sha256": "467377366013ce2a4e3d904b7f64d1713e6ca21d6ac7c4f6e4f408ecd0031cc2"
     },
     {
       "file": "demo-selection.png",
       "label": "Review staged and unstaged files together with independent file and hunk actions.",
       "width": 1200,
       "height": 600,
-      "sha256": "43fb5634d8f61140d5d2bc51e917b43ee57399e221dfb1c929ec05d448df039c"
+      "sha256": "7508c92957613b81a596305b7a37dc6fd7692cdff192ef53a19fa3f0aae6b5cd"
     }
   ]
 }
