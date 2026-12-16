@@ -24,6 +24,8 @@ Conflict bodies, retained patch buffers, side-by-side projections and commit dra
 
 ![Inspect old and new image versions side by side.](.github/demo-images-side-by-side.png)
 
+![Review staged and unstaged files together with independent file and hunk actions.](.github/demo-selection.png)
+
 ## Installation
 
 To install `git-panel` search for it in the Install pane of the Lumine settings, or run the command `lumine --install lumine-code/git-panel`.
