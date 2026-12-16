@@ -34,7 +34,9 @@ To install `git-panel` search for it in the Install pane of the Lumine settings,
 
 Click a file in Unstaged Changes or Staged Changes to preview its diff. Double-click to stage or unstage it. The two sections share one selection. Shift-click selects a range, Ctrl-click (Cmd-click on macOS) toggles individual files, and combining both modifiers adds a range. Shift+Up and Shift+Down extend or shrink the selection across sections. Ctrl+A (Cmd+A on macOS) selects both sections and leaves merge conflicts separate.
 
-Drag any selected row into the editor to open the whole selection in one permanent diff tab. Drop on a pane edge to open it in a new split, or on the tab bar to choose its position. Shift+Left previews the same selection and Left moves focus into the diff.
+Switching editor tabs selects the active file in the Git panel and scrolls it into view if needed. For a partially staged file, the panel selects both its Unstaged and Staged rows. Closing the last tab or opening a file without changes in the current repository clears the automatic selection. Switching tabs preserves a manual selection of multiple rows. Files outside the current repository leave the selection untouched.
+
+Drag any selected row into the editor to open the whole selection in one permanent diff tab. Drop on a pane edge to open it in a new split, or on the tab bar to choose its position. Right-click a selected file and choose Show Diff, or press Shift+Left to preview the selection. Left moves focus into the diff.
 
 Drop files from the same repository on the top bar of an open diff to append them to that tab. The bar highlights over the title and layout buttons. An extended preview stays open as a permanent tab. Each path appears at most once per staging status. Extending the all-staged preview turns the displayed files and the new entries into a fixed selection.
 

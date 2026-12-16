@@ -131,12 +131,28 @@ describe("git panel theme roles", () => {
     expect(image.naturalHeight).toBeGreaterThan(0);
   });
 
-  it("keeps selected button colors distinct from focused list options", () => {
+  it("keeps unfocused Git selections highlighted while hovering or opening the context menu", () => {
+    container.style.setProperty("--background-color-selected", "rgb(11, 22, 33)");
+    container.style.setProperty("--background-color-highlight", "rgb(44, 55, 66)");
     container.innerHTML =
-      '<button class="git-panel-StagingView-headerButton selected">Stage</button><div class="git-panel-RepositoryHome-owner"><div class="Select__option Select__option--is-focused">Owner</div></div>';
+      '<div class="git-panel-StagingView" tabindex="0"><div class="git-panel-StagingView-group"><div class="git-panel-FilePatchListView"><div class="git-panel-FilePatchListView-item"></div><div class="git-panel-MergeConflictListView-item"></div></div></div></div>';
+    for (const row of container.querySelector(".git-panel-FilePatchListView").children) {
+      for (const attr of ["data-scroll-hover", "data-context-menu-hover"]) {
+        row.setAttribute(attr, "");
+        expect(getComputedStyle(row).backgroundColor).toBe("rgb(44, 55, 66)");
+        row.classList.add("is-selected");
+        expect(getComputedStyle(row).backgroundColor).toBe("rgb(11, 22, 33)");
+        row.classList.remove("is-selected");
+        row.removeAttribute(attr);
+      }
+    }
+  });
+
+  it("keeps the active preview button neutral and focused list options accented", () => {
+    container.innerHTML =
+      '<button class="git-panel-StagingView-headerButton" aria-pressed="true">See all staged changes</button><div class="git-panel-RepositoryHome-owner"><div class="Select__option Select__option--is-focused">Owner</div></div>';
     const button = getComputedStyle(container.querySelector("button"));
-    expect(button.color).toBe("rgb(200, 210, 220)");
-    expect(button.backgroundColor).toBe("rgb(100, 110, 120)");
+    expect(button.backgroundColor).toBe("rgba(0, 0, 0, 0)");
     const option = getComputedStyle(container.querySelector(".Select__option"));
     expect(option.color).toBe("rgb(230, 240, 250)");
     expect(option.backgroundColor).toBe("rgb(40, 50, 60)");

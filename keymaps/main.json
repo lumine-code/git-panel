@@ -29,6 +29,11 @@
     "escape": "native!"
   },
   ".git-panel-StagingView": {
+    "cmdorctrl-a": "core:select-all",
+    "home": "core:move-to-top",
+    "end": "core:move-to-bottom",
+    "shift-home": "core:select-to-top",
+    "shift-end": "core:select-to-bottom",
     "o": "git-panel:jump-to-file",
     "p": "git-panel:jump-to-file-in-next-pane",
     "left": "git-panel:focus-diff-view",

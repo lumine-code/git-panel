@@ -356,6 +356,11 @@ describe("pending patch pane item reuse", () => {
         expect(pane.getPendingItem()).toBe(item);
         expect(item.getURI()).toBe(staging.selectedDocument().getURI());
         expect(item.getHydratedView().getDocument().kind).toBe("selection");
+        if (command === "git-panel:show-diff-view") expect(document.activeElement).toBe(root);
+        else
+          expect(
+            item.getHydratedView().refEditor.get().getElement().contains(document.activeElement),
+          ).toBeTrue();
       }
       const controller = item.getHydratedView().refPatchController.get();
       const [working, indexed] = controller.props.multiFilePatch.getFilePatches();

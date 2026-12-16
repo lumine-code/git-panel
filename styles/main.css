@@ -936,13 +936,9 @@ lumine-dock.right .git-panel-CommitDetailView-moreText {
   cursor: default;
 }
 .git-panel-FilePatchListView
-  > .git-panel-FilePatchListView-item:is(
-    :hover:where(:not([data-scroll-hover-muted] *)),
-    [data-scroll-hover],
-    [data-context-menu-hover]
-  ),
-.git-panel-FilePatchListView
-  > .git-panel-MergeConflictListView-item:is(
+  > :is(.git-panel-FilePatchListView-item, .git-panel-MergeConflictListView-item):not(
+    .is-selected
+  ):is(
     :hover:where(:not([data-scroll-hover-muted] *)),
     [data-scroll-hover],
     [data-context-menu-hover]
@@ -1333,11 +1329,11 @@ pre.git-panel-Message-description {
 .git-panel-RecentCommit-time {
   color: var(--text-color-subtle);
 }
-.git-panel-RecentCommit:is(
-  :hover:where(:not([data-scroll-hover-muted] *)),
-  [data-scroll-hover],
-  [data-context-menu-hover]
-) {
+.git-panel-RecentCommit:not(.is-selected):is(
+    :hover:where(:not([data-scroll-hover-muted] *)),
+    [data-scroll-hover],
+    [data-context-menu-hover]
+  ) {
   background: var(--background-color-highlight);
 }
 .git-panel-RecentCommit.is-selected {
@@ -1446,10 +1442,6 @@ pre.git-panel-Message-description {
 }
 .git-panel-StagingView-headerButton--iconOnly:before {
   width: auto;
-}
-.git-panel-StagingView-headerButton.selected {
-  color: var(--button-text-color-selected);
-  background-color: var(--button-background-color-selected);
 }
 .git-panel-StagingView-bulkResolveButton {
   padding: 0;

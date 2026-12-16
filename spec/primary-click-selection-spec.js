@@ -2,6 +2,7 @@
 import StagingView from "../lib/views/staging-view.js";
 import PatchDocument from "../lib/models/patch-document.js";
 import { flushViews } from "./helpers/etch.js";
+import menu from "../menus/main.json" with { type: "json" };
 
 describe("primary-click list selection", () => {
   const items = ["a", "b", "c", "d", "e"].map((name) => ({ filePath: `${name}.txt` }));
@@ -21,6 +22,8 @@ describe("primary-click list selection", () => {
     jasmine.attachToDOM(view.element);
     await flushViews(() => {});
     view.refRoot.get().focus();
+    // Range and drag gestures start with an explicitly selected first row.
+    await view.selectFirst();
     spyOn(view, "showFilePatchItem");
   });
 
@@ -51,6 +54,56 @@ describe("primary-click list selection", () => {
   function selectedItems() {
     return Array.from(view.state.selection.getSelectedItems());
   }
+
+  it("offers Show Diff on both lists and keeps a mixed selection when right-clicked", async () => {
+    const registration = lumine.contextMenu.add({
+      ...menu["context-menu"],
+      ".git-panel-FilePatchListView": [
+        {
+          label: "Stage Files",
+          command: "core:confirm",
+          beforeGroupContaining: ["git-panel:jump-to-file"],
+        },
+      ],
+    });
+    const open = spyOn(view, "showPatchDocument").and.resolveTo();
+    try {
+      await view.selectAll();
+      const expected = view.selectedDocument();
+      for (const item of [items[0], view.props.stagedChanges[0]]) {
+        const row = view.listElementsByItem.get(item);
+        await view.contextMenuOnItem(new MouseEvent("contextmenu"), item);
+        const template = lumine.contextMenu.templateForElement(row);
+        const [action] = template;
+        expect(template.some((entry) => entry.command === "core:confirm")).toBeTrue();
+        expect(action.command).toBe("git-panel:show-diff-view");
+        expect(action.label).toBe("Show Diff");
+        expect(action.enabled).not.toBeFalse();
+        await lumine.commands.dispatch(row, action.command);
+        expect(open.calls.mostRecent().args).toEqual([expected, { activate: false }]);
+      }
+      expect(open).toHaveBeenCalledTimes(2);
+    } finally {
+      registration.dispose();
+    }
+  });
+
+  it("keeps the row as the context target when right-clicking its padding", async () => {
+    const item = view.props.stagedChanges[1];
+    const row = view.listElementsByItem.get(item);
+    const replay = jasmine.createSpy("replayed menu");
+    row.parentElement.addEventListener("contextmenu", (event) => {
+      event.stopPropagation();
+      replay(event.target);
+    });
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(replay).toHaveBeenCalledOnceWith(row);
+    expect(selectedItems()).toEqual([item]);
+    expect(view.selectedDocument().getURI()).toBe(
+      PatchDocument.file(import.meta.dirname, item.filePath, "staged").getURI(),
+    );
+  });
 
   function drag(row) {
     const dataTransfer = new DataTransfer();
@@ -210,6 +263,9 @@ describe("primary-click list selection", () => {
     mouse(items[0], "mousedown");
     await flushViews(() => view.update({ ...view.props, workingDirectoryPath: "other" }));
     await refreshed;
+    expect(selectedItems()).toEqual([]);
+    // The old press must remain invalid even if the same path is selected again.
+    await view.selectFirst();
     expect(selectedItems()).toEqual([items[0]]);
     const { started, descriptor } = drag(row);
     expect(started).toBeFalse();

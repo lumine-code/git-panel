@@ -6,7 +6,7 @@ describe("staging list scrollbar navigation", () => {
   let view;
 
   beforeEach(() => {
-    spyOn(lumine.workspace, "getActivePaneItem").and.returnValue(null);
+    spyOn(lumine.workspace.getCenter(), "getActivePaneItem").and.returnValue(null);
   });
 
   afterEach(async () => {

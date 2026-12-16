@@ -94,6 +94,15 @@
         "type": "separator"
       },
       {
+        "label": "Show Diff",
+        "command": "git-panel:show-diff-view",
+        "beforeGroupContaining": ["core:confirm", "git-panel:jump-to-file"],
+        "scope": ".git-panel-StagingView-unstaged, .git-panel-StagingView-staged"
+      },
+      {
+        "type": "separator"
+      },
+      {
         "label": "Open Files",
         "command": "git-panel:jump-to-file"
       },

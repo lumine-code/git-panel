@@ -32,6 +32,61 @@ describe("native staging list updates", () => {
     return changes;
   }
 
+  it("selects both lists with the platform Select All shortcut from either side", async () => {
+    const staged = { filePath: "file-0.txt", status: "modified" };
+    const unstaged = await createView(2, { stagedChanges: [staged] });
+    const bindings = lumine.keymaps.add(
+      "git-staging-select-all-spec",
+      lumine.keymaps.readKeymap(path.join(import.meta.dirname, "../keymaps/main.json")),
+    );
+    try {
+      const list = view.refRoot.get();
+      list.focus();
+      for (const side of ["unstaged", "staged"]) {
+        await flushViews(() => view.quietlySelectItem(staged.filePath, side));
+        expect(view.state.selection.getSelectedCount()).toBe(1);
+        const key = lumine.keymaps.constructor.buildKeydownEvent("a", {
+          target: list,
+          ctrl: process.platform !== "darwin",
+          cmd: process.platform === "darwin",
+        });
+        await flushViews(() => lumine.keymaps.handleKeyboardEvent(key));
+        expect(key.defaultPrevented).toBeTrue();
+        expect(view.state.selection.getSelectedItems()).toEqual(new Set([...unstaged, staged]));
+        expect(view.state.selection.getActiveListKey()).toBe(side);
+      }
+    } finally {
+      bindings.dispose();
+    }
+  });
+
+  it("keeps the preview button unselected when its tab becomes active", async () => {
+    await createView(0, { stagedChanges: [{ filePath: "a.txt", status: "modified" }] });
+    const button = view.refCommitPreviewButton.get();
+    await flushViews(() => view.updateState({ commitPreviewActive: true }));
+    expect(button.classList.contains("selected")).toBeFalse();
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(button.title).toBe("Hide all staged changes");
+    await flushViews(() => view.updateState({ commitPreviewActive: false }));
+    expect(button.title).toBe("See all staged changes");
+  });
+
+  it("chooses a specific section from an empty or mixed selection while general focus preserves it", async () => {
+    await createView(2, { stagedChanges: [{ filePath: "file-0.txt", status: "modified" }] });
+    await flushViews(() => view.updateState({ selection: view.state.selection.clearSelection() }));
+    view.setFocus(StagingView.focus.UNSTAGED);
+    expect(view.state.selection.getSingleListKey()).toBe("unstaged");
+    await view.selectAll();
+    view.setFocus(StagingView.focus.STAGING);
+    expect(view.state.selection.getSelectedCount()).toBe(3);
+    view.setFocus(StagingView.focus.UNSTAGED);
+    expect(view.state.selection.getSelectedCount()).toBe(1);
+    expect(view.state.selection.getSingleListKey()).toBe("unstaged");
+    view.setFocus(StagingView.focus.STAGED);
+    expect(view.state.selection.getSingleListKey()).toBe("staged");
+    expect(view.hasFocus()).toBeTrue();
+  });
+
   it("keeps the selected file past 1000 through both unrelated and same-list refreshes", async () => {
     const stage = jasmine.createSpy("stage").and.resolveTo();
     const changes = await createView(1001, { attemptFileStageOperation: stage });
