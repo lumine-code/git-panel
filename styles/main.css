@@ -945,16 +945,12 @@ lumine-dock.right .git-panel-CommitDetailView-moreText {
   ) {
   background-color: var(--background-color-highlight);
 }
-.git-panel-FilePatchListView
-  > .git-panel-FilePatchListView-item.is-selected:has(
-    + .git-panel-FilePatchListView-item.is-selected
-  ) {
+/* The selected row is the direct child, including the two-line conflict wrapper. */
+.git-panel-FilePatchListView > .is-selected:has(+ .is-selected) {
   border-bottom-right-radius: 0;
   border-bottom-left-radius: 0;
 }
-.git-panel-FilePatchListView
-  > .git-panel-FilePatchListView-item.is-selected
-  + .git-panel-FilePatchListView-item.is-selected {
+.git-panel-FilePatchListView > .is-selected + .is-selected {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
 }

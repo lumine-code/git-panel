@@ -12,7 +12,7 @@ describe("middle-click list selection", () => {
         selectItem: jasmine.createSpy().and.returnValue(nextSelection),
       };
       const focus = jasmine.createSpy();
-      const view = {
+      const view = Object.assign(Object.create(StagingView.prototype), {
         state: { selection },
         refRoot: {
           map(callback) {
@@ -24,7 +24,7 @@ describe("middle-click list selection", () => {
           callback?.();
           return Promise.resolve();
         },
-      };
+      });
       const event = {
         button: 1,
         ctrlKey: false,
@@ -32,7 +32,7 @@ describe("middle-click list selection", () => {
         stopPropagation: jasmine.createSpy(),
       };
 
-      await StagingView.prototype.mousedownOnItem.call(view, event, item);
+      await view.mousedownOnItem(event, item);
 
       expect(event.preventDefault).toHaveBeenCalled();
       expect(event.stopPropagation).toHaveBeenCalled();

@@ -272,6 +272,41 @@ describe("primary-click list selection", () => {
     expect(descriptor).toBeNull();
   });
 
+  for (const end of ["release on another row", "release outside", "blur"]) {
+    it(`ends conflict range selection on ${end} and preserves subsequent clicks`, async () => {
+      const mergeConflicts = ["a", "b", "c", "d"].map((filePath) => ({
+        filePath,
+        status: { file: "modified", ours: "modified", theirs: "added" },
+      }));
+      await flushViews(() => view.update({ ...view.props, mergeConflicts }));
+      const [first, second, third, fourth] = mergeConflicts;
+      const move = (item) =>
+        flushViews(() =>
+          view.listElementsByItem
+            .get(item)
+            .dispatchEvent(new MouseEvent("mousemove", { bubbles: true, buttons: 1 })),
+        );
+      await flushViews(() => mouse(first, "mousedown"));
+      await move(third);
+      expect(selectedItems()).toEqual([first, second, third]);
+      if (end === "blur") window.dispatchEvent(new FocusEvent("blur"));
+      else if (end === "release outside") window.dispatchEvent(new MouseEvent("mouseup"));
+      else mouse(third, "mouseup");
+      expect(view.rowPress).toBeNull();
+      const header = view.element.querySelector(".git-panel-MergeConflictPaths header");
+      header.dispatchEvent(new MouseEvent("mousedown", event()));
+      await move(fourth);
+      expect(selectedItems()).toEqual([first, second, third]);
+      mouse(fourth, "mouseup");
+      const open = spyOn(view, "showMergeConflictFileForPath");
+      await click(second);
+      expect(selectedItems()).toEqual([second]);
+      expect(open).toHaveBeenCalledOnceWith(second.filePath, { activate: true });
+      await click(fourth, { shiftKey: true });
+      expect(selectedItems()).toEqual([second, third, fourth]);
+    });
+  }
+
   it("keeps conflicts outside Select All and clears the drag image when destroyed", async () => {
     const conflict = {
       filePath: "merge.txt",
