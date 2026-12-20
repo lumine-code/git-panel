@@ -1,9 +1,9 @@
 {
   "title": "git-panel",
   "description": "Review an unstaged patch beside the Git staging panel.",
-  "recordedOn": "2026-12-16",
-  "sourceRevision": "f6e69d5b2072b8235ed7ab48cbae525fbb845548",
-  "themeSourceRevision": "b66ca43e61c9579c2758855ae8ca611ca75b0ebf",
+  "recordedOn": "2026-12-20",
+  "sourceRevision": "ce7bb1af713e22a92e3fc22f2b1c67dacb0a4d62",
+  "themeSourceRevision": "6c159686528467b975bd1d4bcc3acc79c8d63b12",
   "mode": "normal",
   "fontSettings": "default",
   "scenario": "demo.js",
@@ -11,8 +11,8 @@
   "environment": {
     "platform": "win32",
     "arch": "x64",
-    "electron": "45.7.0",
-    "chrome": "156.0.8078.129",
+    "electron": "45.8.2",
+    "chrome": "156.0.8078.159",
     "devicePixelRatio": 1,
     "locale": "en-GB",
     "fontFamily": "Fira Code, Menlo, DejaVu Sans Mono, Consolas, monospace",
@@ -24,19 +24,19 @@
   "privacy": { "version": 1, "location": "local-scratch", "textChecked": true },
   "sources": {
     "editor": {
-      "revision": "3a6de1d71467538a432be3db593da6fa1e3b8ac9",
+      "revision": "4470517cc8a6362717959b948dd909919f41ada4",
       "dirty": true,
-      "workingTreeHash": "1b494a0547b2fc600cca362a0e3a0a76da614e270dab019e37dc2c3ab4b4e054"
+      "workingTreeHash": "647555ca5fd7f3085bff55b3686da11f2272015a199026079b7495d0488ca321"
     },
     "package": {
-      "revision": "f6e69d5b2072b8235ed7ab48cbae525fbb845548",
+      "revision": "ce7bb1af713e22a92e3fc22f2b1c67dacb0a4d62",
       "dirty": true,
-      "workingTreeHash": "ecae371fe1c004d455a9713699b7069652d11ad602b7a13570f8a229268ee6ea"
+      "workingTreeHash": "b3d7c38508d8343d4abd6faceb8c45d6d1f7e711ef9f325ee585226b104e5ec5"
     },
     "git-panel": {
-      "revision": "f6e69d5b2072b8235ed7ab48cbae525fbb845548",
+      "revision": "ce7bb1af713e22a92e3fc22f2b1c67dacb0a4d62",
       "dirty": true,
-      "workingTreeHash": "ecae371fe1c004d455a9713699b7069652d11ad602b7a13570f8a229268ee6ea"
+      "workingTreeHash": "b3d7c38508d8343d4abd6faceb8c45d6d1f7e711ef9f325ee585226b104e5ec5"
     },
     "language-javascript": {
       "revision": "bc24ba3362acc16e2178f92d443b3e93eee91ca2",
@@ -44,14 +44,14 @@
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "one-theme": {
-      "revision": "b66ca43e61c9579c2758855ae8ca611ca75b0ebf",
+      "revision": "6c159686528467b975bd1d4bcc3acc79c8d63b12",
       "dirty": false,
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "tree-view": {
-      "revision": "2b651480d2f8cdb3e5e39a6b61d79226a6b08b21",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "revision": "b499de55399f2ed326916cdbe6f99cea55608500",
+      "dirty": true,
+      "workingTreeHash": "c8e2f25121b884f8ca01b80d8ed5b91039cf884a74a2b79eed2f7e5397d87653"
     }
   },
   "fixtures": [
@@ -74,28 +74,28 @@
       "label": "Review an unstaged patch beside the Git staging panel.",
       "width": 1200,
       "height": 600,
-      "sha256": "87bcfac0a9af9e1df55a2181fd992eb33eef0a8d1c249032ebd40d7965567c13"
+      "sha256": "9953b9b6986a5a2f37df5f8124cfd71fdf4cd984cc8883a19544b88517646a12"
     },
     {
       "file": "demo-images.png",
       "label": "Drag the divider between old and new image versions in the unified patch view.",
       "width": 1200,
       "height": 600,
-      "sha256": "ed909199f48dfc55c2e8beb3d373509853cfda0658b414c4b90e1c21d1e3a3c4"
+      "sha256": "4510f8038cf0f7b947cef7360e896d96ec42c1dc8029bc3171f36eabfdbbe4d2"
     },
     {
       "file": "demo-images-side-by-side.png",
       "label": "Inspect old and new image versions side by side.",
       "width": 1200,
       "height": 600,
-      "sha256": "467377366013ce2a4e3d904b7f64d1713e6ca21d6ac7c4f6e4f408ecd0031cc2"
+      "sha256": "1d61c0b8389b20d157dc862dad35f0930a5fbfd8bac0c2fcbcc09afb336e7033"
     },
     {
       "file": "demo-selection.png",
       "label": "Review staged and unstaged files together with independent file and hunk actions.",
       "width": 1200,
       "height": 600,
-      "sha256": "7508c92957613b81a596305b7a37dc6fd7692cdff192ef53a19fa3f0aae6b5cd"
+      "sha256": "f73ac5c1c1744c9f07f2babfc74b0678ca17aec25d926b84353a13fd0de7be80"
     }
   ]
 }
