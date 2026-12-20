@@ -34,6 +34,35 @@ describe("git-panel reactivation", () => {
       .findCommands({ target: lumine.views.getView(lumine.workspace) })
       .some(({ name }) => name === COMMAND_NAME);
 
+  it("uses only the current tree selection provider without starting the Git runtime", async () => {
+    const main = lumine.packages.getActivePackage(PACKAGE_NAME).mainModule;
+    const { bindStagingView } = requireCurrent("../lib/reveal-file");
+    const list = document.createElement("div");
+    list.className = "git-panel-StagingView";
+    jasmine.attachToDOM(list);
+    const file = path.join(__dirname, "nested", "sample file.txt");
+    const binding = bindStagingView(list, { getRevealPath: () => file, props: {} });
+    const previous = { revealPath: jasmine.createSpy("previous tree").and.resolveTo("revealed") };
+    const latest = { revealPath: jasmine.createSpy("latest tree").and.resolveTo("cancelled") };
+    const first = main.consumeTreeViewSelection(previous);
+    const second = main.consumeTreeViewSelection(latest);
+    try {
+      await lumine.commands.dispatch(list, "git-panel:reveal-file");
+      expect(latest.revealPath).toHaveBeenCalledOnceWith(file, { show: true, navigation: true });
+      expect(previous.revealPath).not.toHaveBeenCalled();
+      second.dispose();
+      await lumine.commands.dispatch(list, "git-panel:reveal-file");
+      expect(previous.revealPath).toHaveBeenCalledOnceWith(file, { show: true, navigation: true });
+      expect(activateRuntime).not.toHaveBeenCalled();
+      await lumine.packages.deactivatePackage(PACKAGE_NAME);
+      expect(lumine.commands.canDispatch(list, "git-panel:reveal-file")).toBeFalse();
+    } finally {
+      second.dispose();
+      first.dispose();
+      binding.dispose();
+    }
+  });
+
   it("re-registers the exact cold-command handler after deactivate and start", async () => {
     const workspaceElement = lumine.views.getView(lumine.workspace);
 

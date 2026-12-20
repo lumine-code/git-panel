@@ -1,4 +1,6 @@
 /** @babel */
+import path from "node:path";
+import { registerRevealFile } from "../lib/reveal-file.js";
 import StagingView from "../lib/views/staging-view.js";
 import PatchDocument from "../lib/models/patch-document.js";
 import { flushViews } from "./helpers/etch.js";
@@ -54,6 +56,72 @@ describe("primary-click list selection", () => {
   function selectedItems() {
     return Array.from(view.state.selection.getSelectedItems());
   }
+
+  it("reveals the clicked row on either side while preserving a mixed selection", async () => {
+    const revealPath = jasmine.createSpy("reveal").and.resolveTo("revealed");
+    const service = { revealPath };
+    const command = "git-panel:reveal-file";
+    const registration = registerRevealFile(lumine.commands, () => service);
+    const context = lumine.contextMenu.add(menu["context-menu"]);
+    try {
+      await view.selectAll();
+      const before = selectedItems();
+      for (const item of [items[3], view.props.stagedChanges[0]]) {
+        const row = view.listElementsByItem.get(item);
+        const target = row.querySelector(".git-panel-FilePatchListView-path");
+        const template = lumine.contextMenu.templateForElement(target);
+        expect(template[0].command).toBe("git-panel:show-diff-view");
+        const action = template.find((entry) => entry.command === command);
+        expect(action.label).toBe("Reveal File in Tree View");
+        expect(action.enabled).not.toBeFalse();
+        await lumine.commands.dispatch(target, command);
+        expect(revealPath).toHaveBeenCalledOnceWith(path.join(import.meta.dirname, item.filePath), {
+          show: true,
+          navigation: true,
+        });
+        revealPath.calls.reset();
+        expect(selectedItems()).toEqual(before);
+      }
+      const root = view.refRoot.get();
+      await lumine.commands.dispatch(root, command);
+      expect(revealPath).toHaveBeenCalledOnceWith(
+        path.join(import.meta.dirname, view.state.selection.getHeadItem().filePath),
+        { show: true, navigation: true },
+      );
+      expect(view.showFilePatchItem).not.toHaveBeenCalled();
+      expect(view.props.openFiles).not.toHaveBeenCalled();
+      expect(lumine.commands.canDispatch(lumine.workspace.getElement(), command)).toBeFalse();
+    } finally {
+      context.dispose();
+      registration.dispose();
+    }
+  });
+
+  it("disables reveal without a provider, a live row or a selected file", async () => {
+    const command = "git-panel:reveal-file";
+    const root = view.refRoot.get();
+    let provider;
+    const registration = registerRevealFile(lumine.commands, () => provider);
+    try {
+      expect(lumine.commands.canDispatch(root, command)).toBeFalse();
+      provider = { revealPath: jasmine.createSpy("reveal") };
+      expect(lumine.commands.canDispatch(root, command)).toBeTrue();
+      await view.updateState({ selection: view.state.selection.clearSelection() });
+      expect(lumine.commands.canDispatch(root, command)).toBeFalse();
+      const row = view.listElementsByItem.get(items[0]);
+      await flushViews(() =>
+        view.update({
+          ...view.props,
+          unstagedChanges: [{ ...items[0], status: "deleted" }],
+        }),
+      );
+      expect(lumine.commands.canDispatch(row, command)).toBeFalse();
+      await lumine.commands.dispatch(row, command);
+      expect(provider.revealPath).not.toHaveBeenCalled();
+    } finally {
+      registration.dispose();
+    }
+  });
 
   it("offers Show Diff on both lists and keeps a mixed selection when right-clicked", async () => {
     const registration = lumine.contextMenu.add({

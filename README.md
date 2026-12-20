@@ -32,6 +32,8 @@ To install `git-panel` search for it in the Install pane of the Lumine settings,
 
 ## Reviewing changes
 
+Use Reveal File in Tree View on an unstaged or staged change to locate it in the project tree. When several rows are selected, the context menu reveals the file you right-clicked and keeps the Git selection intact.
+
 Click a file in Unstaged Changes or Staged Changes to preview its diff. Double-click to stage or unstage it. The two sections share one selection. Shift-click selects a range, Ctrl-click (Cmd-click on macOS) toggles individual files, and combining both modifiers adds a range. Shift+Up and Shift+Down extend or shrink the selection across sections. Ctrl+A (Cmd+A on macOS) selects both sections and leaves merge conflicts separate.
 
 Switching editor tabs selects the active file in the Git panel and scrolls it into view if needed. For a partially staged file, the panel selects both its Unstaged and Staged rows. Closing the last tab or opening a file without changes in the current repository clears the automatic selection. Switching tabs preserves a manual selection of multiple rows. Files outside the current repository leave the selection untouched.
@@ -99,6 +101,7 @@ Commands available in `.git-panel-Git`:
 Commands available in `.git-panel-StagingView`:
 
 - `git-panel:jump-to-file`: open file in editor,
+- `git-panel:reveal-file`: reveal the current file in the project tree,
 - `git-panel:jump-to-file-in-next-pane`: open selected files in the next pane, splitting right if needed,
 - `git-panel:split-up`: open selected working-tree files in a new pane above,
 - `git-panel:split-down`: open selected working-tree files in a new pane below,
@@ -164,6 +167,7 @@ Override the package custom properties in your `styles.css` to adjust its accent
 - `background-tips.provider`: provided to teach the package's headline workflow on the empty workspace.
 - [`git-panel`](docs/git-panel.md): provided to navigate to the Git tab.
 - `git-center.repository-setup`: consumed to open initialization and cloning from the empty panel.
+- `tree-view.selection`: consumed to reveal staged and unstaged files in the project tree.
 - [`git-panel.diff`](docs/git-panel.diff.md): provided to build patch snapshots and render shared native diff layouts.
 - `navigation.adapter`: provided to outline the current patch's files and hunks in Navigation Panel.
 - `scrollmap.widget`: consumed to mark file and hunk headers on the scrollbar.

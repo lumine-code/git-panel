@@ -41,14 +41,19 @@ describe("git-panel lazy bootstrap", () => {
         if(request === './diff-service') return {setDiffService(service) {connected = service;}};
         return originalLoad.call(this, request, ...args);
       };
-      let commands, registrations = 0;
+      let commands, stagingCommands, registrations = 0;
       global.lumine = {
         views: {}, config: {get: () => false},
         repositories: { getActiveRepositoryContext: () => ({workingDirectory: 'current', pinned: true}) },
         window: {confirm() {}, getInitialPaths() {}},
         getConfigDirPath: () => '/unused',
-        commands: {add(_selector, entries) {
-          commands = entries; registrations++;
+        commands: {add(selector, entries) {
+          if (selector === ".git-panel-StagingView") stagingCommands = entries;
+          else {
+            assert.equal(selector, "lumine-workspace");
+            commands = entries;
+          }
+          registrations++;
           return new api.Disposable(() => registrations--);
         }},
         workspace: {
@@ -73,7 +78,9 @@ describe("git-panel lazy bootstrap", () => {
       assert.equal(commands['git-panel:initialize'], undefined);
       assert.equal(commands['git-panel:clone'], undefined);
       assert.equal(runtimeLoads, 0);
-      assert.equal(registrations, 1);
+      assert.equal(registrations, 2);
+      assert.equal(typeof stagingCommands['git-panel:reveal-file'].didDispatch, 'function');
+      assert.equal(commands['git-panel:reveal-file'], undefined);
       assert.equal(main.serialize, undefined);
       assert.equal(commands['git-panel:toggle-commit-preview'].description.length > 0, true);
       lease.dispose();
@@ -81,7 +88,7 @@ describe("git-panel lazy bootstrap", () => {
       assert.equal(runtimeLoads, 1);
       assert.equal(activations, 1);
       assert.equal(invocations, 1);
-      assert.equal(registrations, 1);
+      assert.equal(registrations, 2);
       
       (async () => {
         await main.deactivate();

@@ -76,6 +76,11 @@
     "diff": "^9.0.0"
   },
   "consumedServices": {
+    "tree-view.selection": {
+      "versions": {
+        "^1.0.0": "consumeTreeViewSelection"
+      }
+    },
     "git-center.repository-setup": {
       "versions": {
         "^1.0.0": "consumeRepositorySetup"

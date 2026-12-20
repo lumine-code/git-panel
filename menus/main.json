@@ -72,6 +72,7 @@
               "label": "View Staged Changes",
               "command": "git-panel:view-staged-changes-for-current-file"
             },
+            { "label": "Reveal File in Tree View", "command": "git-panel:reveal-file" },
             {
               "label": "Close All Diff Views",
               "command": "git-panel:close-all-diff-views"
@@ -111,6 +112,11 @@
       {
         "label": "Open Files in Next Pane",
         "command": "git-panel:jump-to-file-in-next-pane"
+      },
+      {
+        "label": "Reveal File in Tree View",
+        "command": "git-panel:reveal-file",
+        "scope": ".git-panel-StagingView-unstaged, .git-panel-StagingView-staged"
       },
       {
         "type": "separator"
