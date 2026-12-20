@@ -98,7 +98,9 @@ describe("native patch ownership", () => {
     );
     const next = own(
       buildMultiFilePatch(
-        Array.from({ length: 20 }, (_, index) => diff(`file-${index}.txt`, "old red", "new green")),
+        Array.from({ length: 20 }, (_, index) =>
+          diff(`file-${index}.txt`, "color red", "color green"),
+        ),
       ),
     );
     const target = original.getPatchBuffer();
@@ -107,6 +109,7 @@ describe("native patch ownership", () => {
       .getMarkers()
       .map((marker) => marker.getRange());
     const didUpdate = jasmine.createSpy("adopted word layer");
+    expect(additions.length).toBeGreaterThan(0);
     const subscription = target.getLayer("word-addition").onDidUpdate(didUpdate);
     try {
       next.adoptBuffer(target);

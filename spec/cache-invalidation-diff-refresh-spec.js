@@ -102,16 +102,7 @@ describe("diff refreshes while the repository cache invalidates an in-flight pat
     }
   }
 
-  async function refreshThroughEviction({ wrapped, kind, layout = "unified", unequal = false }) {
-    if (unequal) {
-      const filePath = path.join(directory, "example.txt");
-      const lines = fs.readFileSync(filePath, "utf8").split("\n");
-      for (const start of [100, 400, 700])
-        for (let row = start; row < start + 40; row++) lines[row] = `new ${row} short`;
-      fs.writeFileSync(filePath, lines.join("\n"));
-      repository.observeFilesystemChange([{ action: "modified", path: filePath }]);
-      await coreRepository.refreshStatusSnapshot();
-    }
+  async function openPatch(layout) {
     const discardLines = jasmine
       .createSpy("discard real hunk")
       .and.callFake((...args) =>
@@ -136,6 +127,63 @@ describe("diff refreshes while the repository cache invalidates an in-flight pat
     container.appendChild(item.element);
     await item.getPatchLoadedPromise();
     await settle();
+    return discardLines;
+  }
+
+  it("refreshes the open diff and stages only the insertion before an unchanged section", async () => {
+    const blocks = (count, label) =>
+      Array.from({ length: count }, (_, i) => ["", "text(", label + i, ")"]).flat();
+    const start = ["preamble", "start"];
+    const section = Array.from({ length: 10 }, (_, i) => "section " + i);
+    const original = [...blocks(8, "old"), "last", ""];
+    const insertion = blocks(8, "inserted");
+    const file = path.join(directory, "example.txt");
+    fs.writeFileSync(file, [...start, ...section, ...original].join("\n"));
+    await repository.git.stageFiles(["example.txt"]);
+    fs.writeFileSync(
+      file,
+      [...start, ...insertion, ...section, ...blocks(2, "new"), "last", ""].join("\n"),
+    );
+    await repository.setConfig("diff.algorithm", "myers");
+    await coreRepository.refreshStatusSnapshot();
+    const key = "git.diffAlgorithm";
+    const previous = lumine.config.get(key);
+    try {
+      lumine.config.set(key, "auto");
+      await openPatch("unified");
+      const current = () => item.refPatchController.get().props.multiFilePatch;
+      const hunks = () => current().getFilePatches()[0].getHunks();
+      expect(hunks().length).toBe(1);
+      expect(current().toString()).toContain("-section 0");
+      lumine.config.set(key, "histogram");
+      await waitUntil(() => hunks().length === 2);
+      expect(current().toString()).not.toContain("-section 0");
+      const patch = current().getStagePatchForHunk(hunks()[0]);
+      try {
+        await repository.applyPatchToIndex(patch);
+        expect(await coreRepository.getIndexFile("example.txt")).toBe(
+          [...start, ...insertion, ...section, ...original].join("\n"),
+        );
+      } finally {
+        patch.dispose();
+      }
+    } finally {
+      if (previous === undefined) lumine.config.unset(key);
+      else lumine.config.set(key, previous);
+    }
+  });
+
+  async function refreshThroughEviction({ wrapped, kind, layout = "unified", unequal = false }) {
+    if (unequal) {
+      const filePath = path.join(directory, "example.txt");
+      const lines = fs.readFileSync(filePath, "utf8").split("\n");
+      for (const start of [100, 400, 700])
+        for (let row = start; row < start + 40; row++) lines[row] = `new ${row} short`;
+      fs.writeFileSync(filePath, lines.join("\n"));
+      repository.observeFilesystemChange([{ action: "modified", path: filePath }]);
+      await coreRepository.refreshStatusSnapshot();
+    }
+    const discardLines = await openPatch(layout);
     const editor = item.refEditor.get();
     if (!wrapped) {
       editor.setSoftWrapped(false);

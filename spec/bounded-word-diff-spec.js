@@ -60,6 +60,25 @@ describe("bounded detailed word highlighting", () => {
     expect(model.getHunkAt(1).getNewRowAt(1)).toBe(1);
   });
 
+  it("respects the custom length and time budgets while aligning uneven replacements", () => {
+    const model = build(replacement(["old value", "second value"], ["new value"]));
+    const buffer = model.getBuffer();
+    const read = spyOn(buffer, "lineForRow").and.callThrough();
+    const populate = (options) =>
+      populateBoundedWordDiffs(
+        model.getPatchBuffer(),
+        model.getFilePatches()[0].getHunks(),
+        options,
+      );
+    expect(populate({ maxLineCodeUnits: 4, clock: () => 0 }).reasons.lineLength).toBe(1);
+    expect(read).not.toHaveBeenCalled();
+    let tick = 0;
+    expect(populate({ populationBudgetMs: 3, clock: () => tick++ }).reasons.populationBudget).toBe(
+      1,
+    );
+    expect(model.getWordAdditionLayer().getMarkerCount()).toBe(0);
+  });
+
   it("aborts structurally expensive edits even when Date timers are frozen", () => {
     const oldText = Array.from({ length: 512 }, (_, index) => `old${index}`).join(" ");
     const newText = Array.from({ length: 512 }, (_, index) => `new${index}`).join(" ");
@@ -90,7 +109,7 @@ describe("bounded detailed word highlighting", () => {
   });
 
   it("uses a monotonic total budget and reports all remaining uncomputed pairs", () => {
-    const model = build(replacement(Array(30).fill("before"), Array(30).fill("after")));
+    const model = build(replacement(Array(30).fill("before value"), Array(30).fill("after value")));
     const hunks = model.getFilePatches()[0].getHunks();
     let ticks = 0;
     const stats = populateBoundedWordDiffs(model.getPatchBuffer(), hunks, {
@@ -114,6 +133,21 @@ describe("bounded detailed word highlighting", () => {
     const newRange = model.getWordAdditionLayer().getMarkers()[0].getRange();
     expect([oldRange.start.row, oldRange.start.column, oldRange.end.column]).toEqual([0, 3, 6]);
     expect([newRange.start.row, newRange.start.column, newRange.end.column]).toEqual([1, 3, 6]);
+  });
+
+  it("omits inline markers on unrelated headings even when the call syntax matches", () => {
+    useDeterministicWordDiffClock();
+    const model = build(
+      replacement(
+        ["doc.s(1, r'Rozdział pierwszy') #?#", "other content", ""],
+        ["doc.s(2, r'Zestawienie wyników') #?#"],
+      ),
+    );
+    expect(model.getWordDiffStats().reasons.unrelated).toBe(1);
+    expect(model.getWordAdditionLayer().getMarkerCount()).toBe(0);
+    expect(model.getWordDeletionLayer().getMarkerCount()).toBe(0);
+    expect(model.getAdditionLayer().getMarkerCount()).toBe(1);
+    expect(model.getDeletionLayer().getMarkerCount()).toBe(1);
   });
 
   it("reports omitted detail when the monotonic line budget expires after diff completion", () => {

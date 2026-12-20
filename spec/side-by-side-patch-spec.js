@@ -3,6 +3,7 @@
 import { buildMultiFilePatch } from "../lib/models/patch/index.js";
 import buildSideBySidePatch from "../lib/models/patch/side-by-side.js";
 import { COLLAPSED } from "../lib/models/patch/patch.js";
+import { useDeterministicWordDiffClock } from "./helpers/word-diff-clock.js";
 
 function diff(path, hunks, overrides = {}) {
   return {
@@ -99,6 +100,36 @@ describe("side-by-side patch projection", () => {
     ]);
   });
 
+  it("aligns related lines and their inline edits across extra additions and deletions", () => {
+    useDeterministicWordDiffClock();
+    const patch = build([
+      diff("a.txt", [
+        hunk([
+          deleted("width = 1"),
+          added("description"),
+          added("width = 2"),
+          context("same"),
+          deleted("obsolete"),
+          deleted("height = 3"),
+          added("height = 4"),
+        ]),
+      ]),
+    ]);
+    const projection = buildSideBySidePatch(patch);
+    expect(projection.rows.map(({ oldRow, newRow }) => [oldRow, newRow])).toEqual([
+      [null, 1],
+      [0, 2],
+      [3, 3],
+      [4, null],
+      [5, 6],
+    ]);
+    const rows = (layer) => layer.getMarkers().map((marker) => marker.getRange().start.row);
+    expect(rows(patch.getWordDeletionLayer())).toEqual([0, 5]);
+    expect(rows(patch.getWordAdditionLayer())).toEqual([2, 6]);
+    expect(projection.patchRowToDisplayRow.get(0)).toBe(1);
+    expect(projection.patchRowToDisplayRow.get(6)).toBe(4);
+  });
+
   it("pads the shorter side of replacements without consuming source line numbers", () => {
     const patch = build([
       diff("a.txt", [
@@ -176,6 +207,25 @@ describe("side-by-side patch projection", () => {
       [null, 1],
       [1, null],
     ]);
+  });
+
+  it("keeps inline highlights paired across a missing-newline marker", () => {
+    useDeterministicWordDiffClock();
+    const patch = build([
+      diff("a.txt", [hunk([deleted("total = 1"), noNewline(), added("total = 2"), noNewline()])]),
+    ]);
+    expect(
+      patch
+        .getWordDeletionLayer()
+        .getMarkers()
+        .map((m) => m.getRange().start.row),
+    ).toEqual([0]);
+    expect(
+      patch
+        .getWordAdditionLayer()
+        .getMarkers()
+        .map((m) => m.getRange().start.row),
+    ).toEqual([2]);
   });
 
   it("aligns replacement content around no-newline markers on each side", () => {

@@ -54,6 +54,20 @@ describe("repository snapshot cache ownership", () => {
     emitter?.dispose();
   });
 
+  it("keeps raw diffs, rendered patches, commits and blob contents in separate cache entries", async () => {
+    const change = raw();
+    const sha = "a".repeat(40);
+    createState({
+      getDiffsForFilePath: async () => [change],
+      getCommits: async () => [{ sha, patch: [change] }],
+      getBlobContents: async () => "contents",
+    });
+    expect(await state.getDiffsForFilePath("example.txt")).toEqual([change]);
+    expect((await state.getFilePatchForPath("example.txt")).getFilePatches()).toHaveSize(1);
+    expect(await state.getBlobContents(sha)).toBe("contents");
+    expect(await state.getCommit(sha)).toBeInstanceOf(Commit);
+  });
+
   it("opens a large file directly on either side while deferring it in a combined diff", async () => {
     const change = raw();
     change.hunks[0].lines.push(...Array(900).fill(" context"));
