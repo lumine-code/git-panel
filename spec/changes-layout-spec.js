@@ -181,15 +181,20 @@ describe("changes diff layout", () => {
     }
   });
 
-  it("groups the line action and two icon buttons without gaps", async () => {
+  it("keeps actions grouped on the hunk and only the layout toggle in a single-file toolbar", async () => {
     await mount(surfaces[0]);
-    const actions = view.element.querySelector(".git-panel-SelectionActions");
+    const toolbar = view.element.querySelector(".git-panel-DiffToolbar");
+    expect([...toolbar.querySelectorAll("button")].map((button) => button.title)).toEqual([
+      "Unified",
+      "Side by Side",
+    ]);
+    const actions = view.element.querySelector(".git-panel-HunkHeaderView");
     const [stage, copy, discard] = actions.querySelectorAll("button");
-    expect(stage.textContent).toBe("Stage Lines");
+    expect(stage.textContent).toBe("Stage Hunk");
     expect(copy.textContent).toBe("");
     expect(discard.textContent).toBe("");
-    expect(copy.getAttribute("aria-label")).toBe("Copy as Diff");
-    expect(discard.getAttribute("aria-label")).toBe("Discard Selected Lines");
+    expect(copy.getAttribute("aria-label")).toBe("Copy Hunk Diff");
+    expect(discard.getAttribute("aria-label")).toBe("Discard Hunk");
     expect(stage.getBoundingClientRect().right).toBe(copy.getBoundingClientRect().left);
     expect(copy.getBoundingClientRect().right).toBe(discard.getBoundingClientRect().left);
   });
@@ -264,9 +269,6 @@ describe("changes diff layout", () => {
       container.appendChild(outside);
       outside.focus();
       const toolbar = view.element.querySelector(".git-panel-DiffToolbar");
-      for (const action of toolbar.querySelectorAll(".git-panel-SelectionActions button")) {
-        pressToolbarButton(action);
-      }
       for (const icon of ["fold", "unfold"]) {
         const action = toolbar.querySelector(`.icon-${icon}`);
         expect(action.disabled).toBeFalse();
@@ -323,12 +325,10 @@ describe("changes diff layout", () => {
             );
           const file = icons(".git-panel-FilePatchView-header");
           const hunk = icons(".git-panel-HunkHeaderView");
-          const toolbar = icons(".git-panel-SelectionActions");
           expect(file).toHaveSize(4);
           expect(hunk).toHaveSize(2);
-          expect(toolbar).toHaveSize(2);
           expect(file[0].width).toBeGreaterThan(0);
-          for (const rect of [...file, ...hunk, ...toolbar]) expect(rect.width).toBe(file[0].width);
+          for (const rect of [...file, ...hunk]) expect(rect.width).toBe(file[0].width);
           for (const action of ["copyButton", "discardButton"]) {
             const left = (header) =>
               view.element
@@ -517,11 +517,9 @@ describe("changes diff layout", () => {
       await renderEditors();
       const expand = () => view.element.querySelector('[aria-label="Expand All"]');
       const collapse = () => view.element.querySelector('[aria-label="Collapse All"]');
-      const stage = view.element.querySelector(".git-panel-stageSelected");
-      const copy = view.element.querySelector(".git-panel-copySelected");
-      expect(
-        Array.from(view.element.querySelectorAll(".git-panel-DiffToolbar button")).slice(0, 4),
-      ).toEqual([expand(), collapse(), stage, copy]);
+      const controls = () => [...view.element.querySelectorAll(".git-panel-DiffToolbar button")];
+      const expected = [expand(), collapse(), button("unified"), button("side-by-side")];
+      expect(controls()).toEqual(expected);
       expect(expand().disabled).toBeTrue();
       expect(collapse().disabled).toBeFalse();
       const stats = spyOn(patch, "refreshWordDiffStats").and.callThrough();
@@ -535,15 +533,14 @@ describe("changes diff layout", () => {
       expect(view.element.querySelector(".git-panel-FilePatchView-showDiffButton")).toBeNull();
       expect(expand().disabled).toBeFalse();
       expect(collapse().disabled).toBeTrue();
-      expect(stage.disabled).toBeTrue();
-      expect(copy.disabled).toBeTrue();
+      expect(controller().canChangeSelectedRows()).toBeFalse();
+      expect(view.canCopySelection()).toBeFalse();
       expand().click();
       await renderEditors();
       await renderEditors();
       expect(patch.getFilePatches().every((file) => file.getHunks().length === 1)).toBeTrue();
       expect(view.element.querySelectorAll(".git-panel-HunkHeaderView")).toHaveSize(6);
-      expect(view.element.querySelector(".git-panel-stageSelected")).toBe(stage);
-      expect(view.element.querySelector(".git-panel-copySelected")).toBe(copy);
+      expect(controls()).toEqual(expected);
       expect(controller().state.selectedRows.size).toBe(0);
       expect(stats).toHaveBeenCalledTimes(2);
       expect(lumine.commands.canDispatch(target, "git-panel:expand-all")).toBeFalse();

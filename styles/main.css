@@ -1625,8 +1625,7 @@ pre.git-panel-Message-description {
 }
 .git-panel-ChangesView-counts,
 .git-panel-DiffToolbar,
-.git-panel-DiffFolds,
-.git-panel-SelectionActions {
+.git-panel-DiffFolds {
   display: flex;
   align-items: center;
   gap: var(--ui-spacing);
@@ -1682,22 +1681,6 @@ pre.git-panel-Message-description {
 .git-panel-DiffFolds button:disabled,
 .git-panel-DiffHeaderButton:disabled {
   opacity: 0.45;
-}
-.git-panel-SelectionActions {
-  gap: 0;
-  align-items: stretch;
-  height: calc(2.4em + 2px);
-  white-space: nowrap;
-  font-size: var(--ui-font-size);
-  color: var(--text-color);
-  background: var(--syntax-background-color);
-  border: 1px solid var(--base-border-color);
-  border-radius: var(--ui-border-radius);
-}
-.git-panel-SelectionActions .git-panel-DiffHeaderButton:first-child {
-  border-left: none;
-  border-top-left-radius: inherit;
-  border-bottom-left-radius: inherit;
 }
 .git-panel-DiffViewToggle .git-panel-layoutIcon {
   display: none;
@@ -2448,11 +2431,6 @@ pre.git-panel-Message-description {
     margin-right: 0;
   }
 }
-@container git-diff (510px <= width < 600px) {
-  .git-panel-ChangesView-header:has(.git-panel-SelectionActions) .git-panel-ChangesView-counts {
-    display: none;
-  }
-}
 @container git-diff (width < 510px) {
   .git-panel-DiffToolbar {
     flex-wrap: wrap;
@@ -2476,10 +2454,10 @@ pre.git-panel-Message-description {
   .git-panel-DiffFolds {
     padding-right: 0;
   }
-  .git-panel-DiffToolbar:has(.git-panel-SelectionActions) .git-panel-layoutLabel {
+  .git-panel-DiffToolbar .git-panel-layoutLabel {
     display: none;
   }
-  .git-panel-DiffToolbar:has(.git-panel-SelectionActions) .git-panel-layoutIcon {
+  .git-panel-DiffToolbar .git-panel-layoutIcon {
     display: inline;
   }
   .git-panel-DiffToolbar .git-panel-layoutIcon::before {
@@ -2489,7 +2467,6 @@ pre.git-panel-Message-description {
   .git-panel-FilePatchView-title {
     gap: calc(var(--ui-spacing) * 0.5);
   }
-  .git-panel-SelectionActions .git-panel-stageSelected,
   .git-panel-DiffToolbar .btn {
     padding-inline: calc(var(--ui-spacing) * 0.6);
   }

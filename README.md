@@ -46,11 +46,11 @@ File headers scroll with their changes. The diff toolbar stays at the top. Click
 
 Copy Diff copies the complete text diff for that file and staging status, even when folded. Discard File removes only that file’s unstaged changes. Use Undo Last Discard in the Git panel to restore them. The angle brackets jump to the file, and × removes a section from the view.
 
-File and hunk buttons act on their own sections. Click a hunk header to select the whole hunk without scrolling. The top bar always offers selection actions, whether you select one changed line or changes across several hunks. Use Copy as Diff there to copy the whole selection, or stage or unstage lines from a single side of the index.
+Click a hunk header to select the whole hunk without scrolling. Buttons on any selected hunk act on the entire selection, including changes in other files. Buttons on an unselected hunk act only on that hunk. You can copy a mixed selection as a diff. Staging and unstaging require all selected changes to be on the same side of the index.
 
 Drag over line numbers to select a range. Selections can include rows from both columns in Side by Side. Removing the last range clears the selection. Folding a file drops its selected rows and keeps the selected parts of other files. Newly loaded changes stay outside the selection. After staging a hunk, navigate to the next or previous hunk to continue from its former position.
 
-Use the trash icon on an unstaged hunk to discard the entire hunk or just its selected lines. The toolbar’s Discard action and Backspace work across files when every selected change is unstaged. In a combined diff, Undo restores the whole operation if all affected files belong to that tab’s unstaged entries. You can also use Undo Last Discard in the Git panel.
+Use the trash icon on a selected hunk to discard the entire selection. This action is available when every selected change is unstaged. In a combined diff, Undo restores the whole operation if all affected files belong to that tab’s unstaged entries. You can also use Undo Last Discard in the Git panel.
 
 Enter stages or unstages the selection when all selected rows belong to one section. A mixed selection disables Enter and Discard Changes in Selected Files. Stage All and Unstage All still apply to their entire sections.
 

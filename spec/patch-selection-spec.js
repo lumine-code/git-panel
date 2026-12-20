@@ -144,7 +144,7 @@ describe("selection in mounted patch views", () => {
       expect(patchView().getCanonicalSelectionRanges()).toEqual([]);
       expect(controller().state.selectedRows.size).toBe(0);
       expect(patchView().getNavigationHeaders()[0].stackCount).toBe(0);
-      expect(view.element.querySelector(".git-panel-stageSelected").disabled).toBeTrue();
+      expect(controller().canChangeSelectedRows()).toBeFalse();
       expect(view.element.querySelector(".git-panel-HunkHeaderView--isSelected")).toBeNull();
       expect(view.element.querySelector(".git-panel-FilePatchView-line--selected")).toBeNull();
       expect(view.element.querySelector(".git-panel-HunkHeaderView-stageButton").textContent).toBe(

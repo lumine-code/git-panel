@@ -682,9 +682,13 @@ describe("pending patch pane item reuse", () => {
       const rows = new Set(files.flatMap((file) => file.getHunks()[0].getBufferRows()));
       await controller.toggleRows(rows, "line");
       await flushViews(() => {});
-      const toolbar = combined.getElement().querySelector(".git-panel-DiffToolbar");
-      expect(toolbar.querySelector(".git-panel-stageSelected").disabled).toBeTrue();
-      expect(toolbar.querySelector(".git-panel-copySelected").disabled).toBeFalse();
+      const headers = combined.getElement().querySelectorAll(".git-panel-HunkHeaderView");
+      expect(headers).toHaveSize(3);
+      for (const header of headers) {
+        expect(header.querySelector(".git-panel-HunkHeaderView-stageButton").disabled).toBeTrue();
+        expect(header.querySelector(".git-panel-HunkHeaderView-discardButton").disabled).toBeTrue();
+        expect(header.querySelector(".git-panel-HunkHeaderView-copyButton").disabled).toBeFalse();
+      }
       expect(repository.applyPatchToIndex).not.toHaveBeenCalled();
       expect(controller.statusForRows(new Set(files[0].getHunks()[0].getBufferRows()))).toBe(
         "unstaged",

@@ -208,7 +208,10 @@ describe("mounted diff chunk refreshes", () => {
       expect(controller.state.selectedRows.size).toBe(0);
       expect(view.element.querySelector(".git-panel-FilePatchView-line--selected")).toBeNull();
       expect(view.element.querySelector(".git-panel-HunkHeaderView--isSelected")).toBeNull();
-      expect(view.element.querySelector(".git-panel-stageSelected").disabled).toBeTrue();
+      expect(controller.canChangeSelectedRows()).toBeFalse();
+      expect(view.element.querySelector(".git-panel-HunkHeaderView-stageButton").textContent).toBe(
+        "Stage Hunk",
+      );
       const patchView = controller.refView.get();
       expect(patchView.getCanonicalSelectionRanges()).toEqual([]);
       expect(patchView.getNavigationHeaders()[0].stackCount).toBe(0);
