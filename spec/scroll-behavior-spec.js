@@ -1,4 +1,5 @@
 /** @babel */
+import { ListViewport } from "lumine";
 import { createViewModel } from "./helpers/etch.js";
 
 import MultiFilePatchView from "../lib/views/multi-file-patch-view.js";
@@ -9,6 +10,7 @@ const disposable = () => ({ dispose() {} });
 function selectionFor(listKey, headItem) {
   return {
     getActiveListKey: () => listKey,
+    listKeyForItem: () => listKey,
     getHeadItem: () => headItem,
   };
 }
@@ -66,72 +68,61 @@ function buildPatchView(selectionMode) {
 
 describe("scroll behavior", () => {
   describe("StagingView", () => {
-    it("does not reveal the same logical item again after a list refresh", () => {
-      const previousItem = { filePath: "same.txt" };
-      const currentItem = { filePath: "same.txt" };
-      const element = { scrollIntoViewIfNeeded: jasmine.createSpy() };
+    function transition(from, to, before, after) {
+      const currentItem = { filePath: after };
       const props = populatedProps();
       const view = Object.create(StagingView.prototype);
       view.props = props;
-      view.state = { selection: selectionFor("unstaged", currentItem) };
-      view.listElementsByItem = new WeakMap([[currentItem, element]]);
+      view.state = { selection: selectionFor(to, currentItem) };
+      const reveal = jasmine.createSpy("reveal");
+      view.lists = new Map([[to, { reveal, element: document.createElement("div") }]]);
+      view.didUpdate(props, { selection: selectionFor(from, { filePath: before }) });
+      return { reveal, currentItem };
+    }
 
-      view.didUpdate(props, {
-        selection: selectionFor("unstaged", previousItem),
-      });
-
-      expect(element.scrollIntoViewIfNeeded).not.toHaveBeenCalled();
+    it("does not reveal the same logical item again after a list refresh", () => {
+      expect(
+        transition("unstaged", "unstaged", "same.txt", "same.txt").reveal,
+      ).not.toHaveBeenCalled();
     });
 
-    it("reveals a newly selected item at the nearest edge", () => {
-      const previousItem = { filePath: "before.txt" };
-      const currentItem = { filePath: "after.txt" };
-      const element = { scrollIntoViewIfNeeded: jasmine.createSpy() };
-      const props = populatedProps();
-      const view = Object.create(StagingView.prototype);
-      view.props = props;
-      view.state = { selection: selectionFor("unstaged", currentItem) };
-      view.listElementsByItem = new WeakMap([[currentItem, element]]);
-
-      view.didUpdate(props, {
-        selection: selectionFor("unstaged", previousItem),
-      });
-
-      expect(element.scrollIntoViewIfNeeded).toHaveBeenCalledOnceWith(false);
+    it("reveals a newly selected item in the owning window", () => {
+      const { reveal, currentItem } = transition("unstaged", "unstaged", "before.txt", "after.txt");
+      expect(reveal).toHaveBeenCalledOnceWith(currentItem);
     });
 
     it("reveals the same file when selection moves to a different staging list", () => {
-      const previousItem = { filePath: "same.txt" };
-      const currentItem = { filePath: "same.txt" };
-      const element = { scrollIntoViewIfNeeded: jasmine.createSpy() };
-      const props = populatedProps();
-      const view = Object.create(StagingView.prototype);
-      view.props = props;
-      view.state = { selection: selectionFor("staged", currentItem) };
-      view.listElementsByItem = new WeakMap([[currentItem, element]]);
-
-      view.didUpdate(props, {
-        selection: selectionFor("unstaged", previousItem),
-      });
-
-      expect(element.scrollIntoViewIfNeeded).toHaveBeenCalledOnceWith(false);
+      const { reveal, currentItem } = transition("unstaged", "staged", "same.txt", "same.txt");
+      expect(reveal).toHaveBeenCalledOnceWith(currentItem);
     });
 
-    it("uses standard nearest-edge scrolling when scrollIntoViewIfNeeded is unavailable", () => {
-      const previousItem = { filePath: "before.txt" };
-      const currentItem = { filePath: "after.txt" };
-      const element = { scrollIntoView: jasmine.createSpy() };
-      const props = populatedProps();
-      const view = Object.create(StagingView.prototype);
-      view.props = props;
-      view.state = { selection: selectionFor("unstaged", currentItem) };
-      view.listElementsByItem = new WeakMap([[currentItem, element]]);
-
-      view.didUpdate(props, {
-        selection: selectionFor("unstaged", previousItem),
+    it("reveals a distant row at the nearest edge without browser scrollIntoView helpers", () => {
+      const port = document.createElement("div");
+      port.style.cssText = "height:100px;width:220px;overflow:auto";
+      jasmine.attachToDOM(port);
+      const viewport = new ListViewport(port, port, {
+        estimate: 20,
+        mount() {
+          const row = document.createElement("div");
+          row.style.height = "20px";
+          row.scrollIntoViewIfNeeded = undefined;
+          row.scrollIntoView = jasmine.createSpy();
+          return row;
+        },
       });
-
-      expect(element.scrollIntoView).toHaveBeenCalledOnceWith({ block: "nearest" });
+      try {
+        viewport.setItems(Array.from({ length: 2000 }, (_, i) => i));
+        const row = viewport.reveal(1000);
+        expect(port.scrollTop).toBe(19920);
+        expect(row.scrollIntoView).not.toHaveBeenCalled();
+        viewport.reveal(999);
+        expect(port.scrollTop).toBe(19920);
+        viewport.reveal(3);
+        expect(port.scrollTop).toBe(60);
+      } finally {
+        viewport.dispose();
+        port.remove();
+      }
     });
   });
 

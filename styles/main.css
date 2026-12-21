@@ -1464,16 +1464,10 @@ pre.git-panel-Message-description {
   color: var(--text-color-selected);
   background: var(--background-color-selected);
 }
-.git-panel-StagingView-group-truncatedMsg {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--ui-spacing);
-  text-align: center;
+.git-panel-StagingView-summary {
   padding: calc(var(--ui-spacing) / 2) var(--ui-spacing);
-}
-.git-panel-StagingView-group-truncatedMsg strong {
-  display: block;
+  color: var(--text-color-subtle);
+  text-align: center;
 }
 .git-panel-StagingView-group .is-selected {
   color: var(--text-color-selected);
