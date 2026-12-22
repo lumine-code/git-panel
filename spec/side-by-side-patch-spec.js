@@ -130,6 +130,55 @@ describe("side-by-side patch projection", () => {
     expect(projection.patchRowToDisplayRow.get(6)).toBe(4);
   });
 
+  it("pairs the edited description without highlighting a loop as a change to one of many calls", () => {
+    useDeterministicWordDiffClock();
+    const calls = Array.from({ length: 15 }, (_, i) =>
+      deleted(`    model.set_value('K${i}', source, True)`),
+    );
+    const files = [
+      diff("example.py", [
+        hunk([
+          deleted("    '''Read values from source file.'''"),
+          ...calls,
+          added("    '''Read values from the source file.'''"),
+          added("    for key in entries:"),
+          added("        model.set_value(key, source, True)"),
+        ]),
+      ]),
+    ];
+    const patch = build(files);
+    const buffer = patch.getBuffer();
+    expect(buffer.lineForRow(0)).toContain("from source");
+    expect(buffer.lineForRow(1)).toContain("from the source");
+    expect(buffer.lineForRow(2)).toContain("K0");
+    expect(patch.getBufferRowForDiffPosition("example.py", 17)).toBe(1);
+    expect(patch.getBufferRowForDiffPosition("example.py", 2)).toBe(2);
+    const copy = patch.clone();
+    patches.push(copy);
+    expect(copy.getBufferRowForDiffPosition("example.py", 17)).toBe(1);
+    const projection = buildSideBySidePatch(patch);
+    expect(projection.rows[0].oldRow).toBe(0);
+    expect(projection.rows[0].newRow).toBe(1);
+    expect(projection.newText.split("\n").slice(1, 3)).toEqual([
+      "    for key in entries:",
+      "        model.set_value(key, source, True)",
+    ]);
+    expect(projection.rows.slice(3).every((row) => row.newRow === null)).toBeTrue();
+    expect(patch.getWordDeletionLayer().getMarkerCount()).toBe(0);
+    const markers = patch.getWordAdditionLayer().getMarkers();
+    expect(markers.length).toBe(1);
+    const range = markers[0].getRange();
+    expect(range.start.row).toBe(1);
+    expect(patch.getBuffer().getTextInRange(range).trim()).toBe("the");
+    expect(patch.getWordDiffStats().reasons.ambiguous).toBe(1);
+    const original = build(files, { preserveOriginal: true });
+    expect(patch.toString()).toBe(original.toString());
+    expect(copy.toString()).toBe(original.toString());
+    expect(original.getBuffer().lineForRow(16)).toContain("from the source");
+    expect(original.getBufferRowForDiffPosition("example.py", 17)).toBe(16);
+    expect(buildSideBySidePatch(original).newText).toBe(projection.newText);
+  });
+
   it("pads the shorter side of replacements without consuming source line numbers", () => {
     const patch = build([
       diff("a.txt", [

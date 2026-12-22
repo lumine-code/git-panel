@@ -125,6 +125,68 @@ describe("native patch ownership", () => {
     }
   });
 
+  it("replaces a large disjoint block in one edit and preserves markers on both sides", () => {
+    const current = new PatchBuffer();
+    const next = new PatchBuffer();
+    buffers.push(current, next);
+    const text = (size, version) =>
+      [
+        "prefix",
+        ...Array.from({ length: size }, (_, i) => `row ${i} = ${version};`),
+        "suffix",
+      ].join("\n");
+    const buffer = current.getBuffer();
+    buffer.setText(text(600, "before"));
+    next.getBuffer().setText(text(700, "after"));
+    const prefix = buffer.markRange([
+      [0, 0],
+      [0, 6],
+    ]);
+    const suffix = buffer.markRange([
+      [601, 0],
+      [601, 6],
+    ]);
+    const align = spyOn(buffer, "setTextViaDiff").and.callThrough();
+    const changes = [];
+    leases.push(buffer.onDidChangeText((event) => changes.push(...event.changes)));
+    current.adopt(next);
+    expect(align).not.toHaveBeenCalled();
+    expect(changes).toHaveSize(1);
+    expect(buffer.getText()).toBe(next.getBuffer().getText());
+    expect(prefix.getRange().serialize()).toEqual([
+      [0, 0],
+      [0, 6],
+    ]);
+    expect(suffix.getRange().serialize()).toEqual([
+      [701, 0],
+      [701, 6],
+    ]);
+  });
+
+  it("keeps the normal alignment when a large replacement shares interior lines", () => {
+    const current = new PatchBuffer();
+    const next = new PatchBuffer();
+    buffers.push(current, next);
+    const buffer = current.getBuffer();
+    const lines = Array.from({ length: 600 }, (_, i) => `row ${i}`);
+    buffer.setText(lines.join("\n"));
+    lines[0] = "changed first";
+    lines[599] = "changed last";
+    next.getBuffer().setText(lines.join("\n"));
+    const middle = buffer.markRange([
+      [200, 0],
+      [200, 4],
+    ]);
+    const align = spyOn(buffer, "setTextViaDiff").and.callThrough();
+    current.adopt(next);
+    expect(align).toHaveBeenCalledTimes(1);
+    expect(buffer.getText()).toBe(next.getBuffer().getText());
+    expect(middle.getRange().serialize()).toEqual([
+      [200, 0],
+      [200, 4],
+    ]);
+  });
+
   it("updates only changed text while preserving markers on untouched rows", () => {
     const originalDiff = diff();
     originalDiff.hunks[0].lines = [" prefix line", "-before token", "+after token", " suffix line"];

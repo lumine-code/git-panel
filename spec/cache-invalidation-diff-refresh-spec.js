@@ -130,6 +130,46 @@ describe("diff refreshes while the repository cache invalidates an in-flight pat
     return discardLines;
   }
 
+  it("stages an adjacent description edit ahead of a separate rewrite and reverses the complete hunk", async () => {
+    const file = path.join(directory, "example.txt");
+    const calls = Array.from({ length: 15 }, (_, i) => `assign('key${i}', source)`);
+    const oldDescription = "Read values from source file.";
+    const newDescription = "Read values from the source file.";
+    const contents = (description, lines) => ["start", description, ...lines, "end", ""].join("\n");
+    const before = contents(oldDescription, calls);
+    const after = contents(newDescription, ["for key in items:", "    assign(key, source)"]);
+    fs.writeFileSync(file, before);
+    await repository.git.stageFiles(["example.txt"]);
+    fs.writeFileSync(file, after);
+    await coreRepository.refreshStatusSnapshot();
+    await openPatch("unified");
+    const current = item.refPatchController.get().props.multiFilePatch;
+    expect(item.refEditor.get().getText().split("\n").slice(1, 3)).toEqual([
+      oldDescription,
+      newDescription,
+    ]);
+    const [hunk] = current.getFilePatches()[0].getHunks();
+    const description = current.getStagePatchForLines(new Set([1, 2]));
+    const restore = current.getUnstagePatchForLines(new Set(hunk.getBufferRows()));
+    const whole = current.getStagePatchForHunk(hunk);
+    try {
+      await repository.applyPatchToIndex(description);
+      expect(await coreRepository.getIndexFile("example.txt")).toBe(
+        contents(newDescription, calls),
+      );
+      await repository.git.stageFiles(["example.txt"]);
+      await repository.applyPatchToIndex(restore);
+      expect(await coreRepository.getIndexFile("example.txt")).toBe(before);
+      await repository.applyPatchToIndex(whole);
+      expect(await coreRepository.getIndexFile("example.txt")).toBe(after);
+      expect(fs.readFileSync(file, "utf8")).toBe(after);
+    } finally {
+      description.dispose();
+      restore.dispose();
+      whole.dispose();
+    }
+  });
+
   it("refreshes the open diff and stages only the insertion before an unchanged section", async () => {
     const blocks = (count, label) =>
       Array.from({ length: count }, (_, i) => ["", "text(", label + i, ")"]).flat();
