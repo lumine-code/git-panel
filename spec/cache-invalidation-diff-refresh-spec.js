@@ -13,8 +13,10 @@ import { createRepoSym } from "../lib/models/workdir-context.js";
 import { Keys } from "../lib/models/repository-states/cache/keys.js";
 import { flushViews } from "./helpers/etch.js";
 
+const UPDATE_TIMEOUT_MS = 10000;
+
 async function waitUntil(check) {
-  const deadline = performance.now() + 10000;
+  const deadline = performance.now() + UPDATE_TIMEOUT_MS;
   while (performance.now() < deadline) {
     if (check()) return;
     await new Promise((resolve) => setImmediate(resolve));
@@ -24,7 +26,17 @@ async function waitUntil(check) {
 
 describe("diff refreshes while the repository cache invalidates an in-flight patch", () => {
   let directory, coreRepository, repository, pool, item, container, stylesheet;
-  let pendingReads, frame;
+  let pendingReads, frame, previousTimeout;
+
+  beforeAll(() => {
+    // Let the repository update deadline govern before Jasmine tears down its Git fixture.
+    previousTimeout = jasmine.DEFAULT_TIMEOUT_INTERVAL;
+    jasmine.DEFAULT_TIMEOUT_INTERVAL = Math.max(previousTimeout, UPDATE_TIMEOUT_MS + 5000);
+  });
+
+  afterAll(() => {
+    jasmine.DEFAULT_TIMEOUT_INTERVAL = previousTimeout;
+  });
 
   beforeEach(async () => {
     jasmine.useRealClock();
