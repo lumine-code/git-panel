@@ -271,14 +271,16 @@ describe("status refresh frequency", () => {
 });
 
 describe("shared project worktree updates", () => {
-  function removeFixture(directory, temporary) {
+  async function removeFixture(directory, temporary) {
     const resolved = fs.realpathSync.native(directory);
     if (
       path.dirname(resolved) !== temporary ||
-      !path.basename(resolved).startsWith("git-panel-worktree-update-")
+      !path.basename(resolved).startsWith("git-panel-worktree-update-") ||
+      fs.lstatSync(directory).isSymbolicLink()
     )
       throw new Error("Unsafe Git worktree fixture cleanup");
-    fs.rmSync(resolved, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    // Let pending Windows file notifications finish while the fixture is removed.
+    await fs.promises.rm(resolved, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 
   it("refreshes a patch with unchanged porcelain and resumes raw observation when coverage ends", async () => {
@@ -372,7 +374,7 @@ describe("shared project worktree updates", () => {
       lumine.project.setPaths(roots);
       if (core) lumine.repositories.forget(core);
       await lumine.fileWatchClient.settlePendingTeardown();
-      removeFixture(directory, temporary);
+      await removeFixture(directory, temporary);
     }
   });
 });
