@@ -493,14 +493,15 @@ describe("Git discard repository ownership", () => {
 
     it(`sets both local identity fields in the accepted repository ${switchDuringWait ? "after a panel switch" : "in ordinary live use"}`, async () => {
       const tab = buildTab();
-      tab.usernameBuffer.setText("Controlled Audit Person");
-      tab.emailBuffer.setText("controlled@example.invalid");
       const secondIdentity = await Promise.all([
         repositories[1].getConfig("user.name"),
         repositories[1].getConfig("user.email"),
       ]);
       const gate = hold(repositories[0], "setConfig");
-      const setting = tab.setLocalIdentity();
+      const setting = tab.setLocalIdentity({
+        username: "Controlled Audit Person",
+        email: "controlled@example.invalid",
+      });
       work.push(setting);
       await gate.entered;
       if (switchDuringWait) await switchTab(tab);

@@ -67,8 +67,6 @@ describe("GitTabController identity editor state", () => {
       },
       notificationManager: { addError: jasmine.createSpy("addError") },
     };
-    controller.usernameBuffer = { getLength: () => 6, getText: () => "Author" };
-    controller.emailBuffer = { getLength: () => 18, getText: () => "author@example.com" };
     controller.closeIdentityEditor = jasmine.createSpy("closeIdentityEditor");
     return controller;
   }
@@ -80,7 +78,7 @@ describe("GitTabController identity editor state", () => {
       key === "user.email" ? new Promise((resolve) => (finishEmail = resolve)) : Promise.resolve(),
     );
 
-    const saving = controller.setIdentity({ global: true });
+    const saving = controller.setIdentity({ global: true }, propsWith());
     await Promise.resolve();
     expect(controller.closeIdentityEditor).not.toHaveBeenCalled();
     finishEmail();
@@ -101,7 +99,7 @@ describe("GitTabController identity editor state", () => {
         key === failedKey ? Promise.reject(new Error("Permission denied")) : Promise.resolve(),
       );
 
-      await expectAsync(controller.setIdentity({ global: true })).toBeResolved();
+      await expectAsync(controller.setIdentity({ global: true }, propsWith())).toBeResolved();
 
       expect(controller.closeIdentityEditor).not.toHaveBeenCalled();
       expect(controller.props.notificationManager.addError).toHaveBeenCalledOnceWith(
@@ -110,7 +108,7 @@ describe("GitTabController identity editor state", () => {
       );
 
       controller.props.repository.setConfig.and.resolveTo();
-      await controller.setIdentity({ global: true });
+      await controller.setIdentity({ global: true }, propsWith());
       expect(controller.closeIdentityEditor).toHaveBeenCalledTimes(1);
     });
   }

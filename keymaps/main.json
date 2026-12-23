@@ -63,12 +63,6 @@
     "left": "git-panel:dive",
     "backspace": "git-panel:undo-last-commit"
   },
-  ".git-panel-CoAuthorForm input": {
-    "escape": "core:cancel",
-    "tab": "core:focus-next",
-    "shift-tab": "core:focus-previous",
-    "enter": "core:confirm"
-  },
   ".git-panel-Dialog input": {
     "enter": "core:confirm"
   },

@@ -85,9 +85,6 @@
 .git-panel-CoAuthorForm-row.has-buttons .btn-primary {
   flex: 4;
 }
-.git-panel-CoAuthorForm-label {
-  min-width: 6ch;
-}
 .git-panel-CoAuthorForm + .git-panel-CommitView-coAuthorEditor {
   margin-top: 0;
   border-top-left-radius: 0;
@@ -993,10 +990,6 @@ lumine-dock.right .git-panel-CommitDetailView-moreText {
 .git-panel-GitIdentity-text {
   width: 100%;
   margin-bottom: calc(var(--ui-spacing) * 2);
-}
-.git-panel-GitIdentity-text .git-panel-LumineTextEditor-container {
-  margin: var(--ui-spacing) 0;
-  height: inherit;
 }
 .git-panel-GitIdentity-buttons {
   display: flex;

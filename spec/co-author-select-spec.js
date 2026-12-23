@@ -3,6 +3,7 @@ import path from "path";
 import { ipcRenderer } from "electron";
 import CoAuthorSelect from "../lib/views/co-author-select.js";
 import CoAuthorForm from "../lib/views/co-author-form.js";
+import GitIdentityView from "../lib/views/git-identity-view.js";
 import CommitView from "../lib/views/commit-view.js";
 import Author from "../lib/models/author.js";
 import { flushViews } from "./helpers/etch.js";
@@ -196,16 +197,53 @@ describe("the native co-author picker", () => {
     expect(onChange).toHaveBeenCalledOnceWith([authors[0]]);
   });
 
+  it("submits a co-author from the email editor and rejects an invalid draft", async () => {
+    const onSubmit = jasmine.createSpy("submit");
+    const form = new CoAuthorForm({ name: "Author", commands: lumine.commands, onSubmit });
+    jasmine.attachToDOM(form.element);
+    try {
+      const email = form.dialog.getFieldEditor("email");
+      await lumine.commands.dispatch(email.getElement(), "core:confirm");
+      expect(onSubmit).not.toHaveBeenCalled();
+      email.setText("author@example.com");
+      await lumine.commands.dispatch(email.getElement(), "core:confirm");
+      expect(onSubmit.calls.first().args[0].getEmail()).toBe("author@example.com");
+    } finally {
+      await form.destroy();
+    }
+  });
+
+  it("keeps global identity writes behind the explicit global button", async () => {
+    const setLocal = jasmine.createSpy("local").and.resolveTo();
+    const setGlobal = jasmine.createSpy("global").and.resolveTo();
+    const form = new GitIdentityView({
+      username: "A",
+      email: "a@example.com",
+      setLocal,
+      setGlobal,
+      canWriteLocal: true,
+    });
+    jasmine.attachToDOM(form.element);
+    try {
+      form.dialog.confirm();
+      await flushViews(() => {});
+      expect(setLocal).toHaveBeenCalledOnceWith({ username: "A", email: "a@example.com" });
+      expect(setGlobal).not.toHaveBeenCalled();
+      form.element.querySelector('[aria-label="Use for all repositories"]').click();
+      expect(setGlobal).toHaveBeenCalledTimes(1);
+    } finally {
+      await form.destroy();
+    }
+  });
+
   it("keeps valid form state consistent when an email becomes invalid again", async () => {
     const form = new CoAuthorForm({ name: "New Person", commands: lumine.commands });
     jasmine.attachToDOM(form.element);
     try {
-      const input = form.element.querySelector('input[type="email"]');
-      input.value = "person@example.com";
-      await flushViews(() => input.dispatchEvent(new Event("input", { bubbles: true })));
+      const input = form.dialog.getFieldEditor("email");
+      await flushViews(() => input.setText("person@example.com"));
       expect(form.state.submitDisabled).toBe(false);
-      input.value = "invalid";
-      await flushViews(() => input.dispatchEvent(new Event("input", { bubbles: true })));
+      await flushViews(() => input.setText("invalid"));
       expect(form.state.submitDisabled).toBe(true);
       expect(form.element.querySelector(".btn-primary").disabled).toBe(true);
     } finally {
