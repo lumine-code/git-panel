@@ -293,6 +293,33 @@ describe("side-by-side soft wrapping", () => {
     );
   });
 
+  it("aligns both columns on the first paint after shrinking and growing", async () => {
+    await mount([hunk([`-${"word ".repeat(29)}`, "+short", " after"])]);
+    for (const side of ["old", "new"]) editor(side).getElement().setUpdatedSynchronously(false);
+    const top = (side) => {
+      const model = editor(side);
+      return model
+        .getElement()
+        .getComponent()
+        .lineComponentForRow(model.screenRowForBufferRow(1))
+        .element.getBoundingClientRect().top;
+    };
+    for (const width of [1100, 700]) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const column = editor("old").getSoftWrapColumn();
+      const positions = await new Promise((resolve) => {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          resolve([top("old"), top("new")]);
+        });
+        observer.observe(container);
+        container.style.width = width + "px";
+      });
+      expect(editor("old").getSoftWrapColumn()).not.toBe(column);
+      expect(positions[0]).toBeCloseTo(positions[1], 0);
+    }
+  });
+
   it("reconciles wrapped row padding after a width change while retaining existing blocks", async () => {
     await mount();
     const block = pair().wrapAlignment.padding[1].get(0);

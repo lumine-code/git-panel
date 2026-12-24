@@ -66,6 +66,31 @@ describe("old and new image previews", () => {
       .map(([name, endpoint]) => [name, endpoint]);
   }
 
+  it("fits image heights in the same resize delivery as the preview width", async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200;
+    canvas.height = 300;
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve));
+    repository.readFileAtEndpoint.and.resolveTo(Buffer.from(await blob.arrayBuffer()));
+    await mount();
+    const image = view.element.querySelector("img");
+    const previews = view.element.querySelectorAll(".git-panel-ImagePatchView-preview");
+    for (const width of [400, 200, 400]) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const height = await new Promise((resolve) => {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          resolve(image.style.height);
+        });
+        observer.observe(view.element);
+        for (const preview of previews)
+          preview.style.cssText = `width:${width}px; padding:0; border:0;`;
+        view.element.style.width = 2 * width + "px";
+      });
+      expect(parseFloat(height)).toBeCloseTo(width / 4, 1);
+    }
+  });
+
   it("reads unstaged images from the index and worktree and decodes both actual PNGs", async () => {
     await mount();
     expect(endpoints()).toEqual([
