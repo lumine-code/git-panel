@@ -73,7 +73,7 @@
     "classnames": "2.5.1",
     "dayjs": "^1.11.23",
     "emojilib": "2.4.0",
-    "diff": "^9.0.0"
+    "diff": "^10.0.1"
   },
   "consumedServices": {
     "tree-view.selection": {
