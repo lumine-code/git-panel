@@ -140,7 +140,14 @@ describe("git-panel reactivation", () => {
     assert.equal(item.getURI(), GIT_TAB_URI);
     const loading = item.getElement().querySelector("[role=status]");
     assert.equal(loading.textContent, "Loading repository…");
-    assert.equal(getComputedStyle(loading).animationName, "none");
+    const delay = loading
+      .getAnimations()
+      .find((animation) => animation.animationName === "lumine-loading-delay");
+    assert.ok(delay);
+    delay.pause();
+    delay.currentTime = 100;
+    assert.equal(getComputedStyle(loading).opacity, "0");
+    delay.finish();
     assert.equal(getComputedStyle(loading).opacity, "1");
     assert.equal(activateRuntime.mock.callCount(), 0);
 

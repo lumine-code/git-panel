@@ -2,7 +2,7 @@ import { describe, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
 
 import path from "node:path";
-import { Disposable } from "lumine";
+import { Disposable, Emitter } from "lumine";
 
 import GitTabView from "../../lib/views/git-tab-view.js";
 import GitTabContainer from "../../lib/containers/git-tab-container.js";
@@ -65,6 +65,139 @@ describe("Git tab initial repository loading", () => {
       resolutionProgress: new ResolutionProgress(),
     };
   }
+
+  function nextRepository(t, name, read) {
+    const updates = new Emitter();
+    t.after(() => updates.dispose());
+    const model = containerProps(read).repository;
+    model.getWorkingDirectoryPath = () => path.join(workdir, name);
+    model.onDidUpdate = (callback) => updates.on("update", callback);
+    return { model, refresh: () => updates.emit("update") };
+  }
+
+  async function mountReady() {
+    const props = containerProps(async () => [{ filePath: "current.txt", status: "modified" }]);
+    view = new GitTabContainer(props);
+    globalThis.attachToDOM(view.element);
+    await flushViews(async () => {});
+    assert.equal(
+      view.element.querySelector(".git-panel-FilePatchListView-path").textContent,
+      "current.txt",
+    );
+    return props;
+  }
+
+  it("retains a disabled staging list across discovery and publishes the next complete status in place", async (t) => {
+    const props = await mountReady();
+    const staging = view.element.querySelector(".git-panel-StagingView");
+    const next = nextRepository(t, "next", async () => [
+      { filePath: "next.txt", status: "modified" },
+    ]);
+    let loading = true;
+    next.model.showGitTabLoading = () => loading;
+    const workspace = lumine.workspace.getElement();
+    assert.equal(lumine.commands.canDispatch(workspace, "git-panel:stage-all-changes"), true);
+    await flushViews(() => view.update({ ...props, repository: next.model }));
+    const root = view.element.querySelector(".git-panel-Git");
+    assert.equal(root.getAttribute("aria-busy"), "true");
+    assert.equal(root.inert, true);
+    assert.equal(lumine.commands.canDispatch(workspace, "git-panel:stage-all-changes"), false);
+    assert.equal(view.element.querySelector(".git-panel-StagingView"), staging);
+    assert.equal(
+      staging.querySelector(".git-panel-FilePatchListView-path").textContent,
+      "current.txt",
+    );
+    const progress = root.querySelector(".dock-loading");
+    const delay = progress
+      .getAnimations()
+      .find((animation) => animation.animationName === "lumine-loading-delay");
+    assert.ok(delay);
+    delay.pause();
+    delay.currentTime = 100;
+    assert.equal(getComputedStyle(progress).opacity, "0");
+    delay.finish();
+    assert.equal(getComputedStyle(progress).opacity, "1");
+    loading = false;
+    await flushViews(() => next.refresh());
+    assert.equal(root.inert, false);
+    assert.equal(root.getAttribute("aria-busy"), "false");
+    assert.equal(root.querySelector(".dock-loading"), null);
+    assert.equal(root.querySelector(".git-panel-StagingView"), staging);
+    assert.equal(
+      staging.querySelector(".git-panel-FilePatchListView-path").textContent,
+      "next.txt",
+    );
+    assert.equal(lumine.commands.canDispatch(workspace, "git-panel:stage-all-changes"), true);
+  });
+
+  it("keeps a quick switch mounted and ignores a superseded repository failure", async (t) => {
+    const props = await mountReady();
+    const staging = view.element.querySelector(".git-panel-StagingView");
+    const slow = Promise.withResolvers();
+    const previous = nextRepository(t, "previous", () => slow.promise);
+    await flushViews(() => view.update({ ...props, repository: previous.model }));
+    assert.equal(staging.isConnected, true);
+    const latest = nextRepository(t, "latest", async () => [
+      { filePath: "latest.txt", status: "added" },
+    ]);
+    await flushViews(() => view.update({ ...props, repository: latest.model }));
+    await flushViews(() => slow.reject(new Error("superseded")));
+    assert.equal(view.element.querySelector(".git-panel-StagingView"), staging);
+    assert.equal(
+      staging.querySelector(".git-panel-FilePatchListView-path").textContent,
+      "latest.txt",
+    );
+    assert.equal(view.element.querySelector(".dock-loading, .text-error"), null);
+    assert.equal(staging.closest("[inert]"), null);
+  });
+
+  it("keeps the active list mounted through a same-repository refresh and superseded results", async (t) => {
+    const first = Promise.withResolvers();
+    const latest = Promise.withResolvers();
+    const read = t.mock.fn(async () => [{ filePath: "current.txt", status: "modified" }]);
+    const source = nextRepository(t, "same", read);
+    view = new GitTabContainer({ ...containerProps(read), repository: source.model });
+    globalThis.attachToDOM(view.element);
+    await flushViews(async () => {});
+    const staging = view.element.querySelector(".git-panel-StagingView");
+    const file = () => staging.querySelector(".git-panel-FilePatchListView-path").textContent;
+    const replies = [first.promise, latest.promise];
+    read.mock.mockImplementation(() => replies.shift());
+    source.refresh();
+    source.refresh();
+    await flushViews(() => first.resolve([{ filePath: "obsolete.txt", status: "added" }]));
+    assert.equal(file(), "current.txt");
+    assert.equal(staging.closest("[inert]"), null);
+    assert.equal(view.element.querySelector(".dock-loading"), null);
+    await flushViews(() => latest.resolve([{ filePath: "final.txt", status: "modified" }]));
+    assert.equal(view.element.querySelector(".git-panel-StagingView"), staging);
+    assert.equal(file(), "final.txt");
+  });
+
+  it("retires the previous actions on a failed switch and recovers on a later update", async (t) => {
+    const props = await mountReady();
+    const error = new Error("Cannot read replacement");
+    const logged = t.mock.method(console, "error", () => {});
+    const read = t.mock.fn(async () => {
+      throw error;
+    });
+    const next = nextRepository(t, "next", read);
+    await flushViews(() => view.update({ ...props, repository: next.model }));
+    assert.equal(view.element.querySelector(".git-panel-StagingView"), null);
+    assert.equal(view.element.querySelector(".dock-loading"), null);
+    assert.equal(
+      view.element.querySelector("[role=status]").textContent,
+      "Unable to load repository.",
+    );
+    assert.ok(logged.mock.calls.some((call) => call.arguments.includes(error)));
+    read.mock.mockImplementation(async () => [{ filePath: "recovered.txt", status: "added" }]);
+    await flushViews(() => next.refresh());
+    assert.equal(view.element.querySelector(".text-error"), null);
+    assert.equal(
+      view.element.querySelector(".git-panel-FilePatchListView-path").textContent,
+      "recovered.txt",
+    );
+  });
 
   async function mount(t, props = {}) {
     view = new GitTabView({

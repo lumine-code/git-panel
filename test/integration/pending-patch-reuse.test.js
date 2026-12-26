@@ -1040,7 +1040,7 @@ describe("pending patch pane item reuse", () => {
     subscription.dispose();
   });
 
-  it("shows loading immediately for an active restored diff until the patch is ready", async () => {
+  it("reserves the active restored diff immediately and delays its loading indicator", async () => {
     stylesheet = lumine.themes.requireStylesheet(
       path.join(import.meta.dirname, "../..", "styles", "main.css"),
     );
@@ -1053,7 +1053,14 @@ describe("pending patch pane item reuse", () => {
     await globalThis.conditionPromise(() => readPatch.mock.callCount() > 0, "restored diff read");
     assert.equal(item.isHydrated(), true);
     assert.equal(loading.isConnected, true);
-    assert.equal(getComputedStyle(loading).animationName, "none");
+    const delay = loading
+      .getAnimations()
+      .find((animation) => animation.animationName === "lumine-loading-delay");
+    assert.ok(delay);
+    delay.pause();
+    delay.currentTime = 100;
+    assert.equal(getComputedStyle(loading).opacity, "0");
+    delay.finish();
     assert.equal(getComputedStyle(loading).opacity, "1");
     assert.notEqual(getComputedStyle(loading).display, "none");
     await lumine.workspace.open();
@@ -1181,6 +1188,29 @@ describe("pending patch pane item reuse", () => {
     await copy.destroy();
   });
 
+  it("keeps a fast replacement visible but inactive and never paints a loader", async () => {
+    stylesheet = lumine.themes.requireStylesheet(
+      path.join(import.meta.dirname, "../..", "styles", "main.css"),
+    );
+    const item = await initialItem();
+    const editor = item.getHydratedView().refEditor.get();
+    const original = editor.getText();
+    const gate = deferRead("fast.txt");
+    const opening = open(uriFor("fast.txt"));
+    await waitForRead("fast.txt");
+    const loading = item.getElement().querySelector(".dock-loading");
+    assert.equal(getComputedStyle(loading).opacity, "0");
+    assert.ok(editor.getElement().closest("[inert]"));
+    assert.equal(editor.getText(), original);
+    assert.ok(editor.getElement().checkVisibility({ opacityProperty: true }));
+    gate.resolve(patchFor("fast.txt"));
+    assert.equal(await opening, item);
+    assert.equal(loading.isConnected, false);
+    assert.equal(editor.getElement().closest("[inert]"), null);
+    assert.equal(item.getHydratedView().refEditor.get(), editor);
+    assert.ok(editor.getText().includes("fast.txt"));
+  });
+
   it("shows loading over the reused patch and lets the newest selection win", async () => {
     stylesheet = lumine.themes.requireStylesheet(
       path.join(import.meta.dirname, "../..", "styles", "main.css"),
@@ -1203,8 +1233,27 @@ describe("pending patch pane item reuse", () => {
     const latest = deferRead("three.txt");
     const previousOpen = open(uriFor("two.txt"));
     await waitForRead("two.txt");
-    assert.ok(item.getElement().querySelector(".dock-loading").textContent.includes("two.txt"));
+    const loading = item.getElement().querySelector(".dock-loading");
+    assert.ok(loading.textContent.includes("two.txt"));
     assert.ok(editor.getElement().closest("[inert]"));
+    const changes = item.getElement().querySelector(".git-panel-ChangesView");
+    const animations = [
+      loading
+        .getAnimations()
+        .find((animation) => animation.animationName === "lumine-loading-delay"),
+      changes
+        .getAnimations()
+        .find((animation) => animation.animationName === "git-panel-retire-preview"),
+    ];
+    for (const animation of animations) {
+      assert.ok(animation);
+      animation.pause();
+      animation.currentTime = 100;
+    }
+    assert.ok(visible(header));
+    assert.ok(visible(editor.getElement()));
+    assert.equal(visible(loading), false);
+    for (const animation of animations) animation.finish();
     assert.equal(visible(header), false);
     assert.equal(visible(editor.getElement()), false);
     assert.ok(visible(item.getElement().querySelector(".dock-loading")));
@@ -1219,6 +1268,7 @@ describe("pending patch pane item reuse", () => {
     const latestOpen = open(uriFor("three.txt"));
     await waitForRead("three.txt");
     assert.equal(item.getElement().querySelectorAll(".dock-loading").length, 1);
+    assert.equal(item.getElement().querySelector(".dock-loading"), loading);
     assert.ok(item.getElement().querySelector(".dock-loading").textContent.includes("three.txt"));
     assert.equal(item.getTitle(), "Unstaged Changes: three.txt");
     assert.deepEqual(outline, { headers: [], loading: true });
