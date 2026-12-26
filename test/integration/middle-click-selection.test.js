@@ -10,16 +10,8 @@ describe("middle-click list selection", () => {
       const item = { filePath: `${listKey}.txt` };
       const nextSelection = {};
       const selection = {
-        listKeyForItem: t.mock.fn(
-          ((value) => () => {
-            return value;
-          })(listKey),
-        ),
-        selectItem: t.mock.fn(
-          ((value) => () => {
-            return value;
-          })(nextSelection),
-        ),
+        listKeyForItem: t.mock.fn(globalThis.mockResult.value(listKey)),
+        selectItem: t.mock.fn(() => nextSelection),
       };
       const focus = t.mock.fn();
       const view = Object.assign(Object.create(StagingView.prototype), {

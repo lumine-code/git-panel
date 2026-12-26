@@ -21,11 +21,7 @@ describe("Git commit dialog presentation", () => {
       lumine.keymaps.readKeymap(path.join(import.meta.dirname, "../../keymaps/main.json")),
     );
     request = {
-      accept: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })(undefined),
-      ),
+      accept: t.mock.fn(() => Promise.resolve(undefined)),
       cancel: t.mock.fn(),
     };
   });

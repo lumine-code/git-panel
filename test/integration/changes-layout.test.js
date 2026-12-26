@@ -299,11 +299,7 @@ describe("changes diff layout", () => {
         const staged = surface.stagingStatus === "staged";
         const method = staged ? "unstageFiles" : "stageFiles";
         const gate = Promise.withResolvers();
-        repository[method] = t.mock.fn(
-          ((value) => () => {
-            return value;
-          })(gate.promise),
-        );
+        repository[method] = t.mock.fn(globalThis.mockResult.value(gate.promise));
         await mount(t, surface);
         await view.setDiffView(layout);
         await renderEditors();

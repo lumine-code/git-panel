@@ -1,9 +1,10 @@
 import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 
 import { Disposable, Emitter } from "lumine";
-import WorkdirContext, { createRepoSym } from "../../lib/models/workdir-context.js";
-import WorkdirContextPool from "../../lib/models/workdir-context-pool.js";
+
+const requireCurrent = createRequire(import.meta.url);
 
 function deferred() {
   let resolve, reject;
@@ -19,6 +20,7 @@ async function flush() {
 }
 
 describe("WorkdirContext observation leases", () => {
+  let WorkdirContext, WorkdirContextPool, createRepoSym;
   let contexts, model, core, owner, add, observers, interests;
 
   const observer = (t, { ready = Promise.resolve(), closed = Promise.resolve() } = {}) => {
@@ -26,11 +28,7 @@ describe("WorkdirContext observation leases", () => {
     const value = {
       onDidChange: (cb) => emitter.on("change", cb),
       onDidInvalidate: (cb) => emitter.on("invalidate", cb),
-      start: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(ready),
-      ),
+      start: t.mock.fn(globalThis.mockResult.value(ready)),
       destroy: t.mock.fn(() => {
         emitter.dispose();
         return closed;
@@ -53,6 +51,12 @@ describe("WorkdirContext observation leases", () => {
 
   beforeEach((t) => {
     contexts = [];
+    // The absent repository is a singleton of the current context module.
+    // Its pool, factory key and disposal must all use that same generation.
+    ({ default: WorkdirContext, createRepoSym } = requireCurrent(
+      "../../lib/models/workdir-context.js",
+    ));
+    WorkdirContextPool = requireCurrent("../../lib/models/workdir-context-pool.js").default;
     observers = [];
     interests = { status: 0, refs: 0 };
     const events = new Emitter();
@@ -83,25 +87,11 @@ describe("WorkdirContext observation leases", () => {
         interests.refs++;
         return new Disposable(() => interests.refs--);
       },
-      refreshStatusSnapshot: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })({}),
-      ),
-      refreshRefsSnapshot: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })({}),
-      ),
+      refreshStatusSnapshot: t.mock.fn(globalThis.mockResult.resolve({})),
+      refreshRefsSnapshot: t.mock.fn(globalThis.mockResult.resolve({})),
     };
     owner = { repository: core, dispose: t.mock.fn() };
-    add = t.mock.method(
-      lumine.repositories,
-      "add",
-      ((value) => () => {
-        return Promise.resolve(value);
-      })(owner),
-    );
+    add = t.mock.method(lumine.repositories, "add", globalThis.mockResult.resolve(owner));
   });
 
   afterEach(async () => {

@@ -1,19 +1,19 @@
 import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
+import { createRequire } from "node:module";
 
 import fs from "fs";
 import externalGit from "../helpers/external-git.js";
 import os from "os";
 import path from "path";
 import { Disposable } from "lumine";
-import Repository from "../../lib/models/repository.js";
-import FileSystemChangeObserver from "../../lib/models/file-system-change-observer.js";
-import WorkspaceChangeObserver, { FOCUS } from "../../lib/models/workspace-change-observer.js";
-import GitShellOutStrategy from "../../lib/git-shell-out-strategy.js";
 import { metadataDirectories, relativeMetadataPath } from "../../lib/models/repository-metadata.js";
 
+const requireCurrent = createRequire(import.meta.url);
+
 describe("Shared worktree metadata", () => {
+  let Repository, FileSystemChangeObserver, WorkspaceChangeObserver, FOCUS, GitShellOutStrategy;
   let fixture;
   let repository;
   let observer;
@@ -26,6 +26,16 @@ describe("Shared worktree metadata", () => {
     fixture = fs.realpathSync.native(
       fs.mkdtempSync(path.join(os.tmpdir(), "git-shared-metadata-")),
     );
+    // Other suites can unload the package after this file registers its tests.
+    // Loading and its lazy Present state must share a registry and FOCUS symbol.
+    Repository = requireCurrent("../../lib/models/repository.js").default;
+    FileSystemChangeObserver = requireCurrent(
+      "../../lib/models/file-system-change-observer.js",
+    ).default;
+    ({ default: WorkspaceChangeObserver, FOCUS } = requireCurrent(
+      "../../lib/models/workspace-change-observer.js",
+    ));
+    GitShellOutStrategy = requireCurrent("../../lib/git-shell-out-strategy.js").default;
   });
 
   afterEach(async () => {
@@ -59,6 +69,7 @@ describe("Shared worktree metadata", () => {
     await git(main, "worktree", "add", "--track", "-b", "linked-branch", linked, "origin/main");
     repository = new Repository(linked);
     await repository.getLoadPromise();
+    assert.equal(repository.isPresent(), true);
     core = await repository.git.getCoreRepository();
     return { main, linked, initial, common: path.join(main, ".git") };
   }
@@ -239,16 +250,8 @@ describe("Shared worktree metadata", () => {
     const strategy = new GitShellOutStrategy(fixture);
     const snapshot = { initialized: true };
     const repository = {
-      ensureRefsSnapshot: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })(snapshot),
-      ),
-      refreshRefsSnapshot: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })(snapshot),
-      ),
+      ensureRefsSnapshot: t.mock.fn(() => Promise.resolve(snapshot)),
+      refreshRefsSnapshot: t.mock.fn(() => Promise.resolve(snapshot)),
     };
     const getCoreRepositoryResult = repository;
     t.mock.method(strategy, "getCoreRepository", async () => getCoreRepositoryResult);

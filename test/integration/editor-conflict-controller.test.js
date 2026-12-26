@@ -71,11 +71,7 @@ describe("EditorConflictController", () => {
     const element = document.createElement("lumine-text-editor");
     const buffer = new TextBuffer();
     const editor = {
-      addMarkerLayer: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(layer),
-      ),
+      addMarkerLayer: t.mock.fn(() => layer),
       getElement: () => element,
       getBuffer: () => buffer,
       getPath: () => "conflicted.txt",

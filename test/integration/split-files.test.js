@@ -237,11 +237,7 @@ describe("splitting selected changed files", () => {
 
     it("does not open subsequent files if the first open is declined", async (t) => {
       const workspace = {
-        open: t.mock.fn(
-          ((value) => () => {
-            return Promise.resolve(value);
-          })(undefined),
-        ),
+        open: t.mock.fn(() => Promise.resolve(undefined)),
         getCenter: () => ({ getActivePane: () => ({}) }),
         paneForItem: t.mock.fn(),
       };

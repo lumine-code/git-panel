@@ -12,12 +12,7 @@ describe("GitRootController unsaved changes", () => {
     const directory = path.resolve("worktree");
     const dirty = { getFileState: () => "modified" };
     const clean = { getFileState: () => "unmodified" };
-    const lookup = t.mock.fn(
-      (
-        (values) => () =>
-          values.shift()
-      )([[dirty, clean], []]),
-    );
+    const lookup = t.mock.fn(globalThis.mockResult.sequence([[dirty, clean], []]));
     const controller = Object.create(GitRootController.prototype);
     controller.props = { workspace: { getTextEditorsForPath: lookup } };
     assert.deepEqual(controller.getUnsavedFiles(["dirty.txt", "closed.txt"], directory), [

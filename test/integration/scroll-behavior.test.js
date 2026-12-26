@@ -155,11 +155,7 @@ describe("scroll behavior", () => {
       ];
       const nextPatch = {
         getBuffer: () => ({ isEmpty: () => false }),
-        getSelectionRangeForIndex: t.mock.fn(
-          ((value) => () => {
-            return value;
-          })(nextRange),
-        ),
+        getSelectionRangeForIndex: t.mock.fn(() => nextRange),
       };
 
       callbacks.willUpdate();
@@ -192,16 +188,8 @@ describe("scroll behavior", () => {
       const hunk = { getRange: () => hunkRange };
       const nextPatch = {
         getBuffer: () => ({ isEmpty: () => false }),
-        getHunkAt: t.mock.fn(
-          ((value) => () => {
-            return value;
-          })(hunk),
-        ),
-        getSelectionRangeForIndex: t.mock.fn(
-          ((value) => () => {
-            return value;
-          })(nextRange),
-        ),
+        getHunkAt: t.mock.fn(() => hunk),
+        getSelectionRangeForIndex: t.mock.fn(() => nextRange),
       };
 
       callbacks.willUpdate();
@@ -224,9 +212,7 @@ describe("scroll behavior", () => {
         getBuffer: () => ({ isEmpty: () => true }),
         getHunkAt: t.mock.fn(() => undefined),
         getSelectionRangeForIndex: t.mock.fn(
-          ((value) => () => {
-            return value;
-          })([
+          globalThis.mockResult.value([
             [0, 0],
             [0, 0],
           ]),
@@ -247,9 +233,7 @@ describe("scroll behavior", () => {
       const nextPatch = {
         getBuffer: () => ({ isEmpty: () => false }),
         getSelectionRangeForIndex: t.mock.fn(
-          ((value) => () => {
-            return value;
-          })([
+          globalThis.mockResult.value([
             [8, 0],
             [8, Infinity],
           ]),

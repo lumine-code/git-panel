@@ -29,22 +29,10 @@ describe("recent commit selection and preview opening", () => {
     destroySubscription = { dispose: t.mock.fn() };
     repository = { getWorkingDirectoryPath: () => workdir };
     workspace = {
-      onDidChangeActivePaneItem: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(subscription),
-      ),
-      onDidDestroyPaneItem: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(destroySubscription),
-      ),
+      onDidChangeActivePaneItem: t.mock.fn(globalThis.mockResult.value(subscription)),
+      onDidDestroyPaneItem: t.mock.fn(globalThis.mockResult.value(destroySubscription)),
       getActivePaneItem: t.mock.fn(() => null),
-      open: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })({}),
-      ),
+      open: t.mock.fn(globalThis.mockResult.resolve({})),
     };
     controller = createViewModel(RecentCommitsController, {
       repository,
@@ -128,10 +116,7 @@ describe("recent commit selection and preview opening", () => {
   it("ignores an earlier open completion after a newer preview has opened", async () => {
     const opening = deferred();
     workspace.open.mock.mockImplementation(
-      (
-        (values) => () =>
-          values.shift()
-      )([opening.promise, Promise.resolve({})]),
+      globalThis.mockResult.sequence([opening.promise, Promise.resolve({})]),
     );
     const previousOpen = controller.openCommit({ sha: "first", preserveFocus: true });
 
@@ -147,10 +132,7 @@ describe("recent commit selection and preview opening", () => {
   it("ignores an earlier completion even when both preview requests name the same commit", async () => {
     const opening = deferred();
     workspace.open.mock.mockImplementation(
-      (
-        (values) => () =>
-          values.shift()
-      )([opening.promise, Promise.resolve({})]),
+      globalThis.mockResult.sequence([opening.promise, Promise.resolve({})]),
     );
     const previousOpen = controller.openCommit({ sha: "first", preserveFocus: true });
 
@@ -440,10 +422,7 @@ describe("recent commit selection and preview opening", () => {
     const previousLoading = deferred();
     const nextLoading = deferred();
     const loadMoreCommits = t.mock.fn(
-      (
-        (values) => () =>
-          values.shift()
-      )([previousLoading.promise, nextLoading.promise]),
+      globalThis.mockResult.sequence([previousLoading.promise, nextLoading.promise]),
     );
     await controller.update({ ...controller.props, hasMoreCommits: true, loadMoreCommits });
     await controller.selectCommit("third");

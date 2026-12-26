@@ -42,11 +42,7 @@ describe("GitPackage startup repository selection", () => {
       activeObservation: previous,
       pendingActiveObservations: new Set(),
       contextPool: {
-        retain: t.mock.fn(
-          ((value) => () => {
-            return value;
-          })(next),
-        ),
+        retain: t.mock.fn(() => next),
       },
       scheduleRerender: t.mock.fn(),
       switchboard: { didFinishActiveContextUpdate: t.mock.fn() },
@@ -97,11 +93,7 @@ describe("GitPackage startup repository selection", () => {
       },
       subscriptions: { add: t.mock.fn() },
       ensureRootController: t.mock.fn(),
-      invokeGitController: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(Promise.resolve()),
-      ),
+      invokeGitController: t.mock.fn(globalThis.mockResult.value(Promise.resolve())),
     };
 
     GitPackage.prototype.registerGlobalCommands.call(packageInstance);
@@ -123,10 +115,7 @@ describe("GitPackage startup repository selection", () => {
       pendingActiveContextOptions: null,
       activeContextUpdatePromise: null,
       updateActiveContext: t.mock.fn(
-        (
-          (values) => () =>
-            values.shift()
-        )([firstUpdate, Promise.resolve()]),
+        globalThis.mockResult.sequence([firstUpdate, Promise.resolve()]),
       ),
       runActiveContextUpdates: GitPackage.prototype.runActiveContextUpdates,
     };
@@ -164,11 +153,7 @@ describe("GitPackage startup repository selection", () => {
       activationDisposed: false,
       switchboard: { didScheduleActiveContextUpdate() {} },
       notificationManager: { addWarning: t.mock.fn() },
-      updateActiveContext: t.mock.fn(
-        ((value) => () => {
-          return Promise.reject(value);
-        })(error),
-      ),
+      updateActiveContext: t.mock.fn(() => Promise.reject(error)),
       runActiveContextUpdates: GitPackage.prototype.runActiveContextUpdates,
     };
     const refresh = GitPackage.prototype.scheduleActiveContextUpdate.call(packageInstance);
@@ -417,12 +402,7 @@ describe("GitPackage startup repository selection", () => {
       switchboard: { didScheduleActiveContextUpdate: t.mock.fn() },
       pendingActiveContextOptions: null,
       activeContextUpdatePromise: null,
-      updateActiveContext: t.mock.fn(
-        (
-          (values) => () =>
-            values.shift()
-        )([previous, current]),
-      ),
+      updateActiveContext: t.mock.fn(globalThis.mockResult.sequence([previous, current])),
       runActiveContextUpdates: GitPackage.prototype.runActiveContextUpdates,
     };
     const previousUpdate = GitPackage.prototype.scheduleActiveContextUpdate.call(packageInstance);

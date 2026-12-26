@@ -41,11 +41,7 @@ describe("CommitController existing editor activation", () => {
   it("routes the expanded commit editor through the workspace", async (t) => {
     const editor = { getPath: () => "COMMIT_EDITMSG" };
     const workspace = {
-      open: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(Promise.resolve(editor)),
-      ),
+      open: t.mock.fn(globalThis.mockResult.value(Promise.resolve(editor))),
     };
     const controller = Object.create(CommitController.prototype);
     controller.props = { workspace };

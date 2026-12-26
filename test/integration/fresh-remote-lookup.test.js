@@ -14,11 +14,7 @@ describe("authoritative core remotes", () => {
       },
     ];
     const repository = {
-      ensureRefsSnapshot: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })({ remotes }),
-      ),
+      ensureRefsSnapshot: t.mock.fn(globalThis.mockResult.resolve({ remotes })),
     };
     const getCoreRepositoryResult = repository;
     t.mock.method(strategy, "getCoreRepository", async () => getCoreRepositoryResult);
@@ -40,9 +36,7 @@ describe("authoritative core remotes", () => {
     const repository = {
       ensureRefsSnapshot: t.mock.fn(),
       refreshRefsSnapshot: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(new Promise((resolve) => (finish = resolve))),
+        globalThis.mockResult.value(new Promise((resolve) => (finish = resolve))),
       ),
     };
     const getCoreRepositoryResult2 = repository;

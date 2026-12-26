@@ -72,11 +72,7 @@ describe("image previews in mounted patch layouts", () => {
     globalThis.attachToDOM(container);
     repository = {
       getWorkingDirectoryPath: () => workingDirectory,
-      readFileAtEndpoint: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })(imageBytes),
-      ),
+      readFileAtEndpoint: t.mock.fn(globalThis.mockResult.resolve(imageBytes)),
     };
   });
 

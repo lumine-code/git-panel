@@ -39,11 +39,7 @@ describe("native changed-file readiness and navigation", () => {
         ],
       },
     ]);
-    readPatch = t.mock.fn(
-      ((value) => () => {
-        return Promise.resolve(value);
-      })(patch),
-    );
+    readPatch = t.mock.fn(globalThis.mockResult.resolve(patch));
     release = t.mock.fn();
     const repository = {
       isLoading: () => loading,
@@ -156,11 +152,7 @@ describe("current-file diff command guards", () => {
     };
     const editor = {
       getPath: () => import.meta.filename,
-      getCursorBufferPosition: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })({ row: 4 }),
-      ),
+      getCursorBufferPosition: t.mock.fn(globalThis.mockResult.value({ row: 4 })),
     };
     activeItem = editor;
     const coreRepository = {
@@ -180,11 +172,7 @@ describe("current-file diff command guards", () => {
     const open = t.mock.fn(async () => mockResult2);
     const workspace = {
       open,
-      getFocusedWindow: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })({}),
-      ),
+      getFocusedWindow: t.mock.fn(globalThis.mockResult.value({})),
       paneForItem: (candidate) => (candidate === item || candidate === editor ? pane : null),
     };
     controller.quietlySelectItem = t.mock.fn();
@@ -318,10 +306,7 @@ describe("current-file diff command guards", () => {
     t.mock.method(
       fs,
       "realpath",
-      (
-        (values) => () =>
-          values.shift()
-      )([olderPath.promise, Promise.resolve(import.meta.filename)]),
+      globalThis.mockResult.sequence([olderPath.promise, Promise.resolve(import.meta.filename)]),
     );
     const older = controller.viewChangesForCurrentFile("unstaged", event);
     const mockResult6 = { row: 8 };
@@ -406,9 +391,7 @@ describe("current-file diff command guards", () => {
       },
       repositorySetup: {
         openInitializeDialog: t.mock.fn(
-          ((value) => () => {
-            return Promise.resolve(value);
-          })({
+          globalThis.mockResult.resolve({
             getWorkingDirectory: () => projectPath,
           }),
         ),

@@ -128,11 +128,7 @@ describe("GitTabController conflict staging", () => {
 
   it("refuses to stage an unready merge conflict", async (t) => {
     const repository = {
-      pathHasMergeMarkers: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(Promise.resolve(false)),
-      ),
+      pathHasMergeMarkers: t.mock.fn(globalThis.mockResult.value(Promise.resolve(false))),
       stageFiles: t.mock.fn(),
     };
     const notificationManager = { addWarning: t.mock.fn() };
@@ -159,11 +155,7 @@ describe("GitTabController conflict staging", () => {
   it("stages a saved marker-free conflict", async (t) => {
     const repository = {
       pathHasMergeMarkers: () => Promise.resolve(false),
-      stageFiles: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(Promise.resolve()),
-      ),
+      stageFiles: t.mock.fn(globalThis.mockResult.value(Promise.resolve())),
     };
     const controller = Object.create(GitTabController.prototype);
     controller.props = {
@@ -186,11 +178,7 @@ describe("GitTabController conflict staging", () => {
   it("requires confirmation for marker-free non-text conflicts", async (t) => {
     const repository = {
       pathHasMergeMarkers: () => Promise.resolve(false),
-      stageFiles: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(Promise.resolve()),
-      ),
+      stageFiles: t.mock.fn(globalThis.mockResult.value(Promise.resolve())),
     };
     const markResolutionSelected = t.mock.fn();
     const controller = Object.create(GitTabController.prototype);
@@ -204,11 +192,7 @@ describe("GitTabController conflict staging", () => {
       workingDirectoryPath: "C:\\repo",
       mergeConflicts: [{ filePath: "binary.dat" }],
       unstagedChanges: [],
-      confirm: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(Promise.resolve(0)),
-      ),
+      confirm: t.mock.fn(globalThis.mockResult.value(Promise.resolve(0))),
     };
 
     await controller.stageFiles(["binary.dat"]);

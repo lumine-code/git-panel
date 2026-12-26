@@ -205,11 +205,7 @@ describe("GitTabContainer history pagination", () => {
   it("anchors each older page to the displayed history instead of a moving HEAD", async (t) => {
     const commits = Array.from({ length: 16 }, (_, index) => commit(`older-${index}`));
     const repository = {
-      getRecentCommits: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })(commits),
-      ),
+      getRecentCommits: t.mock.fn(() => Promise.resolve(commits)),
     };
     const container = createViewModel(GitTabContainer, { repository });
     const data = page(repository, "head");
@@ -235,11 +231,7 @@ describe("GitTabContainer history pagination", () => {
   it("allows a failed page to be retried at the same history position", async (t) => {
     const failedRead = deferred();
     const repository = {
-      getRecentCommits: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(failedRead.promise),
-      ),
+      getRecentCommits: t.mock.fn(globalThis.mockResult.value(failedRead.promise)),
     };
     const container = createViewModel(GitTabContainer, { repository });
     const data = page(repository, "head");
@@ -263,11 +255,7 @@ describe("GitTabContainer history pagination", () => {
   it("lets concurrent callers wait for the same page to reach the rendered history", async (t) => {
     const read = deferred();
     const repository = {
-      getRecentCommits: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(read.promise),
-      ),
+      getRecentCommits: t.mock.fn(globalThis.mockResult.value(read.promise)),
     };
     const container = createViewModel(GitTabContainer, { repository });
     const data = page(repository, "head");
@@ -299,18 +287,10 @@ describe("GitTabContainer history pagination", () => {
       const oldRead = deferred();
       const newRead = deferred();
       const oldRepository = {
-        getRecentCommits: t.mock.fn(
-          ((value) => () => {
-            return value;
-          })(oldRead.promise),
-        ),
+        getRecentCommits: t.mock.fn(globalThis.mockResult.value(oldRead.promise)),
       };
       const newRepository = {
-        getRecentCommits: t.mock.fn(
-          ((value) => () => {
-            return value;
-          })(newRead.promise),
-        ),
+        getRecentCommits: t.mock.fn(globalThis.mockResult.value(newRead.promise)),
       };
       const container = createViewModel(GitTabContainer, { repository: oldRepository });
       container.getRecentCommitProps(page(oldRepository, "old-head"));
@@ -346,11 +326,7 @@ describe("GitTabContainer history pagination", () => {
   it("discards an older page when the displayed history changes while it loads", async (t) => {
     const read = deferred();
     const repository = {
-      getRecentCommits: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(read.promise),
-      ),
+      getRecentCommits: t.mock.fn(globalThis.mockResult.value(read.promise)),
     };
     const container = createViewModel(GitTabContainer, { repository });
     container.getRecentCommitProps(page(repository, "old-head"));

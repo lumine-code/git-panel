@@ -54,11 +54,7 @@ describe("old and new image previews", () => {
 
   beforeEach((t) => {
     repository = {
-      readFileAtEndpoint: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })(png),
-      ),
+      readFileAtEndpoint: t.mock.fn(globalThis.mockResult.resolve(png)),
     };
     createURL = t.mock.method(URL, "createObjectURL");
     revokeURL = t.mock.method(URL, "revokeObjectURL");
@@ -212,11 +208,7 @@ describe("old and new image previews", () => {
     const previousLoad = view.loading;
     const previousSignal = repository.readFileAtEndpoint.mock.calls.at(0).arguments[2].signal;
     const replacement = {
-      readFileAtEndpoint: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })(png),
-      ),
+      readFileAtEndpoint: t.mock.fn(globalThis.mockResult.resolve(png)),
     };
     await flushViews(() =>
       view.update({

@@ -1843,10 +1843,7 @@ describe("pending patch pane item reuse", () => {
       finishCurrent = resolve;
     });
     repository.applyPatchToIndex.mock.mockImplementation(
-      (
-        (values) => () =>
-          values.shift()
-      )([previousGate, currentGate]),
+      globalThis.mockResult.sequence([previousGate, currentGate]),
     );
     const previous = controller.toggleRows();
     await flushViews(() => {});

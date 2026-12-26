@@ -41,11 +41,7 @@ describe("RepositoryConflictController", () => {
     const unsubscribe = t.mock.fn();
     return {
       getWorkingDirectoryPath: () => directory,
-      getMergeConflicts: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })([conflict]),
-      ),
+      getMergeConflicts: t.mock.fn(globalThis.mockResult.resolve([conflict])),
       isRebasing: async () => false,
       onDidUpdate(callback) {
         const subscription = emitter.on("did-update", callback);
@@ -190,10 +186,7 @@ describe("RepositoryConflictController", () => {
     const delayedB = Promise.withResolvers();
     const currentA = Promise.withResolvers();
     repositoryA.getMergeConflicts.mock.mockImplementation(
-      (
-        (values) => () =>
-          values.shift()
-      )([earlierA.promise, currentA.promise]),
+      globalThis.mockResult.sequence([earlierA.promise, currentA.promise]),
     );
     const mockResult5 = delayedB.promise;
     repositoryB.getMergeConflicts.mock.mockImplementation(() => mockResult5);

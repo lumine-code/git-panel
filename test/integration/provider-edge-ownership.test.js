@@ -31,11 +31,7 @@ describe("Git Panel independent service edges", () => {
       const api =
         service === "busy-signal"
           ? {
-              create: t.mock.fn(
-                ((value) => () => {
-                  return value;
-                })(provider),
-              ),
+              create: t.mock.fn(() => provider),
             }
           : factory;
       const lease = lumine.packages.serviceHub.provide(service, "1.0.0", api);

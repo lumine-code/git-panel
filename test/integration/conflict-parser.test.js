@@ -192,11 +192,7 @@ describe("conflict parsing", () => {
   it("scans long conflict bodies from one snapshot and stops at a final separator", (t) => {
     const source = textSource("<<<<<<< HEAD\n" + "ordinary body row\n".repeat(10000) + "=======");
     const buffer = {
-      getTextSnapshot: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(source),
-      ),
+      getTextSnapshot: t.mock.fn(() => source),
     };
     const editor = { getBuffer: () => buffer };
     assert.deepEqual(Conflict.allFromEditor(editor, null, false), []);

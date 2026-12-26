@@ -23,11 +23,7 @@ describe("pane observation ownership", () => {
       dispose: t.mock.fn(),
     };
     const pool = {
-      retain: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(lease),
-      ),
+      retain: t.mock.fn(() => lease),
       onDidChangePoolContexts: (callback) => emitter.on("change", callback),
     };
     const didChange = t.mock.fn();

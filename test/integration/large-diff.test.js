@@ -51,11 +51,7 @@ describe("large Git diffs", () => {
 
   it("requests the panel's larger budget for file, staged and commit diffs", async (t) => {
     const repository = {
-      getDiff: t.mock.fn(
-        ((value) => () => {
-          return Promise.resolve(value);
-        })({ files: [] }),
-      ),
+      getDiff: t.mock.fn(globalThis.mockResult.resolve({ files: [] })),
       getStatusSnapshot: () => ({ initialized: true, head: { unborn: false } }),
       getCommits: async () => ({
         commits: [
@@ -138,11 +134,7 @@ describe("large Git diffs", () => {
         props: {
           workingDirectoryPath: "example-repository",
           workspace: {
-            open: t.mock.fn(
-              ((value) => () => {
-                return Promise.reject(value);
-              })(error),
-            ),
+            open: t.mock.fn(() => Promise.reject(error)),
           },
           notificationManager,
         },
@@ -170,11 +162,7 @@ describe("large Git diffs", () => {
       props: {
         workingDirectoryPath: "example-repository",
         workspace: {
-          open: t.mock.fn(
-            ((value) => () => {
-              return Promise.reject(value);
-            })(error),
-          ),
+          open: t.mock.fn(() => Promise.reject(error)),
         },
         notificationManager,
       },

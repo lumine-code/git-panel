@@ -86,11 +86,7 @@ describe("staging selection across asynchronous refreshes", () => {
       resolve = resolveHydrated;
     });
     const item = {
-      whenHydrated: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(hydrated),
-      ),
+      whenHydrated: t.mock.fn(() => hydrated),
     };
     const mockResult = item;
     activeItem.mock.mockImplementation(() => mockResult);

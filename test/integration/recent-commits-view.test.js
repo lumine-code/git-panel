@@ -273,10 +273,7 @@ describe("recent commit history interactions", () => {
       const previousLoading = deferred();
       const currentLoading = deferred();
       loadMore.mock.mockImplementation(
-        (
-          (values) => () =>
-            values.shift()
-        )([previousLoading.promise, currentLoading.promise]),
+        globalThis.mockResult.sequence([previousLoading.promise, currentLoading.promise]),
       );
       const previous = view.loadMoreCommitsAtScrollEnd(scrollEnd);
 
