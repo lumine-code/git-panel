@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { Disposable, Emitter } from "lumine";
 
+import GitShellOutStrategy from "../../lib/git-shell-out-strategy.js";
+import Repository from "../../lib/models/repository.js";
+import Present from "../../lib/models/repository-states/present.js";
 import GitTabView from "../../lib/views/git-tab-view.js";
 import GitTabContainer from "../../lib/containers/git-tab-container.js";
 import RefHolder from "../../lib/models/ref-holder.js";
@@ -172,6 +175,56 @@ describe("Git tab initial repository loading", () => {
     await flushViews(() => latest.resolve([{ filePath: "final.txt", status: "modified" }]));
     assert.equal(view.element.querySelector(".git-panel-StagingView"), staging);
     assert.equal(file(), "final.txt");
+  });
+
+  it("replaces stale actions with the path limit and recovers when the repository fits", async (t) => {
+    const source = nextRepository(t, "limit");
+    const strategy = Object.create(GitShellOutStrategy.prototype);
+    const snapshot = {
+      counts: { total: 50000 },
+      files: [{ path: "current.txt", kind: "untracked", submodule: {} }],
+    };
+    let status = snapshot;
+    strategy.getCoreRepository = async () => ({ ensureStatusSnapshot: async () => status });
+    const repo = Object.create(Repository.prototype);
+    repo.state = Object.create(Present.prototype);
+    repo.state.git = () => strategy;
+    repo.state.repository = source.model;
+    for (const key of ["getUnstagedChanges", "getStagedChanges", "getMergeConflicts"])
+      source.model[key] = repo[key].bind(repo);
+    const get = lumine.config.get.bind(lumine.config);
+    t.mock.method(lumine.config, "get", (key, ...args) =>
+      key === "git-panel.warnLargeRepo" ? true : get(key, ...args),
+    );
+    const hint = t.mock.method(lumine.notifications, "addHint", () => {});
+    const controllerRef = new RefHolder();
+    view = new GitTabContainer({ ...containerProps(), repository: source.model, controllerRef });
+    globalThis.attachToDOM(view.element);
+    await flushViews(async () => {});
+    const workspace = lumine.workspace.getElement();
+    const canStage = () => lumine.commands.canDispatch(workspace, "git-panel:stage-all-changes");
+    assert.equal(canStage(), true);
+    const controller = controllerRef.get();
+    const pending = controller.refStagingView.get().getNextListUpdatePromise();
+    status = { counts: { total: 50001 } };
+    await flushViews(() => source.refresh());
+    await pending;
+    assert.equal(view.element.querySelector(".git-panel-StagingView"), null);
+    assert.equal(canStage(), false);
+    assert.equal(await controller.prepareToCommit(), false);
+    const message = view.element.querySelector(".too-many-changes");
+    assert.ok(message.textContent.includes((50000).toLocaleString()));
+    await flushViews(() => source.refresh());
+    assert.equal(view.element.querySelector(".too-many-changes"), message);
+    assert.equal(hint.mock.callCount(), 1);
+    status = snapshot;
+    await flushViews(() => source.refresh());
+    assert.equal(view.element.querySelector(".too-many-changes"), null);
+    assert.equal(canStage(), true);
+    assert.equal(
+      view.element.querySelector(".git-panel-FilePatchListView-path").textContent,
+      "current.txt",
+    );
   });
 
   it("retires the previous actions on a failed switch and recovers on a later update", async (t) => {

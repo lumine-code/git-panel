@@ -135,6 +135,28 @@ describe("changed file list stability", () => {
     );
   });
 
+  it("enumerates an accepted projection once and replaces only changed rows on refresh", async (t) => {
+    const { repository } = repositoryWithBundle(t);
+    const before = { "z.txt": "modified", "a.txt": "added" };
+    const ownKeys = t.mock.fn(Reflect.ownKeys);
+    let unstagedFiles = new Proxy(before, { ownKeys });
+    repository.getStatusBundle.mock.mockImplementation(async () => ({ unstagedFiles }));
+    const initial = await repository.getUnstagedChanges();
+    assert.equal(await repository.getUnstagedChanges(), initial);
+    assert.equal(ownKeys.mock.callCount(), 1);
+    assert.equal(repository.getStatusBundle.mock.callCount(), 2);
+    unstagedFiles = { ...before, "z.txt": "deleted" };
+    const refreshed = await repository.getUnstagedChanges();
+    assert.equal(refreshed[0], initial[0]);
+    assert.notEqual(refreshed[1], initial[1]);
+    assert.equal(refreshed[1].status, "deleted");
+    assert.equal(initial[1].status, "modified");
+    assert.deepEqual(
+      (await repository.getChangedFileList("unstagedFiles", false)).map((row) => row.filePath),
+      ["z.txt", "a.txt"],
+    );
+  });
+
   it("keeps the three lists independent in one repository", async (t) => {
     const fixture = repositoryWithBundle(t, {
       unstagedFiles: { "file.txt": "modified" },

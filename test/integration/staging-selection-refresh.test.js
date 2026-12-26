@@ -310,6 +310,23 @@ describe("staging selection across asynchronous refreshes", () => {
     assert.deepEqual(selectedPaths("staged"), [file]);
     await flushViews(() => view.followEditor(path.join(workingDirectoryPath, "clean.txt")));
     assert.equal(view.state.selection.getSelectedCount(), 0);
+    const document = PatchDocument.selection(workingDirectoryPath, [
+      { relPath: file, stagingStatus: "staged" },
+      { relPath: "gone.txt", stagingStatus: "staged" },
+      { relPath: file, stagingStatus: "unstaged" },
+    ]);
+    const item = {
+      whenHydrated: async () => ({
+        getWorkingDirectory: () => workingDirectoryPath,
+        getDocument: () => document,
+      }),
+    };
+    activeItem.mock.mockImplementation(() => item);
+    await flushViews(() => view.syncWithWorkspace());
+    assert.deepEqual(
+      [...view.state.selection.getSelectedItems()],
+      [unstagedChanges.at(-1), stagedChanges.at(-1)],
+    );
     assert.equal(reads, 0);
   });
 

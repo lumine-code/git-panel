@@ -97,6 +97,21 @@ describe("changed-file selection across list refreshes", () => {
     assert.equal(updated.getHeadItem(), refreshed[0]);
   });
 
+  it("checks only retained positions and remaps a deselected Shift anchor when it moves", () => {
+    const original = rows("a", "b", "c", "d", "e");
+    const selection = new ListSelection({ items: original })
+      .addOrSubtractSelection(original[3])
+      .addOrSubtractSelection(original[3]);
+    const refreshed = rows("a", "b", "new", "d", "e", "f");
+    const retained = selection.setItems(refreshed, (item) => {
+      assert.ok(item.filePath === "a.txt" || item.filePath === "d.txt");
+      return item.filePath;
+    });
+    const shifted = retained.setItems(rows("a", "b", "d", "new"), idForItem);
+    assert.equal(shifted.getTailIndex(), 2);
+    assert.deepEqual(selectedPaths(shifted), ["a.txt"]);
+  });
+
   it("falls back to the nearest remaining row when every selected file disappears", () => {
     const original = rows("a", "b", "c", "d", "e");
     const selection = new ListSelection({ items: original })
