@@ -6,6 +6,18 @@ const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const execute = promisify(execFile);
 
+async function removeFixture(root, directory) {
+  const relative = path.relative(root, directory);
+  if (
+    !relative ||
+    relative === ".." ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  )
+    throw Error("Unsafe cleanup");
+  await fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+}
+
 describe("Patch row action snapshot ownership", () => {
   let root, directory, repositories, adapters, patches, view, service;
   beforeEach(async () => {
@@ -56,15 +68,7 @@ describe("Patch row action snapshot ownership", () => {
     await view?.destroy();
     for (const patch of patches) patch.dispose();
     for (const repository of repositories) await lumine.repositories.forget(repository);
-    const relative = path.relative(root, directory);
-    if (
-      !relative ||
-      relative === ".." ||
-      relative.startsWith(`..${path.sep}`) ||
-      path.isAbsolute(relative)
-    )
-      throw Error("Unsafe cleanup");
-    await fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    await removeFixture(root, directory);
   });
   for (const action of ["toggleRows", "discardRows"]) {
     it(`does not retarget ${action} after its real selection update awaits`, async () => {
@@ -103,73 +107,6 @@ describe("Patch row action snapshot ownership", () => {
       expect(text).toBe("before\n");
     });
   }
-  it("discards unstaged rows across files and restores them together without changing the index", async () => {
-    jasmine.useRealClock();
-    const { default: Repository } = requireCurrent("../lib/models/repository");
-    const { default: GitRootController } = requireCurrent("../lib/controllers/git-root-controller");
-    const { createViewModel } = requireCurrent("./helpers/etch");
-    const cwd = path.join(directory, "a");
-    const git = async (...args) => (await execute("git", args, { cwd, windowsHide: true })).stdout;
-    await git("config", "core.autocrlf", "false");
-    await fs.writeFile(path.join(cwd, "second.txt"), "keep\n");
-    await git("add", "--", "second.txt");
-    await fs.writeFile(path.join(cwd, "second.txt"), "keep\nremove\nretain\n");
-    await fs.writeFile(path.join(cwd, "untouched.txt"), "leave alone\n");
-    await repositories[0].refreshStatusSnapshot();
-    const repo = new Repository(cwd);
-    const owner = createViewModel(GitRootController, {
-      repository: repo,
-      workspace: lumine.workspace,
-      busySignal: null,
-      gitTabTracker: { ensureVisible() {} },
-      notificationManager: lumine.notifications,
-      confirm: async () => 0,
-    });
-    try {
-      await repo.getLoadPromise();
-      const entries = [
-        { relPath: "a.txt", stagingStatus: "staged" },
-        { relPath: "a.txt", stagingStatus: "unstaged" },
-        { relPath: "second.txt", stagingStatus: "unstaged" },
-        { relPath: "untouched.txt", stagingStatus: "unstaged" },
-      ];
-      const patch = await repo.getSelectedChangesPatch(entries);
-      const [staged, first, second] = patch.getFilePatches();
-      const row = (file) => file.getHunks()[0].getChanges()[0].getBufferRows()[0];
-      const rows = new Set([...first.getHunks()[0].getBufferRows(), row(second)]);
-      const index = await git("ls-files", "--stage");
-      const apply = spyOn(repo, "applyPatchToWorkdir").and.callThrough();
-      const check = spyOn(owner, "ensureNoUnsavedFiles").and.returnValue(false);
-      await owner.discardLines(patch, new Set([...rows, row(staged)]));
-      expect(check).not.toHaveBeenCalled();
-      await owner.discardLines(patch, rows);
-      expect(check.calls.mostRecent().args[0]).toEqual(["a.txt", "second.txt"]);
-      expect(apply).not.toHaveBeenCalled();
-      check.and.callThrough();
-      await owner.discardLines(patch, rows);
-      expect(apply).toHaveBeenCalledTimes(1);
-      const read = (file) => fs.readFile(path.join(cwd, file), "utf8");
-      expect(await read("a.txt")).toBe("before\n");
-      expect(await read("second.txt")).toBe("keep\nretain\n");
-      expect(await read("untouched.txt")).toBe("leave alone\n");
-      expect(await git("ls-files", "--stage")).toBe(index);
-      expect(
-        repo
-          .getLastHistorySnapshots()
-          .map((entry) => entry.filePath)
-          .sort(),
-      ).toEqual(["a.txt", "second.txt"]);
-      await owner.undoLastDiscard();
-      expect(await read("a.txt")).toBe("after\n");
-      expect(await read("second.txt")).toBe("keep\nremove\nretain\n");
-      expect(await git("ls-files", "--stage")).toBe(index);
-      expect(repo.getLastHistorySnapshots()).toEqual([]);
-    } finally {
-      owner.destroy();
-      repo.destroy();
-    }
-  });
-
   it("keeps foreign performance entries when the actual native view is destroyed", async () => {
     const name = "owned-test-other-package-mark";
     performance.mark(name);
@@ -215,5 +152,90 @@ describe("Patch row action snapshot ownership", () => {
       ).stdout;
     expect(await read("a")).toBe("before\nafter\n");
     expect(await read("b")).toBe("before\n");
+  });
+});
+
+describe("Working-directory row action ownership", () => {
+  let root, directory, core, repository, owner, patch, index;
+  const git = async (...args) =>
+    (await execute("git", args, { cwd: directory, windowsHide: true })).stdout;
+  const read = (file) => fs.readFile(path.join(directory, file), "utf8");
+  const write = (file, contents) => fs.writeFile(path.join(directory, file), contents);
+
+  beforeEach(async () => {
+    jasmine.useRealClock();
+    for (const name of ["openPath", "openExternal", "openApplication", "showItemInFolder"])
+      spyOn(lumine.shell, name).and.resolveTo();
+    root = await fs.realpath(os.tmpdir());
+    directory = await fs.realpath(await fs.mkdtemp(path.join(root, "patch-row-discard-")));
+    core = await lumine.repositories.initialize(directory, { initialBranch: "main" });
+    await git("config", "core.autocrlf", "false");
+    await Promise.all([write("a.txt", "before\n"), write("second.txt", "keep\n")]);
+    await git("add", "--", "a.txt", "second.txt");
+    await Promise.all([
+      write("a.txt", "after\n"),
+      write("second.txt", "keep\nremove\nretain\n"),
+      write("untouched.txt", "leave alone\n"),
+    ]);
+    await core.refreshStatusSnapshot();
+    const { default: Repository } = requireCurrent("../lib/models/repository");
+    const { default: GitRootController } = requireCurrent("../lib/controllers/git-root-controller");
+    const { createViewModel } = requireCurrent("./helpers/etch");
+    repository = new Repository(directory);
+    owner = createViewModel(GitRootController, {
+      repository,
+      workspace: lumine.workspace,
+      busySignal: null,
+      gitTabTracker: { ensureVisible() {} },
+      notificationManager: lumine.notifications,
+      confirm: async () => 0,
+    });
+    await repository.getLoadPromise();
+    patch = await repository.getSelectedChangesPatch([
+      { relPath: "a.txt", stagingStatus: "staged" },
+      { relPath: "a.txt", stagingStatus: "unstaged" },
+      { relPath: "second.txt", stagingStatus: "unstaged" },
+      { relPath: "untouched.txt", stagingStatus: "unstaged" },
+    ]);
+    index = await git("ls-files", "--stage");
+  }, 15000);
+
+  afterEach(async () => {
+    await owner?.destroy();
+    patch?.dispose();
+    repository?.destroy();
+    if (core) await lumine.repositories.forget(core);
+    if (directory) await removeFixture(root, directory);
+  });
+
+  it("discards unstaged rows across files and restores them together without changing the index", async () => {
+    const [staged, first, second] = patch.getFilePatches();
+    const row = (file) => file.getHunks()[0].getChanges()[0].getBufferRows()[0];
+    const rows = new Set([...first.getHunks()[0].getBufferRows(), row(second)]);
+    const apply = spyOn(repository, "applyPatchToWorkdir").and.callThrough();
+    const check = spyOn(owner, "ensureNoUnsavedFiles").and.returnValue(false);
+    await owner.discardLines(patch, new Set([...rows, row(staged)]));
+    expect(check).not.toHaveBeenCalled();
+    await owner.discardLines(patch, rows);
+    expect(check.calls.mostRecent().args[0]).toEqual(["a.txt", "second.txt"]);
+    expect(apply).not.toHaveBeenCalled();
+    check.and.callThrough();
+    await owner.discardLines(patch, rows);
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(await read("a.txt")).toBe("before\n");
+    expect(await read("second.txt")).toBe("keep\nretain\n");
+    expect(await read("untouched.txt")).toBe("leave alone\n");
+    expect(await git("ls-files", "--stage")).toBe(index);
+    expect(
+      repository
+        .getLastHistorySnapshots()
+        .map((entry) => entry.filePath)
+        .sort(),
+    ).toEqual(["a.txt", "second.txt"]);
+    await owner.undoLastDiscard();
+    expect(await read("a.txt")).toBe("after\n");
+    expect(await read("second.txt")).toBe("keep\nremove\nretain\n");
+    expect(await git("ls-files", "--stage")).toBe(index);
+    expect(repository.getLastHistorySnapshots()).toEqual([]);
   });
 });

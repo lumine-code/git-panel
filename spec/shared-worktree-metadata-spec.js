@@ -29,7 +29,7 @@ describe("Shared worktree metadata", () => {
   afterEach(async () => {
     await observer?.destroy();
     repository?.destroy();
-    if (core) lumine.repositories.forget(core);
+    if (core) await lumine.repositories.forget(core);
     await fs.promises.rm(fixture, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   });
 
@@ -54,9 +54,7 @@ describe("Shared worktree metadata", () => {
     await git(main, "remote", "add", "origin", "https://example.invalid/old.git");
     await git(main, "update-ref", "refs/remotes/origin/main", initial);
     await git(main, "update-ref", "refs/remotes/origin/next", initial);
-    await git(main, "worktree", "add", "-b", "linked-branch", linked);
-    await git(main, "config", "branch.linked-branch.remote", "origin");
-    await git(main, "config", "branch.linked-branch.merge", "refs/heads/main");
+    await git(main, "worktree", "add", "--track", "-b", "linked-branch", linked, "origin/main");
     repository = new Repository(linked);
     await repository.getLoadPromise();
     core = await repository.git.getCoreRepository();
@@ -175,33 +173,39 @@ describe("Shared worktree metadata", () => {
     }
   });
 
-  it("makes full refresh and focus clear mutable ref/config caches", async () => {
-    await worktree();
-    await repository.getCurrentBranch();
-    const dirty = spyOn(repository.git, "observeRefsChange").and.callThrough();
-    repository.refresh();
-    expect(dirty).toHaveBeenCalledTimes(1);
-    repository.observeFilesystemChange([{ special: FOCUS }]);
-    expect(dirty).toHaveBeenCalledTimes(2);
-  });
+  describe("after the linked worktree is ready", () => {
+    let paths;
+    beforeEach(async () => {
+      paths = await worktree();
+    }, 15000);
 
-  for (const relative of ["reftable", path.join("reftable", "tables.list")]) {
-    it(`rebuilds mutable HEAD and branch caches on publication at ${relative}`, async () => {
-      const { main, initial, common } = await worktree();
-      expect((await repository.getLastCommit()).getSha()).toBe(initial);
-      expect((await repository.getBranches()).getNames()).not.toContain("external-branch");
-      const external = (
-        await git(main, "commit-tree", "HEAD^{tree}", "-p", initial, "-m", "New backend head")
-      ).stdout.trim();
-      await git(main, "update-ref", "refs/heads/linked-branch", external);
-      await git(main, "branch", "external-branch");
-      repository.observeFilesystemChange([
-        { action: "updated", path: path.join(common, relative) },
-      ]);
-      expect((await repository.getLastCommit()).getSha()).toBe(external);
-      expect((await repository.getBranches()).getNames()).toContain("external-branch");
+    it("makes full refresh and focus clear mutable ref/config caches", async () => {
+      await repository.getCurrentBranch();
+      const dirty = spyOn(repository.git, "observeRefsChange").and.callThrough();
+      repository.refresh();
+      expect(dirty).toHaveBeenCalledTimes(1);
+      repository.observeFilesystemChange([{ special: FOCUS }]);
+      expect(dirty).toHaveBeenCalledTimes(2);
     });
-  }
+
+    for (const relative of ["reftable", path.join("reftable", "tables.list")]) {
+      it(`rebuilds mutable HEAD and branch caches on publication at ${relative}`, async () => {
+        const { main, initial, common } = paths;
+        expect((await repository.getLastCommit()).getSha()).toBe(initial);
+        expect((await repository.getBranches()).getNames()).not.toContain("external-branch");
+        const external = (
+          await git(main, "commit-tree", "HEAD^{tree}", "-p", initial, "-m", "New backend head")
+        ).stdout.trim();
+        await git(main, "update-ref", "refs/heads/linked-branch", external);
+        await git(main, "branch", "external-branch");
+        repository.observeFilesystemChange([
+          { action: "updated", path: path.join(common, relative) },
+        ]);
+        expect((await repository.getLastCommit()).getSha()).toBe(external);
+        expect((await repository.getBranches()).getNames()).toContain("external-branch");
+      });
+    }
+  });
 
   it("delegates resumed ref freshness to core's snapshot refresh", async () => {
     const strategy = new GitShellOutStrategy(fixture);
