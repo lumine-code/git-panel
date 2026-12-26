@@ -1186,6 +1186,94 @@ describe("pending patch pane item reuse", () => {
     assert.ok(editor.getText().includes("fast.txt"));
   });
 
+  it("keeps a later keyboard selection when a pending preview activates", async () => {
+    const staging = new StagingView({
+      workspace: lumine.workspace,
+      commands: lumine.commands,
+      workingDirectoryPath: workingDirectory,
+      unstagedChanges: ["one.txt", "two.txt", "three.txt"].map((filePath) => ({
+        filePath,
+        status: "modified",
+      })),
+      stagedChanges: [],
+    });
+    globalThis.attachToDOM(staging.element);
+    try {
+      const item = await initialItem();
+      const root = staging.refRoot.get();
+      root.focus();
+      await staging.quietlySelectItem("one.txt", "unstaged");
+      const second = deferRead("two.txt");
+      await lumine.commands.dispatch(root, "core:move-down");
+      const opening = lumine.commands.dispatch(root, "git-panel:show-diff-view");
+      await waitForRead("two.txt");
+      await lumine.commands.dispatch(root, "core:move-down");
+      assert.equal(staging.selectedDocument().getURI(), uriFor("three.txt"));
+      second.resolve(patchFor("two.txt"));
+      await opening;
+      await flushViews(() => {});
+      assert.equal(item.getURI(), uriFor("two.txt"));
+      assert.equal(staging.selectedDocument().getURI(), uriFor("three.txt"));
+      assert.equal(document.activeElement, root);
+      await lumine.commands.dispatch(root, "git-panel:show-diff-view");
+      assert.equal(item.getURI(), uriFor("three.txt"));
+    } finally {
+      await staging.destroy();
+    }
+  });
+
+  it("keeps unchanged text anchored while resetting a preview to another file", async () => {
+    const item = await initialItem();
+    const view = item.getHydratedView();
+    const container = view.refContainer.get();
+    const buffer = view.refEditor.get().getBuffer();
+    const layer = buffer.addMarkerLayer({ maintainHistory: true });
+    const range = [
+      [0, 1],
+      [0, 3],
+    ];
+    const marker = layer.markRange(range, { invalidate: "overlap" });
+    const checkpoint = buffer.createCheckpoint();
+    const events = [];
+    const subscriptions = [
+      container.onWillUpdatePatch(({ reset }) => events.push(reset ? "reset" : "refresh")),
+      buffer.onWillChange(() => events.push("before text")),
+      buffer.onDidChangeText(() => events.push("after text")),
+      container.onDidUpdatePatch(() => events.push("published")),
+    ];
+    try {
+      assert.equal(await open(uriFor("two.txt")), item);
+      assert.equal(view.refEditor.get().getBuffer(), buffer);
+      assert.deepEqual(events, ["reset", "before text", "after text", "published"]);
+      assert.ok(marker.isValid());
+      assert.deepEqual(marker.getRange().serialize(), range);
+      const changes = buffer.getChangesSinceCheckpoint(checkpoint);
+      assert.ok(changes.length > 0);
+      assert.ok(changes.every(({ oldRange }) => oldRange.start.row > 0));
+    } finally {
+      for (const subscription of subscriptions) subscription.dispose();
+      layer.destroy();
+    }
+  });
+
+  it("retries an evicted preview only while its navigation is current", async () => {
+    const item = await initialItem();
+    const editor = item.getHydratedView().refEditor.get();
+    const pending = deferRead("two.txt");
+    const opening = open(uriFor("two.txt"));
+    await waitForRead("two.txt");
+    emitter.emit("did-update");
+    deferredReads.delete(readKey("two.txt"));
+    pending.reject(
+      Object.assign(new Error("superseded"), { name: "AbortError", code: "ABORT_ERR" }),
+    );
+    assert.equal(await opening, item);
+    assert.equal(item.getHydratedView().refEditor.get(), editor);
+    assert.ok(editor.getText().includes("after unstaged:two.txt"));
+    assert.equal(item.getURI(), uriFor("two.txt"));
+    assert.equal(globalThis.callArgs(readPatch).filter(([file]) => file === "two.txt").length, 2);
+  });
+
   it("shows loading over the reused patch and lets the newest selection win", async () => {
     stylesheet = lumine.themes.requireStylesheet(
       path.join(import.meta.dirname, "../..", "styles", "main.css"),
