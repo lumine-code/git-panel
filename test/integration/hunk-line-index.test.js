@@ -47,12 +47,13 @@ test("appends adjacent regions in one edit while retaining each marker's extent"
   );
 });
 
-test("a CR on a region boundary still determines subsequent line endings", (t) => {
+test("a CR on a region boundary leaves subsequent LF endings intact", (t) => {
   const patch = buildMultiFilePatch([
     change("crlf.txt", ["-first\r", "+later", " unchanged", "-before", "+after"]),
   ]);
   t.after(() => patch.dispose());
-  assert.equal(patch.getBuffer().getText(), "first\r\nlater\r\nunchanged\r\nbefore\r\nafter");
+  assert.equal(patch.getBuffer().getText(), "first\r\nlater\nunchanged\nbefore\nafter");
+  assert.ok(patch.toString().endsWith("-first\r\n+later\n unchanged\n-before\n+after\n"));
   assert.equal(patch.getHunkAt(4).getNewRowAt(4), 22);
 });
 
