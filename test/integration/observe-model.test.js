@@ -26,10 +26,7 @@ describe("ObserveModel publication", () => {
     const getActiveModelDataResult = data;
     t.mock.method(view.modelObserver, "getActiveModelData", () => getActiveModelDataResult);
     view.publishModelData();
-    assert.deepEqual(
-      prepareData.mock.calls.map((call) => call.arguments),
-      [[data]],
-    );
+    assert.deepEqual(globalThis.callArgs(prepareData), [[data]]);
     assert.equal(view.element.textContent, "42");
     assert.deepEqual(order, ["prepare", "render"]);
   });
@@ -67,10 +64,7 @@ describe("ObserveModel publication", () => {
 
     view = new ObserveModel({ ...props, refreshInitialData: true });
     assert.equal(view.element.textContent, "cached");
-    assert.deepEqual(
-      fetchData.mock.calls.map((call) => call.arguments),
-      [[model]],
-    );
+    assert.deepEqual(globalThis.callArgs(fetchData), [[model]]);
     await flushViews(async () => {});
     assert.equal(view.element.textContent, "fresh");
   });

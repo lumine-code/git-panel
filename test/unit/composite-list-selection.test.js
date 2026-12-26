@@ -1,7 +1,9 @@
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
+"use strict";
 
-import CompositeListSelection from "../../lib/models/composite-list-selection.js";
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+
+const { default: CompositeListSelection } = require("../../lib/models/composite-list-selection.js");
 
 describe("CompositeListSelection", () => {
   function buildSelection() {

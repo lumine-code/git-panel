@@ -1,6 +1,5 @@
 import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import { isCloseTo } from "../helpers/is-close-to.js";
 
@@ -72,8 +71,8 @@ describe("old and new image previews", () => {
   });
 
   function endpoints() {
-    return repository.readFileAtEndpoint.mock.calls
-      .map((call) => call.arguments)
+    return globalThis
+      .callArgs(repository.readFileAtEndpoint)
       .map(([name, endpoint]) => [name, endpoint]);
   }
 
@@ -193,8 +192,7 @@ describe("old and new image previews", () => {
     await flushViews(() => view.loading);
     assert.equal(repository.readFileAtEndpoint.mock.callCount(), 4);
     assert.equal(previousSignal.aborted, true);
-    for (const url of previousURLs)
-      assert.ok(revokeURL.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [url])));
+    for (const url of previousURLs) globalThis.assertCalledWith(revokeURL, url);
     assert.equal(
       Array.from(view.urls).some((url) => previousURLs.includes(url)),
       false,
@@ -281,20 +279,20 @@ describe("old and new image previews", () => {
     const [oldURL, newURL] = Array.from(view.urls);
     const oldImage = view.element.querySelector('[data-side="old"] img');
     await flushViews(() => oldImage.dispatchEvent(new Event("error")));
-    assert.ok(revokeURL.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [oldURL])));
+    globalThis.assertCalledWith(revokeURL, oldURL);
     assert.ok(
       view.element
         .querySelector('[data-side="old"]')
         .textContent.includes("Unable to preview image"),
     );
     await view.destroy();
-    assert.ok(revokeURL.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [newURL])));
-    assert.ok(view.urls.size === 0);
+    globalThis.assertCalledWith(revokeURL, newURL);
+    assert.equal(view.urls.size, 0);
   });
 
   it("uses one image stage with a focusable, labelled divider in unified", async () => {
     await mount(file(), undefined, { layout: "unified" });
-    assert.ok(view.element.querySelectorAll("figure").length === 0);
+    assert.equal(view.element.querySelectorAll("figure").length, 0);
     assert.equal(view.element.querySelectorAll(".git-panel-ImagePatchView-stage").length, 1);
     assert.equal(view.element.querySelectorAll("img").length, 2);
     const slider = view.element.querySelector('[role="slider"]');
@@ -385,7 +383,7 @@ describe("old and new image previews", () => {
     );
     assert.equal(captured, true);
     await flushViews(() => view.update({ ...view.props, layout: "side-by-side" }));
-    assert.ok(release.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [4])));
+    globalThis.assertCalledWith(release, 4);
     assert.equal(view.dragPointerId, null);
     await flushViews(() => view.update({ ...view.props, layout: "unified" }));
     const nextHandle = view.element.querySelector('[role="slider"]');

@@ -41,10 +41,7 @@ describe("the native co-author picker", () => {
     assert.equal(input.getAttribute("role"), "combobox");
     assert.equal(input.getAttribute("aria-expanded"), "true");
     await flushViews(() => picker.handleKey(13));
-    assert.deepEqual(
-      onChange.mock.calls.map((call) => call.arguments),
-      [[[authors[1]]]],
-    );
+    assert.deepEqual(globalThis.callArgs(onChange), [[[authors[1]]]]);
     await flushViews(() => picker.update({ options: authors, value: [authors[1]], onChange }));
     await flushViews(() => picker.handleKey(8));
     assert.deepEqual(onChange.mock.calls.at(-1).arguments[0], []);
@@ -98,10 +95,9 @@ describe("the native co-author picker", () => {
     await flushViews(() => picker.handleKey(40));
     await flushViews(() => picker.handleKey(40));
     commit.excludeCoAuthor();
-    assert.deepEqual(
-      config.set.mock.calls.map((call) => call.arguments),
-      [["git-panel.excludedUsers", "previous@example.com, grace@example.com"]],
-    );
+    assert.deepEqual(globalThis.callArgs(config.set), [
+      ["git-panel.excludedUsers", "previous@example.com, grace@example.com"],
+    ]);
     await flushViews(() => picker.handleKey(27));
     const event = { abortKeyBinding: t.mock.fn() };
     assert.equal(picker.handleKey(46, event), false);
@@ -162,10 +158,7 @@ describe("the native co-author picker", () => {
       await send({ type: "keyDown", keyCode: "Enter" });
       await send({ type: "keyUp", keyCode: "Enter" });
       await wait(() => onChange.mock.callCount() > 0);
-      assert.deepEqual(
-        onChange.mock.calls.map((call) => call.arguments),
-        [[[options[4]]]],
-      );
+      assert.deepEqual(globalThis.callArgs(onChange), [[[options[4]]]]);
       assert.equal(document.activeElement, input);
     } finally {
       await send({ type: "mouseMove", x: 1, y: 1 });
@@ -201,10 +194,7 @@ describe("the native co-author picker", () => {
     assert.equal(reveal.mock.callCount(), 0);
     menu.setAttribute("data-scroll-hover-muted", "");
     menu.children[0].click();
-    assert.deepEqual(
-      onChange.mock.calls.map((call) => call.arguments),
-      [[[authors[0]]]],
-    );
+    assert.deepEqual(globalThis.callArgs(onChange), [[[authors[0]]]]);
   });
 
   it("submits a co-author from the email editor and rejects an invalid draft", async (t) => {
@@ -237,10 +227,9 @@ describe("the native co-author picker", () => {
     try {
       form.dialog.confirm();
       await flushViews(() => {});
-      assert.deepEqual(
-        setLocal.mock.calls.map((call) => call.arguments),
-        [[{ username: "A", email: "a@example.com" }]],
-      );
+      assert.deepEqual(globalThis.callArgs(setLocal), [
+        [{ username: "A", email: "a@example.com" }],
+      ]);
       assert.equal(setGlobal.mock.callCount(), 0);
       form.element.querySelector('[aria-label="Use for all repositories"]').click();
       assert.equal(setGlobal.mock.callCount(), 1);

@@ -98,10 +98,7 @@ describe("file observation for repository state", () => {
 
     await observer.start();
 
-    assert.deepEqual(
-      watch.mock.calls.map((call) => call.arguments),
-      [[directory, { recursive: true }]],
-    );
+    assert.deepEqual(globalThis.callArgs(watch), [[directory, { recursive: true }]]);
     assert.equal(observer.currentFileWatcher, handle);
   });
 
@@ -127,10 +124,7 @@ describe("file observation for repository state", () => {
       path: path.join(gitDirectory, "refs", "heads", "main"),
     };
     callbacks.change([refEvent]);
-    assert.deepEqual(
-      changed.mock.calls.map((call) => call.arguments),
-      [[[refEvent]]],
-    );
+    assert.deepEqual(globalThis.callArgs(changed), [[[refEvent]]]);
     assert.equal(watch.mock.callCount(), 1);
   });
 
@@ -147,13 +141,10 @@ describe("file observation for repository state", () => {
     const invalidated = t.mock.fn();
     observer.onDidInvalidate(invalidated);
     await observer.start();
-    assert.deepEqual(
-      watch.mock.calls.map((call) => call.arguments),
-      [
-        [directory, { recursive: true }],
-        [gitDirectory, { recursive: true }],
-      ],
-    );
+    assert.deepEqual(globalThis.callArgs(watch), [
+      [directory, { recursive: true }],
+      [gitDirectory, { recursive: true }],
+    ]);
     assert.equal(observer.currentFileWatcher, root.handle);
 
     metadata.callbacks.invalidate({ reason: "worker-restart" });
@@ -396,10 +387,7 @@ describe("workspace observation for repository state", () => {
       () => watchDirectoryResult4,
     );
     await observer.watchActiveRepositoryGitDirectory();
-    assert.deepEqual(
-      watch.mock.calls.map((call) => call.arguments),
-      [[gitDirectory, { recursive: true }]],
-    );
+    assert.deepEqual(globalThis.callArgs(watch), [[gitDirectory, { recursive: true }]]);
     return onChange;
   }
 
@@ -435,10 +423,7 @@ describe("workspace observation for repository state", () => {
 
     notify([event]);
 
-    assert.deepEqual(
-      changed.mock.calls.map((call) => call.arguments),
-      [[[event]]],
-    );
+    assert.deepEqual(globalThis.callArgs(changed), [[[event]]]);
   });
 
   it("ignores metadata lookalikes below objects and outside the chosen Git directory", async (t) => {
@@ -498,10 +483,9 @@ describe("workspace observation for repository state", () => {
       second.destroy();
       assert.equal(buffer.isDestroyed(), false);
       assert.equal(lease.disposed, true);
-      assert.deepEqual(
-        changed.mock.calls.map((call) => call.arguments),
-        [[[{ action: "renamed", path: newPath, oldPath }]]],
-      );
+      assert.deepEqual(globalThis.callArgs(changed), [
+        [[{ action: "renamed", path: newPath, oldPath }]],
+      ]);
 
       reopened = lumine.workspace.buildTextEditor({ buffer });
       lumine.workspace.getActivePane().addItem(reopened);
@@ -555,10 +539,9 @@ describe("workspace observation for repository state", () => {
     buffer.save(newPath);
     buffer.save();
 
-    assert.deepEqual(
-      changed.mock.calls.map((call) => call.arguments),
-      [[[{ action: "renamed", path: newPath, oldPath }]]],
-    );
+    assert.deepEqual(globalThis.callArgs(changed), [
+      [[{ action: "renamed", path: newPath, oldPath }]],
+    ]);
   });
 
   it("reports a rename into the repository from its prior buffer path", (t) => {
@@ -570,10 +553,9 @@ describe("workspace observation for repository state", () => {
 
     buffer.save(newPath);
 
-    assert.deepEqual(
-      changed.mock.calls.map((call) => call.arguments),
-      [[[{ action: "renamed", path: newPath, oldPath }]]],
-    );
+    assert.deepEqual(globalThis.callArgs(changed), [
+      [[{ action: "renamed", path: newPath, oldPath }]],
+    ]);
   });
 
   it("reports the prior repository path when a buffer loses its path", (t) => {
@@ -587,9 +569,8 @@ describe("workspace observation for repository state", () => {
     buffer.save();
     buffer.destroy();
 
-    assert.deepEqual(
-      changed.mock.calls.map((call) => call.arguments),
-      [[[{ action: "renamed", path: null, oldPath }]]],
-    );
+    assert.deepEqual(globalThis.callArgs(changed), [
+      [[{ action: "renamed", path: null, oldPath }]],
+    ]);
   });
 });

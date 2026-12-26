@@ -67,9 +67,8 @@ describe("optional native gutter visibility", () => {
   }
 
   function scans(spy, name = "optional-comments") {
-    return spy.mock.calls
-      .map((call) => call.arguments)
-      .filter(([properties]) => properties?.gutterName === name).length;
+    return globalThis.callArgs(spy).filter(([properties]) => properties?.gutterName === name)
+      .length;
   }
 
   it("batches mounting decorations and ignores line-number items in the global inventory", async (t) => {
@@ -103,7 +102,7 @@ describe("optional native gutter visibility", () => {
     comment.destroy();
     await paint(model);
     assert.equal(resource.gutter.isVisible(), false);
-    assert.ok(resource.gutter.getElement().getBoundingClientRect().width === 0);
+    assert.equal(resource.gutter.getElement().getBoundingClientRect().width, 0);
   });
 
   it("reacts to decoration type and gutter-name changes without accepting line-number subtypes", async () => {
@@ -134,13 +133,13 @@ describe("optional native gutter visibility", () => {
     decoration(first, 1);
     editorRef.setter(second);
     await globalThis.flushMicrotasks();
-    assert.ok(scans(firstInventory) === 0);
+    assert.equal(scans(firstInventory), 0);
     assert.equal(first.gutterWithName("optional-comments"), null);
     assert.equal(resource.gutter, second.gutterWithName("optional-comments"));
     assert.equal(resource.gutter.isVisible(), false);
     decoration(first, 2);
     await globalThis.flushMicrotasks();
-    assert.ok(scans(firstInventory) === 0);
+    assert.equal(scans(firstInventory), 0);
     assert.equal(resource.gutter.isVisible(), false);
   });
 
@@ -152,7 +151,7 @@ describe("optional native gutter visibility", () => {
     decoration(model, 5);
     await resource.destroy();
     await globalThis.flushMicrotasks();
-    assert.ok(scans(inventory) === 0);
+    assert.equal(scans(inventory), 0);
     assert.equal(model.gutterWithName("optional-comments"), null);
   });
 

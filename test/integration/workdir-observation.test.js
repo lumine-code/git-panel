@@ -43,10 +43,7 @@ describe("pane observation ownership", () => {
     await Promise.resolve();
     assert.equal(observation.getRepository(pool, "repo").name, "first");
     observation.getRepository(pool, "repo");
-    assert.deepEqual(
-      pool.retain.mock.calls.map((call) => call.arguments),
-      [["repo"]],
-    );
+    assert.deepEqual(globalThis.callArgs(pool.retain), [["repo"]]);
   });
 
   it("waits for a replacement and ignores the superseded context's completion", async (t) => {

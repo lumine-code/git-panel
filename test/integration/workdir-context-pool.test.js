@@ -1,6 +1,5 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import WorkdirContextPool from "../../lib/models/workdir-context-pool.js";
 
@@ -35,12 +34,7 @@ describe("WorkdirContextPool", () => {
     t.mock.method(pool, "replace", () => replaceResult);
 
     assert.equal(pool.reconcileRepositoryAdded(workdir), replacement);
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        pool.replace.mock.calls,
-        [workdir, {}, false],
-      ),
-    );
+    globalThis.assertCalledWith(pool.replace, workdir, {}, false);
   });
 
   it("replaces a destroyed context", (t) => {
@@ -51,11 +45,6 @@ describe("WorkdirContextPool", () => {
     t.mock.method(pool, "replace", () => replaceResult2);
 
     assert.equal(pool.reconcileRepositoryAdded(workdir), replacement);
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        pool.replace.mock.calls,
-        [workdir, {}, false],
-      ),
-    );
+    globalThis.assertCalledWith(pool.replace, workdir, {}, false);
   });
 });

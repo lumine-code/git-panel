@@ -276,7 +276,7 @@ describe("Git discard repository ownership", () => {
       await staging.discardChanges();
 
       assert.equal(
-        removeFile.mock.calls.map((call) => call.arguments).some(([target]) => target === blocked),
+        globalThis.callArgs(removeFile).some(([target]) => target === blocked),
         true,
       );
       assert.equal(notify.mock.callCount(), 1);
@@ -451,10 +451,7 @@ describe("Git discard repository ownership", () => {
       list(target).dispatchEvent(new DragEvent("dragover", options));
       list(target).dispatchEvent(new DragEvent("drop", options));
       row.dispatchEvent(new DragEvent("dragend", options));
-      assert.deepEqual(
-        attempt.mock.calls.map((call) => call.arguments),
-        [[["same.txt"], source]],
-      );
+      assert.deepEqual(globalThis.callArgs(attempt), [[["same.txt"], source]]);
       const operation = attempt.mock.calls.at(-1).result;
       await operation.stageOperationPromise;
       const changes = await readChanges();

@@ -177,10 +177,7 @@ describe("Shared worktree metadata", () => {
     const changed = t.mock.fn();
     observer.onDidChange(changed);
     await observer.watchActiveRepositoryGitDirectory();
-    assert.deepEqual(
-      watch.mock.calls.map((call) => call.arguments),
-      [[common, { recursive: true }]],
-    );
+    assert.deepEqual(globalThis.callArgs(watch), [[common, { recursive: true }]]);
     notify([{ action: "updated", path: path.join(common, "worktrees", "other", "HEAD") }]);
     notify([{ action: "created", path: path.join(common, "refs", "heads", "linked-branch.lock") }]);
     notify([

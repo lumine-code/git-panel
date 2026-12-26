@@ -32,7 +32,7 @@ describe("Git repository endpoints", () => {
     strategy.getCoreRepository = () => Promise.resolve({ getIndexFile });
 
     assert.equal(await strategy.readFileFromIndex("a.txt"), "index contents\n");
-    assert.ok(getIndexFile.mock.calls.some((call) => isDeepStrictEqual(call.arguments, ["a.txt"])));
+    globalThis.assertCalledWith(getIndexFile, "a.txt");
   });
 
   it("diffs a root commit from empty without assuming an object-id algorithm", async (t) => {
@@ -58,20 +58,13 @@ describe("Git repository endpoints", () => {
 
     await strategy.getCommits({ includePatch: true });
 
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        getDiff.mock.calls,
-        [
-          {
-            from: { type: "empty" },
-            to: { type: "commit", revision: sha256 },
-            maxBytes: 256 * 1024 * 1024,
-            detectRenames: false,
-            format: "structured",
-          },
-        ],
-      ),
-    );
+    globalThis.assertCalledWith(getDiff, {
+      from: { type: "empty" },
+      to: { type: "commit", revision: sha256 },
+      maxBytes: 256 * 1024 * 1024,
+      detectRenames: false,
+      format: "structured",
+    });
   });
 
   it("does not label an unknown revision as an unborn branch", async () => {

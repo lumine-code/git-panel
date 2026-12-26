@@ -1,6 +1,5 @@
 import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import { isCloseTo } from "../helpers/is-close-to.js";
 
@@ -176,9 +175,7 @@ describe("mounted side-by-side diff view", () => {
       assert.deepEqual(Array.from(view.props.selectedRows), [canonicalRow]);
       assert.equal(view.props.selectionMode, "line");
       lumine.commands.dispatch(editor(side).getElement(), "core:confirm");
-      assert.ok(
-        view.props.toggleRows.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [])),
-      );
+      globalThis.assertCalledWith(view.props.toggleRows);
       const staged = patch.getStagePatchForLines(view.props.selectedRows);
       patches.push(staged);
       assert.ok(staged.toString().includes(included));
@@ -339,7 +336,7 @@ describe("mounted side-by-side diff view", () => {
     assert.deepEqual([...view.props.selectedRows], []);
     await layout("unified");
     assert.deepEqual(view.getCanonicalSelectionRanges(), []);
-    assert.ok(view.getNavigationHeaders()[0].stackCount === 0);
+    assert.equal(view.getNavigationHeaders()[0].stackCount, 0);
     assert.equal(
       view.getScrollmapState().markers.some((m) => m.current),
       false,
@@ -421,10 +418,11 @@ describe("mounted side-by-side diff view", () => {
         editor(side).getTextInBufferRange(decoration.getMarker().getBufferRange()),
       );
       assert.ok(words.includes(word));
-      assert.ok(
+      assert.equal(
         editor(side).getHighlightDecorations({
           class: `git-panel-FilePatchView-word--${kind === "added" ? "deleted" : "added"}`,
-        }).length === 0,
+        }).length,
+        0,
       );
     }
   });
@@ -493,12 +491,7 @@ describe("mounted side-by-side diff view", () => {
     assert.equal(pair().activeSide, "old");
     assert.equal(editor("old").getElement().contains(document.activeElement), true);
     lumine.commands.dispatch(editor("old").getElement(), "git-panel:jump-to-file");
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        view.props.openFile.mock.calls,
-        [patch.getFilePatches()[0], [[19, 0]], true],
-      ),
-    );
+    globalThis.assertCalledWith(view.props.openFile, patch.getFilePatches()[0], [[19, 0]], true);
   });
 
   it("loads a collapsed diff through its button and refreshes a collapsed model in place", async (t) => {
@@ -517,7 +510,7 @@ describe("mounted side-by-side diff view", () => {
     await settleSelection();
     assert.equal(editor("old").getText(), "");
     assert.equal(editor("new").getText(), "");
-    assert.ok(pair().projection.hunkRanges.size === 0);
+    assert.equal(pair().projection.hunkRanges.size, 0);
   });
 
   it("aligns corresponding native rows and block headers at a narrow pane width", async (t) => {
@@ -871,6 +864,6 @@ describe("mounted side-by-side diff view", () => {
     assert.equal(oldBuffer.isDestroyed(), true);
     assert.equal(newBuffer.isDestroyed(), true);
     assert.equal(patch.isDisposed(), true);
-    assert.ok(container.querySelectorAll("lumine-text-editor").length === 0);
+    assert.equal(container.querySelectorAll("lumine-text-editor").length, 0);
   });
 });

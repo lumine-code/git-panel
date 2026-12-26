@@ -142,10 +142,7 @@ describe("render status across patch refreshes", () => {
     assert.ok(currentBuffer.getBuffer().getText().includes("next"));
     assert.notEqual(next.getBuffer(), currentBuffer.getBuffer());
     assert.equal(willUpdate.mock.callCount(), 1);
-    assert.deepEqual(
-      didUpdate.mock.calls.map((call) => call.arguments),
-      [[data.multiFilePatch]],
-    );
+    assert.deepEqual(globalThis.callArgs(didUpdate), [[data.multiFilePatch]]);
     willSub.dispose();
     didSub.dispose();
   });

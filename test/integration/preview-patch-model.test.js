@@ -201,8 +201,8 @@ describe("owned preview patch models", () => {
       { populationBudgetMs: 0, clock: () => 0 },
     );
     const snippet = preview(source, "target.txt", 4, 2);
-    assert.ok(snippet.getWordAdditionLayer().getMarkerCount() === 0);
-    assert.ok(snippet.getWordDeletionLayer().getMarkerCount() === 0);
+    assert.equal(snippet.getWordAdditionLayer().getMarkerCount(), 0);
+    assert.equal(snippet.getWordDeletionLayer().getMarkerCount(), 0);
     assert.deepEqual(snippet.getWordDiffStats(), stats);
     assert.equal(snippet.getWordDiffStats().reasons.populationBudget, 2);
     assert.notEqual(snippet.getHunkAt(0).wordDiffStats, source.getHunkAt(0).wordDiffStats);

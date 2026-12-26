@@ -160,7 +160,7 @@ describe("staging selection across asynchronous refreshes", () => {
     globalThis.attachToDOM(lumine.workspace.getElement());
     await createView(t, changesFor("staged.txt"));
     const pane = lumine.workspace.getCenter().getActivePane();
-    assert.ok(view.state.selection.getSelectedCount() === 0);
+    assert.equal(view.state.selection.getSelectedCount(), 0);
     const first = await lumine.workspace.open();
     await flushViews(() =>
       first.getBuffer().setPath(path.join(workingDirectoryPath, "staged.txt")),
@@ -179,7 +179,7 @@ describe("staging selection across asynchronous refreshes", () => {
       0,
     );
     await refreshLists();
-    assert.ok(view.state.selection.getSelectedCount() === 0);
+    assert.equal(view.state.selection.getSelectedCount(), 0);
     assert.equal(view.canShowSelection(), false);
     assert.equal(view.showFilePatchItem.mock.callCount(), 0);
   });
@@ -211,7 +211,7 @@ describe("staging selection across asynchronous refreshes", () => {
     assert.equal(view.state.selection.getActiveListKey(), "staged");
     activeItem.mock.mockImplementation(() => null);
     await flushViews(() => view.syncWithWorkspace());
-    assert.ok(view.state.selection.getSelectedCount() === 0);
+    assert.equal(view.state.selection.getSelectedCount(), 0);
     assert.equal(view.showFilePatchItem.mock.callCount(), 0);
   });
 
@@ -233,7 +233,7 @@ describe("staging selection across asynchronous refreshes", () => {
     const mockResult7 = { getPath: () => path.join(workingDirectoryPath, "clean.txt") };
     activeItem.mock.mockImplementation(() => mockResult7);
     await flushViews(() => view.syncWithWorkspace());
-    assert.ok(view.state.selection.getSelectedCount() === 0);
+    assert.equal(view.state.selection.getSelectedCount(), 0);
   });
 
   it("preserves a manually selected pair for the same path", async (t) => {
@@ -300,7 +300,7 @@ describe("staging selection across asynchronous refreshes", () => {
       return flushViews(() => view.syncWithWorkspace());
     };
     await activate(1);
-    assert.ok(list.scrollTop === 0);
+    assert.equal(list.scrollTop, 0);
     await activate(995);
     const offset = list.scrollTop;
     assert.ok(offset > 0);
@@ -320,7 +320,7 @@ describe("staging selection across asynchronous refreshes", () => {
     const mockResult12 = { getPath: () => path.join(workingDirectoryPath, relative) };
     activeItem.mock.mockImplementation(() => mockResult12);
     await createView(t);
-    assert.ok(view.state.selection.getSelectedCount() === 0);
+    assert.equal(view.state.selection.getSelectedCount(), 0);
     await refreshLists({ unstagedChanges: changesFor("a.txt", "b.txt", relative) });
     assert.equal(view.state.selection.getHeadItem().filePath, relative);
     await refreshLists({
@@ -352,7 +352,7 @@ describe("staging selection across asynchronous refreshes", () => {
       assert.equal(view.state.selection.getHeadItem(), null);
       assert.equal(view.canShowSelection(), false);
       await refreshLists();
-      assert.ok(view.state.selection.getSelectedCount() === 0);
+      assert.equal(view.state.selection.getSelectedCount(), 0);
       const mockResult14 = { getPath: () => path.join(workingDirectoryPath, file) };
       activeItem.mock.mockImplementation(() => mockResult14);
       await flushViews(() => view.syncWithWorkspace());

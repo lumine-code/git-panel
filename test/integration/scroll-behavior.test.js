@@ -1,6 +1,5 @@
 import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import { ListViewport } from "lumine";
 import { createViewModel } from "../helpers/etch.js";
@@ -98,18 +97,12 @@ describe("scroll behavior", () => {
         "before.txt",
         "after.txt",
       );
-      assert.deepEqual(
-        reveal.mock.calls.map((call) => call.arguments),
-        [[currentItem]],
-      );
+      assert.deepEqual(globalThis.callArgs(reveal), [[currentItem]]);
     });
 
     it("reveals the same file when selection moves to a different staging list", (t) => {
       const { reveal, currentItem } = transition(t, "unstaged", "staged", "same.txt", "same.txt");
-      assert.deepEqual(
-        reveal.mock.calls.map((call) => call.arguments),
-        [[currentItem]],
-      );
+      assert.deepEqual(globalThis.callArgs(reveal), [[currentItem]]);
     });
 
     it("reveals a distant row at the nearest edge without browser scrollIntoView helpers", (t) => {
@@ -172,31 +165,17 @@ describe("scroll behavior", () => {
       callbacks.willUpdate();
       callbacks.didUpdate(nextPatch);
 
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          multiFilePatch.getMaxSelectionIndex.mock.calls,
-          [view.props.selectedRows],
-        ),
-      );
-      assert.deepEqual(
-        editor.setSelectedBufferRange.mock.calls.map((call) => call.arguments),
+      globalThis.assertCalledWith(multiFilePatch.getMaxSelectionIndex, view.props.selectedRows);
+      assert.deepEqual(globalThis.callArgs(editor.setSelectedBufferRange), [
         [
-          [
-            nextRange,
-            {
-              autoscroll: false,
-            },
-          ],
+          nextRange,
+          {
+            autoscroll: false,
+          },
         ],
-      );
-      assert.deepEqual(
-        element.setScrollTop.mock.calls.map((call) => call.arguments),
-        [[125]],
-      );
-      assert.deepEqual(
-        element.setScrollLeft.mock.calls.map((call) => call.arguments),
-        [[25]],
-      );
+      ]);
+      assert.deepEqual(globalThis.callArgs(element.setScrollTop), [[125]]);
+      assert.deepEqual(globalThis.callArgs(element.setScrollLeft), [[25]]);
     });
 
     it("restores a hunk selection without overriding the saved viewport", (t) => {
@@ -228,17 +207,14 @@ describe("scroll behavior", () => {
       callbacks.willUpdate();
       callbacks.didUpdate(nextPatch);
 
-      assert.deepEqual(
-        editor.setSelectedBufferRanges.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(editor.setSelectedBufferRanges), [
         [
-          [
-            [hunkRange],
-            {
-              autoscroll: false,
-            },
-          ],
+          [hunkRange],
+          {
+            autoscroll: false,
+          },
         ],
-      );
+      ]);
     });
 
     it("resets the viewport when a refresh collapses all diff content", (t) => {
@@ -260,14 +236,8 @@ describe("scroll behavior", () => {
       callbacks.willUpdate();
       callbacks.didUpdate(nextPatch);
 
-      assert.deepEqual(
-        element.setScrollTop.mock.calls.map((call) => call.arguments),
-        [[0]],
-      );
-      assert.deepEqual(
-        element.setScrollLeft.mock.calls.map((call) => call.arguments),
-        [[0]],
-      );
+      assert.deepEqual(globalThis.callArgs(element.setScrollTop), [[0]]);
+      assert.deepEqual(globalThis.callArgs(element.setScrollLeft), [[0]]);
     });
 
     it("waits for refreshed patch props before synchronizing selected rows", (t) => {
@@ -318,18 +288,15 @@ describe("scroll behavior", () => {
       editor.scrollToBufferPosition.mock.mockImplementation(() => order.push("scroll"));
       view.scrollToFile({ changedFilePath: "file.txt", changedFilePosition: 4 });
 
-      assert.deepEqual(
-        multiFilePatch.getBufferRowForDiffPosition.mock.calls.map((call) => call.arguments),
-        [["file.txt", 4]],
-      );
-      assert.deepEqual(
-        editor.setCursorBufferPosition.mock.calls.map((call) => call.arguments),
-        [[{ row: 12, column: 0 }, { autoscroll: false }]],
-      );
-      assert.deepEqual(
-        editor.scrollToBufferPosition.mock.calls.map((call) => call.arguments),
-        [[{ row: 12, column: 0 }, { mode: "zone" }]],
-      );
+      assert.deepEqual(globalThis.callArgs(multiFilePatch.getBufferRowForDiffPosition), [
+        ["file.txt", 4],
+      ]);
+      assert.deepEqual(globalThis.callArgs(editor.setCursorBufferPosition), [
+        [{ row: 12, column: 0 }, { autoscroll: false }],
+      ]);
+      assert.deepEqual(globalThis.callArgs(editor.scrollToBufferPosition), [
+        [{ row: 12, column: 0 }, { mode: "zone" }],
+      ]);
       assert.deepEqual(order, ["cursor", "scroll"]);
     });
 

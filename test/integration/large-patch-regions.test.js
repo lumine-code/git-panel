@@ -1,6 +1,5 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import { Range } from "lumine";
 import { populateBoundedWordDiffs } from "../../lib/models/patch/word-diff.js";
@@ -36,7 +35,7 @@ describe("large patch regions without variadic argument limits", () => {
     assert.equal(stats.pairedLines, ROW_COUNT);
     assert.equal(stats.omittedPairs, ROW_COUNT);
     assert.equal(stats.reasons.populationBudget, ROW_COUNT);
-    assert.ok(stats.detailedPairs === 0);
+    assert.equal(stats.detailedPairs, 0);
     assert.equal(lineForRow.mock.callCount(), 0);
     assert.equal(clear.mock.callCount(), 2);
   });
@@ -48,13 +47,9 @@ describe("large patch regions without variadic argument limits", () => {
     patchBuffer.findMarkers = t.mock.fn((layer) => (layer === "word-addition" ? markers : []));
     const collected = patchBuffer.findAllMarkers(query);
     assert.equal(collected.length, ROW_COUNT);
-    assert.ok(collected[0] === 0);
+    assert.equal(collected[0], 0);
     assert.equal(collected[ROW_COUNT - 1], ROW_COUNT - 1);
-    assert.ok(
-      patchBuffer.findMarkers.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["word-addition", query]),
-      ),
-    );
+    globalThis.assertCalledWith(patchBuffer.findMarkers, "word-addition", query);
   });
 
   it("finds the maximum of a large unsorted selection before preserving its logical position", (t) => {
@@ -77,10 +72,7 @@ describe("large patch regions without variadic argument limits", () => {
       { getHunks: () => [{ getChanges: () => [{ intersectRows: () => intersections }] }] },
     ];
     assert.equal(model.getMaxSelectionIndex(selection), 3);
-    assert.deepEqual(
-      intersectsRow.mock.calls.map((call) => call.arguments),
-      [[ROW_COUNT + 2]],
-    );
+    assert.deepEqual(globalThis.callArgs(intersectsRow), [[ROW_COUNT + 2]]);
   });
 
   it("passes every changed row of a large hunk to staging", async (t) => {

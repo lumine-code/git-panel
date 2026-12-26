@@ -77,32 +77,26 @@ describe("primary-click list selection", () => {
         assert.equal(action.label, "Reveal File in Tree View");
         assert.notEqual(action.enabled, false);
         await lumine.commands.dispatch(target, command);
-        assert.deepEqual(
-          revealPath.mock.calls.map((call) => call.arguments),
+        assert.deepEqual(globalThis.callArgs(revealPath), [
           [
-            [
-              path.join(import.meta.dirname, item.filePath),
-              {
-                show: true,
-                navigation: true,
-              },
-            ],
+            path.join(import.meta.dirname, item.filePath),
+            {
+              show: true,
+              navigation: true,
+            },
           ],
-        );
+        ]);
         revealPath.mock.resetCalls();
         assert.deepEqual(selectedItems(), before);
       }
       const root = view.refRoot.get();
       await lumine.commands.dispatch(root, command);
-      assert.deepEqual(
-        revealPath.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(revealPath), [
         [
-          [
-            path.join(import.meta.dirname, view.state.selection.getHeadItem().filePath),
-            { show: true, navigation: true },
-          ],
+          path.join(import.meta.dirname, view.state.selection.getHeadItem().filePath),
+          { show: true, navigation: true },
         ],
-      );
+      ]);
       assert.equal(view.showFilePatchItem.mock.callCount(), 0);
       assert.equal(view.props.openFiles.mock.callCount(), 0);
       assert.equal(lumine.commands.canDispatch(lumine.workspace.getElement(), command), false);
@@ -184,10 +178,7 @@ describe("primary-click list selection", () => {
     });
     row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    assert.deepEqual(
-      replay.mock.calls.map((call) => call.arguments),
-      [[row]],
-    );
+    assert.deepEqual(globalThis.callArgs(replay), [[row]]);
     assert.deepEqual(selectedItems(), [item]);
     assert.equal(
       view.selectedDocument().getURI(),
@@ -238,10 +229,9 @@ describe("primary-click list selection", () => {
       assert.equal(send(header, "drop").defaultPrevented, true);
       send(row, "dragend");
       assert.equal(group.classList.contains("is-drop-target"), false);
-      assert.deepEqual(
-        view.props.attemptFileStageOperation.mock.calls.map((call) => call.arguments),
-        [[view.props[source + "Changes"].map((item) => item.filePath), source]],
-      );
+      assert.deepEqual(globalThis.callArgs(view.props.attemptFileStageOperation), [
+        [view.props[source + "Changes"].map((item) => item.filePath), source],
+      ]);
       assert.equal(view.showFilePatchItem.mock.callCount(), 0);
     });
   }
@@ -255,10 +245,9 @@ describe("primary-click list selection", () => {
     assert.equal(send(list, "dragover").defaultPrevented, true);
     send(list, "drop");
     send(list, "drop");
-    assert.deepEqual(
-      view.props.attemptFileStageOperation.mock.calls.map((call) => call.arguments),
-      [[["a.txt", "b.txt"], "unstaged"]],
-    );
+    assert.deepEqual(globalThis.callArgs(view.props.attemptFileStageOperation), [
+      [["a.txt", "b.txt"], "unstaged"],
+    ]);
   });
 
   it("uses the space below a short list up to the next section header", (t) => {
@@ -276,10 +265,9 @@ describe("primary-click list selection", () => {
     assert.equal(unstaged.classList.contains("is-drop-target"), false);
     assert.equal(staged.classList.contains("is-drop-target"), false);
     send(root, "drop", { clientY: 100 });
-    assert.deepEqual(
-      view.props.attemptFileStageOperation.mock.calls.map((call) => call.arguments),
-      [[["a.txt"], "staged"]],
-    );
+    assert.deepEqual(globalThis.callArgs(view.props.attemptFileStageOperation), [
+      [["a.txt"], "staged"],
+    ]);
   });
 
   it("clears the target on cancel and ignores same-section, stale and foreign drops", async () => {
@@ -331,10 +319,9 @@ describe("primary-click list selection", () => {
     assert.equal(view.props.attemptFileStageOperation.mock.callCount(), 0);
     await click(items[4]);
     assert.deepEqual(selectedItems(), [items[4]]);
-    assert.deepEqual(
-      view.showFilePatchItem.mock.calls.map((call) => call.arguments),
-      [[items[4].filePath, "unstaged"]],
-    );
+    assert.deepEqual(globalThis.callArgs(view.showFilePatchItem), [
+      [items[4].filePath, "unstaged"],
+    ]);
   });
 
   it("drags an unselected deleted file by its patch URI across a status refresh", async () => {
@@ -403,10 +390,7 @@ describe("primary-click list selection", () => {
       const open = t.mock.method(view, "showMergeConflictFileForPath", () => {});
       await click(second);
       assert.deepEqual(selectedItems(), [second]);
-      assert.deepEqual(
-        open.mock.calls.map((call) => call.arguments),
-        [[second.filePath, { activate: true }]],
-      );
+      assert.deepEqual(globalThis.callArgs(open), [[second.filePath, { activate: true }]]);
       await click(fourth, { shiftKey: true });
       assert.deepEqual(selectedItems(), [second, third, fourth]);
     });
@@ -439,10 +423,9 @@ describe("primary-click list selection", () => {
     await click(items[2]);
 
     assert.deepEqual(selectedItems(), [items[2]]);
-    assert.deepEqual(
-      view.showFilePatchItem.mock.calls.map((call) => call.arguments),
-      [[items[2].filePath, "unstaged"]],
-    );
+    assert.deepEqual(globalThis.callArgs(view.showFilePatchItem), [
+      [items[2].filePath, "unstaged"],
+    ]);
   });
 
   it("selects a continuous range with shift-click", async () => {
@@ -527,10 +510,7 @@ describe("primary-click list selection", () => {
     assert.equal(view.props.attemptFileStageOperation.mock.callCount(), 0);
     assert.equal(view.props.discardWorkDirChangesForPaths.mock.callCount(), 0);
     await view.openFile();
-    assert.deepEqual(
-      view.props.openFiles.mock.calls.map((call) => call.arguments),
-      [[["a.txt"]]],
-    );
+    assert.deepEqual(globalThis.callArgs(view.props.openFiles), [[["a.txt"]]]);
     await click(staged, { primaryModifier: true });
     assert.equal(lumine.commands.canDispatch(root, "core:confirm"), true);
     assert.equal(
@@ -538,10 +518,9 @@ describe("primary-click list selection", () => {
       true,
     );
     await lumine.commands.dispatch(root, "core:confirm");
-    assert.deepEqual(
-      view.props.attemptFileStageOperation.mock.calls.map((call) => call.arguments),
-      [[["a.txt"], "unstaged"]],
-    );
+    assert.deepEqual(globalThis.callArgs(view.props.attemptFileStageOperation), [
+      [["a.txt"], "unstaged"],
+    ]);
   });
 
   it("waits for a click before reducing a selection and preserves double-click staging", async () => {
@@ -552,14 +531,12 @@ describe("primary-click list selection", () => {
     mouse(items[1], "mouseup");
     mouse(items[1], "click");
     assert.deepEqual(selectedItems(), [items[1]]);
-    assert.deepEqual(
-      view.showFilePatchItem.mock.calls.map((call) => call.arguments),
-      [[items[1].filePath, "unstaged"]],
-    );
+    assert.deepEqual(globalThis.callArgs(view.showFilePatchItem), [
+      [items[1].filePath, "unstaged"],
+    ]);
     mouse(items[1], "dblclick");
-    assert.deepEqual(
-      view.props.attemptFileStageOperation.mock.calls.map((call) => call.arguments),
-      [[["b.txt"], "unstaged"]],
-    );
+    assert.deepEqual(globalThis.callArgs(view.props.attemptFileStageOperation), [
+      [["b.txt"], "unstaged"],
+    ]);
   });
 });

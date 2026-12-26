@@ -48,10 +48,7 @@ describe("staging list scrollbar navigation", () => {
       reveal.mock.resetCalls();
       dispatch(command);
       assert.equal(view.state.selection.getActiveListKey(), key);
-      assert.deepEqual(
-        reveal.mock.calls.map((call) => call.arguments),
-        [[view.listRefs.get(key).getOr(null)]],
-      );
+      assert.deepEqual(globalThis.callArgs(reveal), [[view.listRefs.get(key).getOr(null)]]);
       await flushViews(async () => {});
       assert.equal(reveal.mock.callCount(), 1);
     }
@@ -65,10 +62,7 @@ describe("staging list scrollbar navigation", () => {
     dispatch("git-panel:activate-next-list");
 
     assert.equal(view.state.selection.getActiveListKey(), "staged");
-    assert.deepEqual(
-      reveal.mock.calls.map((call) => call.arguments),
-      [[view.listRefs.get("staged").getOr(null)]],
-    );
+    assert.deepEqual(globalThis.callArgs(reveal), [[view.listRefs.get("staged").getOr(null)]]);
     await flushViews(async () => {});
     assert.equal(reveal.mock.callCount(), 1);
   });

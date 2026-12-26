@@ -1,6 +1,5 @@
 import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import path from "path";
 import { CompositeDisposable, Disposable } from "lumine";
@@ -317,12 +316,7 @@ describe("patch navigation outline", () => {
     const callback = t.mock.fn();
     const observation = adapter.observeHeaders(host, callback);
     assert.equal(adapter.handlesItem(host), true);
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        callback.mock.calls,
-        [[], { instant: true }],
-      ),
-    );
+    globalThis.assertCalledWith(callback, [], { instant: true });
     observation.dispose();
     const mockResult = new Disposable();
     const observeNavigationHeaders = t.mock.fn(() => mockResult);
@@ -345,7 +339,7 @@ describe("patch navigation outline", () => {
     assert.equal(callback.mock.calls.at(-1).arguments[0][0].text, "hydrated.txt");
     assert.equal(view.navigationObserverCount, 1);
     observation.dispose();
-    assert.ok(view.navigationObserverCount === 0);
+    assert.equal(view.navigationObserverCount, 0);
   });
 
   it("integrates search and next-header with Navigation Panel through the service", async () => {

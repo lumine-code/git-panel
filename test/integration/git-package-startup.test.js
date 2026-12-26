@@ -4,17 +4,17 @@ import { isDeepStrictEqual } from "node:util";
 
 import GitPackage from "../../lib/git-package.js";
 
-async function until(predicate, maxTicks = 10000) {
-  for (let i = 0; i < maxTicks; i++) {
-    if (predicate()) {
-      return;
-    }
-    await Promise.resolve();
-  }
-  throw new Error("timed out waiting for condition");
-}
-
 describe("GitPackage startup repository selection", () => {
+  function holdWindowLoad(t) {
+    const requested = Promise.withResolvers();
+    const loaded = Promise.withResolvers();
+    t.mock.method(lumine.window, "whenLoaded", () => {
+      requested.resolve();
+      return loaded.promise;
+    });
+    return { requested: requested.promise, finish: loaded.resolve };
+  }
+
   function scheduleStartup(t, packageInstance) {
     let startup;
     t.mock.method(global, "setImmediate", (callback) => {
@@ -66,7 +66,7 @@ describe("GitPackage startup repository selection", () => {
     assert.equal(packageInstance.activeContext, nextContext);
     assert.equal(packageInstance.activeObservation, next);
     assert.equal(previous.dispose.mock.callCount(), 1);
-    assert.ok(packageInstance.pendingActiveObservations.size === 0);
+    assert.equal(packageInstance.pendingActiveObservations.size, 0);
   });
 
   it("releases a pending selection if its activation ends during resume", async (t) => {
@@ -79,7 +79,7 @@ describe("GitPackage startup repository selection", () => {
     assert.equal(packageInstance.activeContext, previous.context);
     assert.equal(packageInstance.scheduleRerender.mock.callCount(), 0);
     assert.equal(next.dispose.mock.callCount(), 1);
-    assert.ok(packageInstance.pendingActiveObservations.size === 0);
+    assert.equal(packageInstance.pendingActiveObservations.size, 0);
   });
 
   it("registers cold global commands without waiting for the view root", async (t) => {
@@ -179,15 +179,12 @@ describe("GitPackage startup repository selection", () => {
           isDeepStrictEqual(error, expected)
       )(error),
     );
-    assert.deepEqual(
-      packageInstance.notificationManager.addWarning.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(packageInstance.notificationManager.addWarning), [
       [
-        [
-          "Unable to refresh the active Git repository.",
-          { detail: error.message, dismissable: true },
-        ],
+        "Unable to refresh the active Git repository.",
+        { detail: error.message, dismissable: true },
       ],
-    );
+    ]);
     assert.equal(packageInstance.activeContextUpdatePromise, null);
   });
 
@@ -233,57 +230,45 @@ describe("GitPackage startup repository selection", () => {
     const next = await GitPackage.prototype.getNextContext.call(packageInstance);
 
     assert.equal(next, activeContext);
-    assert.deepEqual(
-      contextPool.add.mock.calls.map((call) => call.arguments),
-      [[rootPath], [activeWorkdir]],
-    );
+    assert.deepEqual(globalThis.callArgs(contextPool.add), [[rootPath], [activeWorkdir]]);
     assert.equal(packageInstance.repositories.getRepositories.mock.callCount(), 0);
   });
 
   it("keeps the startup gate closed until the core context update settles", async (t) => {
-    let finishUpdate;
+    const requested = Promise.withResolvers();
+    const update = Promise.withResolvers();
     const packageInstance = {
       activationGeneration: {},
       activated: true,
       workspace: { isDestroyed: () => false },
       repositories: {
-        setActiveRepositoryForPath: t.mock.fn(
-          ((value) => () => {
-            return value;
-          })(Promise.resolve()),
-        ),
+        setActiveRepositoryForPath: t.mock.fn(async () => {}),
       },
-      scheduleActiveContextUpdate: t.mock.fn(
-        ((value) => () => {
-          return value;
-        })(new Promise((resolve) => (finishUpdate = resolve))),
-      ),
+      scheduleActiveContextUpdate: t.mock.fn(() => {
+        requested.resolve();
+        return update.promise;
+      }),
       scheduleRerender: t.mock.fn(),
       startupContextPending: true,
     };
-    const whenLoadedResult = Promise.resolve();
-    t.mock.method(lumine.window, "whenLoaded", () => whenLoadedResult);
+    t.mock.method(lumine.window, "whenLoaded", async () => {});
 
     const startup = scheduleStartup(t, packageInstance);
 
-    await until(() => packageInstance.scheduleActiveContextUpdate.mock.callCount() > 0);
+    await requested.promise;
     assert.equal(packageInstance.startupContextPending, true);
     assert.equal(packageInstance.scheduleRerender.mock.callCount(), 0);
-    assert.ok(
-      packageInstance.scheduleActiveContextUpdate.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, []),
-      ),
-    );
+    globalThis.assertCalledWith(packageInstance.scheduleActiveContextUpdate);
     assert.equal(packageInstance.repositories.setActiveRepositoryForPath.mock.callCount(), 0);
 
-    finishUpdate();
+    update.resolve();
     await startup;
     assert.equal(packageInstance.startupContextPending, false);
     assert.equal(packageInstance.scheduleRerender.mock.callCount(), 1);
   });
 
   it("waits for workspace restoration before resolving the startup context", async (t) => {
-    let finishWindowLoad;
+    const load = holdWindowLoad(t);
     const packageInstance = {
       activationGeneration: {},
       activated: true,
@@ -292,29 +277,23 @@ describe("GitPackage startup repository selection", () => {
       scheduleRerender: t.mock.fn(),
       startupContextPending: true,
     };
-    const whenLoadedResult2 = new Promise((resolve) => (finishWindowLoad = resolve));
-    t.mock.method(lumine.window, "whenLoaded", () => whenLoadedResult2);
-
     const startup = scheduleStartup(t, packageInstance);
-    await until(() => lumine.window.whenLoaded.mock.callCount() > 0);
+    await load.requested;
 
     assert.equal(packageInstance.scheduleActiveContextUpdate.mock.callCount(), 0);
     assert.equal(packageInstance.startupContextPending, true);
     assert.equal(packageInstance.scheduleRerender.mock.callCount(), 0);
 
-    finishWindowLoad();
+    load.finish();
     await startup;
 
-    assert.deepEqual(
-      packageInstance.scheduleActiveContextUpdate.mock.calls.map((call) => call.arguments),
-      [[]],
-    );
+    assert.deepEqual(globalThis.callArgs(packageInstance.scheduleActiveContextUpdate), [[]]);
     assert.equal(packageInstance.startupContextPending, false);
     assert.equal(packageInstance.scheduleRerender.mock.callCount(), 1);
   });
 
   it("does not release a newer activation's startup gate when window restoration finishes", async (t) => {
-    let finishWindowLoad;
+    const load = holdWindowLoad(t);
     const packageInstance = {
       activationGeneration: {},
       activated: true,
@@ -323,13 +302,10 @@ describe("GitPackage startup repository selection", () => {
       scheduleRerender: t.mock.fn(),
       startupContextPending: true,
     };
-    const whenLoadedResult3 = new Promise((resolve) => (finishWindowLoad = resolve));
-    t.mock.method(lumine.window, "whenLoaded", () => whenLoadedResult3);
-
     const startup = scheduleStartup(t, packageInstance);
-    await until(() => lumine.window.whenLoaded.mock.callCount() > 0);
+    await load.requested;
     packageInstance.activationGeneration = {};
-    finishWindowLoad();
+    load.finish();
     await startup;
 
     assert.equal(packageInstance.scheduleActiveContextUpdate.mock.callCount(), 0);

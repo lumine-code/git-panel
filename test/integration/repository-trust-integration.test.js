@@ -131,8 +131,8 @@ describe("Git Panel repository trust", () => {
       const [dialog] = confirmation.mock.calls.at(-1).arguments;
       assert.equal(dialog.detail.split("\n")[0], indicatedPath);
       assert.deepEqual(dialog.buttons, ["Cancel", "Trust Repository"]);
-      assert.ok(dialog.defaultId === 0);
-      assert.ok(dialog.cancelId === 0);
+      assert.equal(dialog.defaultId, 0);
+      assert.equal(dialog.cancelId, 0);
       assert.equal(trust.mock.callCount(), 0);
       assert.notEqual(blocked(), null);
       assert.equal(

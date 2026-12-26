@@ -197,27 +197,21 @@ describe("Git tab initial repository loading", () => {
     actions.forEach((button) => button.addEventListener("click", (event) => events.push(event)));
     actions[0].click();
     actions[1].click();
-    assert.deepEqual(
-      view.props.repositorySetup.openInitializeDialog.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(view.props.repositorySetup.openInitializeDialog), [
       [
-        [
-          {
-            event: events[0],
-            directoryPath: null,
-          },
-        ],
+        {
+          event: events[0],
+          directoryPath: null,
+        },
       ],
-    );
-    assert.deepEqual(
-      view.props.repositorySetup.openCloneDialog.mock.calls.map((call) => call.arguments),
+    ]);
+    assert.deepEqual(globalThis.callArgs(view.props.repositorySetup.openCloneDialog), [
       [
-        [
-          {
-            event: events[1],
-          },
-        ],
+        {
+          event: events[1],
+        },
       ],
-    );
+    ]);
   });
 
   it("disables setup while its provider is absent and restores actions when it returns", async (t) => {
@@ -275,10 +269,7 @@ describe("Git tab initial repository loading", () => {
     root.ownerDocument.activeElement = null;
     view.clearNoRepoSelectionOnFocusLost();
     await view.destroy();
-    assert.deepEqual(
-      owner.cancelAnimationFrame.mock.calls.map((call) => call.arguments),
-      [[0]],
-    );
+    assert.deepEqual(globalThis.callArgs(owner.cancelAnimationFrame), [[0]]);
     owner.requestAnimationFrame.mock.calls.at(-1).arguments[0]();
     assert.equal(view.state.selectedNoRepoAction, 1);
   });
@@ -293,17 +284,14 @@ describe("Git tab initial repository loading", () => {
     });
     const event = { preventDefault: t.mock.fn() };
     await view.initializeRepo(event);
-    assert.deepEqual(
-      view.props.repositorySetup.openInitializeDialog.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(view.props.repositorySetup.openInitializeDialog), [
       [
-        [
-          {
-            event,
-            directoryPath: workdir,
-          },
-        ],
+        {
+          event,
+          directoryPath: workdir,
+        },
       ],
-    );
+    ]);
   });
 
   it("reopens with the accepted content while refreshing changes made with the panel closed", async (t) => {

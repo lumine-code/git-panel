@@ -1,6 +1,5 @@
 import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import { createViewModel } from "../helpers/etch.js";
 
@@ -104,11 +103,7 @@ describe("GitTabHeaderController committer refresh", () => {
 
     await controller.updateCommitter();
 
-    assert.ok(
-      console.error.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["Unable to refresh Git committer", error]),
-      ),
-    );
+    globalThis.assertCalledWith(console.error, "Unable to refresh Git committer", error);
     assert.equal(controller.state.committer, previousAuthor);
   });
 

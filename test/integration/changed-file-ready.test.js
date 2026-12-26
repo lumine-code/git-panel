@@ -213,20 +213,14 @@ describe("current-file diff command guards", () => {
     const { controller, event, getContext, open, pane, patchView, workingDirectory } =
       fileCommand(t);
     await controller.viewChangesForCurrentFile("unstaged", event);
-    assert.deepEqual(
-      getContext.mock.calls.map((call) => call.arguments),
-      [[event, { scope: "file" }]],
-    );
+    assert.deepEqual(globalThis.callArgs(getContext), [[event, { scope: "file" }]]);
     assert.equal(
       open.mock.calls.at(-1).arguments[0],
       PatchDocument.file(workingDirectory, "selected.js", "unstaged").getURI(),
     );
     assert.equal(open.mock.calls.at(-1).arguments[1].pane, pane);
     assert.equal(controller.quietlySelectItem.mock.callCount(), 0);
-    assert.deepEqual(
-      patchView.goToDiffLine.mock.calls.map((call) => call.arguments),
-      [[5]],
-    );
+    assert.deepEqual(globalThis.callArgs(patchView.goToDiffLine), [[5]]);
     assert.equal(patchView.focus.mock.callCount(), 1);
   });
 
@@ -249,10 +243,7 @@ describe("current-file diff command guards", () => {
     assert.equal(options.activatePane, false);
     assert.equal(options.activateItem, false);
     assert.equal(pane.activateItem.mock.callCount(), 0);
-    assert.deepEqual(
-      patchView.goToDiffLine.mock.calls.map((call) => call.arguments),
-      [[5]],
-    );
+    assert.deepEqual(globalThis.callArgs(patchView.goToDiffLine), [[5]]);
     assert.equal(patchView.focus.mock.callCount(), 0);
   });
 
@@ -299,7 +290,7 @@ describe("current-file diff command guards", () => {
       await navigation;
 
       assert.equal(pane.getPendingItem(), newer);
-      assert.ok(pendingEvents.listenerCountForEventName("pending") === 0);
+      assert.equal(pendingEvents.listenerCountForEventName("pending"), 0);
       assert.equal(patchView.goToDiffLine.mock.callCount(), 0);
       assert.equal(patchView.focus.mock.callCount(), 0);
     } finally {
@@ -315,10 +306,7 @@ describe("current-file diff command guards", () => {
     await controller.viewChangesForCurrentFile("unstaged", event);
 
     assert.equal(open.mock.callCount(), 1);
-    assert.deepEqual(
-      patchView.goToDiffLine.mock.calls.map((call) => call.arguments),
-      [[5]],
-    );
+    assert.deepEqual(globalThis.callArgs(patchView.goToDiffLine), [[5]]);
     assert.equal(patchView.focus.mock.callCount(), 1);
   });
 
@@ -349,10 +337,7 @@ describe("current-file diff command guards", () => {
     assert.equal(options.split, "down");
     assert.equal(options.pending, true);
     assert.equal(options.signal?.aborted, false);
-    assert.deepEqual(
-      patchView.goToDiffLine.mock.calls.map((call) => call.arguments),
-      [[9]],
-    );
+    assert.deepEqual(globalThis.callArgs(patchView.goToDiffLine), [[9]]);
   });
 
   it("drops late cursor and focus changes when the opened presentation loses focus during patch loading", async (t) => {
@@ -390,10 +375,9 @@ describe("current-file diff command guards", () => {
     assert.equal(warning.mock.callCount(), 0);
     editor = { getPath: () => null };
     await controller.viewChangesForCurrentFile("unstaged");
-    assert.deepEqual(
-      warning.mock.calls.map((call) => call.arguments),
-      [["Save the file before viewing its Git changes."]],
-    );
+    assert.deepEqual(globalThis.callArgs(warning), [
+      ["Save the file before viewing its Git changes."],
+    ]);
   });
 
   it("uses the connected setup provider before retrying the current-file diff", async (t) => {
@@ -433,19 +417,14 @@ describe("current-file diff command guards", () => {
     await controller.viewChangesForCurrentFile("unstaged");
     const retry = t.mock.method(controller, "viewChangesForCurrentFile", async () => {});
     await options.buttons[0].onDidClick();
-    assert.deepEqual(
-      controller.props.repositorySetup.openInitializeDialog.mock.calls.map(
-        (call) => call.arguments,
-      ),
+    assert.deepEqual(globalThis.callArgs(controller.props.repositorySetup.openInitializeDialog), [
       [
-        [
-          {
-            event: undefined,
-            directoryPath: projectPath,
-          },
-        ],
+        {
+          event: undefined,
+          directoryPath: projectPath,
+        },
       ],
-    );
+    ]);
     assert.equal(retry.mock.callCount(), 1);
     const [stagingStatus, event, request] = retry.mock.calls.at(-1).arguments;
     assert.equal(stagingStatus, "unstaged");

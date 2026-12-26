@@ -1,6 +1,5 @@
 import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import { isCloseTo } from "../helpers/is-close-to.js";
 
@@ -162,7 +161,7 @@ describe("side-by-side soft wrapping", () => {
       t.mock.method(editor(side), "screenRowForBufferRow"),
     );
     const padding = pair().wrapAlignment.measurePadding(components);
-    for (const column of padding) assert.ok(column.size === 0);
+    for (const column of padding) assert.equal(column.size, 0);
     for (const lookup of lookups) assert.equal(lookup.mock.callCount(), 0);
   });
 
@@ -443,9 +442,7 @@ describe("side-by-side soft wrapping", () => {
     await render();
     assert.deepEqual(Array.from(view.props.selectedRows), [1]);
     lumine.commands.dispatch(newEditor.getElement(), "core:confirm");
-    assert.ok(
-      view.props.toggleRows.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [])),
-    );
+    globalThis.assertCalledWith(view.props.toggleRows);
   });
 
   it("keeps aligned rendered rows in every rapid smooth wheel frame with wrapped gaps", async (t) => {
@@ -488,8 +485,9 @@ describe("side-by-side soft wrapping", () => {
       markers.every((marker) => marker.isDestroyed()),
       true,
     );
-    assert.ok(
-      container.querySelectorAll(".git-panel-SideBySidePatchView-wrapPadding").length === 0,
+    assert.equal(
+      container.querySelectorAll(".git-panel-SideBySidePatchView-wrapPadding").length,
+      0,
     );
   });
 });

@@ -85,19 +85,16 @@ describe("Git configuration operation ordering", () => {
 
     assert.deepEqual(await reading, ["user.name", "user.email"]);
     await writing;
-    assert.deepEqual(
-      operations.setConfig.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(operations.setConfig), [
       [
-        [
-          "user.name",
-          "next author",
-          {
-            replaceAll: undefined,
-            global: undefined,
-          },
-        ],
+        "user.name",
+        "next author",
+        {
+          replaceAll: undefined,
+          global: undefined,
+        },
       ],
-    );
+    ]);
   });
 
   it("cancels a queued configuration read on disposal without calling the retired repository", async () => {
@@ -140,23 +137,21 @@ describe("Git configuration operation ordering", () => {
     work.push(committing);
 
     assert.equal(await committing, "committed");
-    assert.deepEqual(
-      core.getConfigValueAsync.mock.calls.map((call) => call.arguments),
-      [["commit.template"], ["core.commentChar"], ["commit.cleanup"]],
-    );
-    assert.deepEqual(
-      operations.commit.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(core.getConfigValueAsync), [
+      ["commit.template"],
+      ["core.commentChar"],
+      ["commit.cleanup"],
+    ]);
+    assert.deepEqual(globalThis.callArgs(operations.commit), [
       [
-        [
-          "accepted message\n",
-          {
-            amend: undefined,
-            allowEmpty: undefined,
-            verbatim: undefined,
-            cleanup: "strip",
-          },
-        ],
+        "accepted message\n",
+        {
+          amend: undefined,
+          allowEmpty: undefined,
+          verbatim: undefined,
+          cleanup: "strip",
+        },
       ],
-    );
+    ]);
   });
 });

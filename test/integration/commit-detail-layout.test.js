@@ -1,6 +1,5 @@
 import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import path from "path";
 import { Disposable, Range } from "lumine";
@@ -139,9 +138,9 @@ describe("commit detail diff layout", () => {
     const toggles = view.element.querySelectorAll(".git-panel-DiffViewToggle");
     assert.equal(toggles.length, 1);
     assert.equal(header.contains(toggles[0]), true);
-    assert.ok(
-      view.element.querySelectorAll(".git-panel-FilePatchView-header [data-diff-view]").length ===
-        0,
+    assert.equal(
+      view.element.querySelectorAll(".git-panel-FilePatchView-header [data-diff-view]").length,
+      0,
     );
   }
 
@@ -160,11 +159,7 @@ describe("commit detail diff layout", () => {
 
   it("switches the complete multiple-file diff and updates the commit header in both directions", async () => {
     await clickLayout("side-by-side");
-    assert.ok(
-      controller().setDiffView.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["side-by-side"]),
-      ),
-    );
+    globalThis.assertCalledWith(controller().setDiffView, "side-by-side");
     assert.equal(controller().getDiffView(), "side-by-side");
     assert.equal(view.element.querySelectorAll("lumine-text-editor").length, 2);
     const pair = patchView().refSideBySide.get();
@@ -176,11 +171,7 @@ describe("commit detail diff layout", () => {
     expectActiveLayout("side-by-side");
 
     await clickLayout("unified");
-    assert.ok(
-      controller().setDiffView.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["unified"]),
-      ),
-    );
+    globalThis.assertCalledWith(controller().setDiffView, "unified");
     assert.equal(controller().getDiffView(), "unified");
     assert.equal(view.element.querySelectorAll("lumine-text-editor").length, 1);
     assert.equal(patchView().refEditor.get().getBuffer(), patch.getBuffer());

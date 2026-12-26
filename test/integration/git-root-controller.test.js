@@ -1,6 +1,5 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import { createViewModel } from "../helpers/etch.js";
 import path from "path";
@@ -24,13 +23,10 @@ describe("GitRootController unsaved changes", () => {
     assert.deepEqual(controller.getUnsavedFiles(["dirty.txt", "closed.txt"], directory), [
       "dirty.txt",
     ]);
-    assert.deepEqual(
-      lookup.mock.calls.map((call) => call.arguments),
-      [
-        [path.join(directory, "dirty.txt"), { exact: true }],
-        [path.join(directory, "closed.txt"), { exact: true }],
-      ],
-    );
+    assert.deepEqual(globalThis.callArgs(lookup), [
+      [path.join(directory, "dirty.txt"), { exact: true }],
+      [path.join(directory, "closed.txt"), { exact: true }],
+    ]);
   });
 });
 
@@ -52,11 +48,11 @@ describe("GitRootController conflict recounting", () => {
 
     const count = await controller.refreshResolutionProgress(filePath);
 
-    assert.ok(count === 0);
-    assert.ok(
-      controller.props.resolutionProgress.reportDiskMarkerCount.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [filePath, 0]),
-      ),
+    assert.equal(count, 0);
+    globalThis.assertCalledWith(
+      controller.props.resolutionProgress.reportDiskMarkerCount,
+      filePath,
+      0,
     );
   });
 
@@ -66,11 +62,11 @@ describe("GitRootController conflict recounting", () => {
 
     const count = await controller.refreshResolutionProgress(filePath);
 
-    assert.ok(count === 0);
-    assert.ok(
-      controller.props.resolutionProgress.reportDiskMarkerCount.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [filePath, 0]),
-      ),
+    assert.equal(count, 0);
+    globalThis.assertCalledWith(
+      controller.props.resolutionProgress.reportDiskMarkerCount,
+      filePath,
+      0,
     );
     assert.equal(controller.props.notificationManager.addError.mock.callCount(), 0);
   });
@@ -122,30 +118,19 @@ describe("GitRootController patch source navigation", () => {
       });
       try {
         const navigation = controller.surfaceDocument(document);
-        assert.deepEqual(
-          selectRepository.mock.calls.map((call) => call.arguments),
-          [[directory]],
-        );
+        assert.deepEqual(globalThis.callArgs(selectRepository), [[directory]]);
         assert.equal(tracker.ensureVisible.mock.callCount(), 0);
         assert.equal(tracker.getComponent.mock.callCount(), 0);
         finish();
         await navigation;
         assert.deepEqual(events, ["selecting", "selected", "visible", document.kind]);
         if (document.kind === "file")
-          assert.deepEqual(
-            tab.focusAndSelectStagingItem.mock.calls.map((call) => call.arguments),
-            [["nested.txt", "staged"]],
-          );
+          assert.deepEqual(globalThis.callArgs(tab.focusAndSelectStagingItem), [
+            ["nested.txt", "staged"],
+          ]);
         else if (document.kind === "staged-all")
-          assert.deepEqual(
-            tab.focusAndSelectCommitPreviewButton.mock.calls.map((call) => call.arguments),
-            [[]],
-          );
-        else
-          assert.deepEqual(
-            tab.focusAndSelectRecentCommit.mock.calls.map((call) => call.arguments),
-            [[]],
-          );
+          assert.deepEqual(globalThis.callArgs(tab.focusAndSelectCommitPreviewButton), [[]]);
+        else assert.deepEqual(globalThis.callArgs(tab.focusAndSelectRecentCommit), [[]]);
       } finally {
         finish();
         await controller.destroy();

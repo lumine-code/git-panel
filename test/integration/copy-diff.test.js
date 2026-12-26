@@ -233,10 +233,9 @@ describe("copying a diff from mounted chunk controls", () => {
       assert.ok(copied.includes("+first"));
       assert.ok(!copied.includes("+second"));
       await click("discard");
-      assert.deepEqual(
-        discardLines.mock.calls.map((call) => call.arguments),
-        [[controller().props.multiFilePatch, new Set([1]), repository]],
-      );
+      assert.deepEqual(globalThis.callArgs(discardLines), [
+        [controller().props.multiFilePatch, new Set([1]), repository],
+      ]);
       const applied = [];
       repository.applyPatchToIndex.mock.mockImplementation(async (patch) =>
         applied.push(patch.toString()),
@@ -264,18 +263,14 @@ describe("copying a diff from mounted chunk controls", () => {
           assert.deepEqual(selection(), before);
         };
         await click("copy");
-        assert.deepEqual(
-          clipboard.write.mock.calls.map((call) => call.arguments),
-          [[fileHeader + secondHunk + "\n"]],
-        );
+        assert.deepEqual(globalThis.callArgs(clipboard.write), [[fileHeader + secondHunk + "\n"]]);
         if (stagingStatus === "unstaged") {
           await click("discard");
           const patch = controller().props.multiFilePatch;
           const lines = patch.getBuffer().getText().split("\n");
-          assert.deepEqual(
-            discardLines.mock.calls.map((call) => call.arguments),
-            [[patch, new Set([lines.indexOf("old two"), lines.indexOf("new two")]), repository]],
-          );
+          assert.deepEqual(globalThis.callArgs(discardLines), [
+            [patch, new Set([lines.indexOf("old two"), lines.indexOf("new two")]), repository],
+          ]);
         }
         await click("stage");
         assert.equal(repository.applyPatchToIndex.mock.callCount(), 1);
@@ -304,10 +299,7 @@ describe("copying a diff from mounted chunk controls", () => {
       const target = patchView().getScrollmapEditor().getElement();
       assert.equal(lumine.commands.canDispatch(target, "core:undo"), true);
       await flushViews(() => lumine.commands.dispatch(target, "core:undo"));
-      assert.deepEqual(
-        undoLastDiscard.mock.calls.map((call) => call.arguments),
-        [[null, repository]],
-      );
+      assert.deepEqual(globalThis.callArgs(undoLastDiscard), [[null, repository]]);
       snapshots.push({ filePath: "staged-only.txt" });
       assert.equal(controller().canUndoLastDiscard(), false);
       await controller().undoLastDiscard(null);
@@ -356,10 +348,9 @@ describe("copying a diff from mounted chunk controls", () => {
       assert.equal(lumine.commands.canDispatch(target, command), true);
       assert.equal(local(2).getAttribute("aria-label"), "Discard Hunk");
       await flushViews(() => local(2).click());
-      assert.deepEqual(
-        discardLines.mock.calls.map((call) => call.arguments),
-        [[patch, new Set([rows[2], rows[2] + 1]), repository]],
-      );
+      assert.deepEqual(globalThis.callArgs(discardLines), [
+        [patch, new Set([rows[2], rows[2] + 1]), repository],
+      ]);
     });
 
     it(`applies the full unstaged selection across files from a selected ${layout} hunk and command`, async () => {
@@ -380,10 +371,7 @@ describe("copying a diff from mounted chunk controls", () => {
       const action = actionButton(2, "discard");
       assert.equal(action.disabled, false);
       await flushViews(() => action.click());
-      assert.deepEqual(
-        discardLines.mock.calls.map((call) => call.arguments),
-        [[patch, rows, repository]],
-      );
+      assert.deepEqual(globalThis.callArgs(discardLines), [[patch, rows, repository]]);
       discardLines.mock.resetCalls();
       await flushViews(() =>
         lumine.commands.dispatch(
@@ -391,10 +379,7 @@ describe("copying a diff from mounted chunk controls", () => {
           "git-panel:discard-selected-lines",
         ),
       );
-      assert.deepEqual(
-        discardLines.mock.calls.map((call) => call.arguments),
-        [[patch, rows, repository]],
-      );
+      assert.deepEqual(globalThis.callArgs(discardLines), [[patch, rows, repository]]);
       assert.equal(repository.applyPatchToIndex.mock.callCount(), 0);
       const applied = [];
       repository.applyPatchToIndex.mock.mockImplementation(async (patch) =>
@@ -430,16 +415,14 @@ describe("copying a diff from mounted chunk controls", () => {
       const discardButton = (header) =>
         header.querySelector(".git-panel-FilePatchHeaderView-discardButton");
       copyButton(working).click();
-      assert.deepEqual(
-        clipboard.write.mock.calls.map((call) => call.arguments),
-        [[fileHeader + firstHunk + secondHunk]],
-      );
+      assert.deepEqual(globalThis.callArgs(clipboard.write), [
+        [fileHeader + firstHunk + secondHunk],
+      ]);
       clipboard.write.mock.resetCalls();
       copyButton(indexed).click();
-      assert.deepEqual(
-        clipboard.write.mock.calls.map((call) => call.arguments),
-        [[fileHeader + "@@ -1,3 +1,3 @@\n context\n-head\n+index\n after\n"]],
-      );
+      assert.deepEqual(globalThis.callArgs(clipboard.write), [
+        [fileHeader + "@@ -1,3 +1,3 @@\n context\n-head\n+index\n after\n"],
+      ]);
       assert.deepEqual(selection(), before);
       assert.equal(discardButton(indexed).disabled, true);
       discardButton(indexed).click();
@@ -447,10 +430,7 @@ describe("copying a diff from mounted chunk controls", () => {
       assert.equal(discard.mock.callCount(), 0);
       assert.equal(discardButton(working).disabled, false);
       await flushViews(() => discardButton(working).click());
-      assert.deepEqual(
-        discard.mock.calls.map((call) => call.arguments),
-        [[["example.txt"], repository]],
-      );
+      assert.deepEqual(globalThis.callArgs(discard), [[["example.txt"], repository]]);
       expectNoMutation();
     });
 
@@ -463,10 +443,9 @@ describe("copying a diff from mounted chunk controls", () => {
         const status = file.getRenderStatus();
         const copy = view.element.querySelector(".git-panel-FilePatchHeaderView-copyButton");
         copy.click();
-        assert.deepEqual(
-          clipboard.write.mock.calls.map((call) => call.arguments),
-          [[fileHeader + firstHunk + secondHunk]],
-        );
+        assert.deepEqual(globalThis.callArgs(clipboard.write), [
+          [fileHeader + firstHunk + secondHunk],
+        ]);
         assert.equal(file.getRenderStatus(), status);
         assert.equal(patch.getBuffer().isEmpty(), true);
         clipboard.write.mock.resetCalls();
@@ -505,10 +484,9 @@ describe("copying a diff from mounted chunk controls", () => {
       assert.equal(renderEditor.mock.callCount(), 0);
       assert.equal(discard.disabled, false);
       await flushViews(() => discard.click());
-      assert.deepEqual(
-        discardLines.mock.calls.map((call) => call.arguments),
-        [[controller().props.multiFilePatch, controller().state.selectedRows, repository]],
-      );
+      assert.deepEqual(globalThis.callArgs(discardLines), [
+        [controller().props.multiFilePatch, controller().state.selectedRows, repository],
+      ]);
     });
 
     it(`copies the clicked ${layout} chunk when selected lines belong to another chunk`, async () => {
@@ -518,10 +496,7 @@ describe("copying a diff from mounted chunk controls", () => {
       assert.equal(copyButton(1).getAttribute("aria-label"), "Copy Hunk Diff");
       await flushViews(() => clickCopy(1));
       await flushViews(() => {});
-      assert.deepEqual(
-        clipboard.write.mock.calls.map((call) => call.arguments),
-        [[fileHeader + secondHunk + "\n"]],
-      );
+      assert.deepEqual(globalThis.callArgs(clipboard.write), [[fileHeader + secondHunk + "\n"]]);
       expectCopyFeedback(1, true);
       assert.deepEqual(selection(), before);
       expectNoMutation();
@@ -539,19 +514,15 @@ describe("copying a diff from mounted chunk controls", () => {
         assert.equal(copyButton(index).getAttribute("aria-label"), "Copy Lines as Diff");
         assert.equal(actionButton(index, "stage").textContent, "Stage Lines");
         await flushViews(() => clickCopy(index));
-        assert.deepEqual(
-          clipboard.write.mock.calls.map((call) => call.arguments),
-          [[selectedDiff]],
-        );
+        assert.deepEqual(globalThis.callArgs(clipboard.write), [[selectedDiff]]);
         clipboard.write.mock.resetCalls();
         assert.deepEqual(selection(), before);
       }
       expectNoMutation();
       await flushViews(() => actionButton(1, "discard").click());
-      assert.deepEqual(
-        discardLines.mock.calls.map((call) => call.arguments),
-        [[controller().props.multiFilePatch, new Set(before.rows), repository]],
-      );
+      assert.deepEqual(globalThis.callArgs(discardLines), [
+        [controller().props.multiFilePatch, new Set(before.rows), repository],
+      ]);
       const applied = [];
       repository.applyPatchToIndex.mock.mockImplementation(async (patch) =>
         applied.push(patch.toString()),
@@ -571,15 +542,11 @@ describe("copying a diff from mounted chunk controls", () => {
       await flushViews(() => {});
       assert.deepEqual([...controller().state.selectedRows], [2, 5]);
       await flushViews(() => clickCopy(1));
-      assert.deepEqual(
-        clipboard.write.mock.calls.map((call) => call.arguments),
-        [[selectedDiff]],
-      );
+      assert.deepEqual(globalThis.callArgs(clipboard.write), [[selectedDiff]]);
       await flushViews(() => actionButton(0, "discard").click());
-      assert.deepEqual(
-        discardLines.mock.calls.map((call) => call.arguments),
-        [[controller().props.multiFilePatch, new Set([2, 5]), repository]],
-      );
+      assert.deepEqual(globalThis.callArgs(discardLines), [
+        [controller().props.multiFilePatch, new Set([2, 5]), repository],
+      ]);
     });
 
     it(`uses the latest ${layout} selection even if the same two headers remain selected`, async (t) => {
@@ -635,10 +602,9 @@ describe("copying a diff from mounted chunk controls", () => {
       assert.equal(actionButton(0, "stage").textContent, "Stage Hunks");
       assert.equal(actionButton(1, "discard").getAttribute("aria-label"), "Discard Hunks");
       await flushViews(() => clickCopy(1));
-      assert.deepEqual(
-        clipboard.write.mock.calls.map((call) => call.arguments),
-        [[fileHeader + firstHunk + secondHunk + "\n"]],
-      );
+      assert.deepEqual(globalThis.callArgs(clipboard.write), [
+        [fileHeader + firstHunk + secondHunk + "\n"],
+      ]);
       await select(0);
       assert.equal(actionButton(0, "stage").textContent, "Stage Hunk");
       assert.equal(actionButton(1, "stage").textContent, "Stage Hunk");
@@ -647,10 +613,7 @@ describe("copying a diff from mounted chunk controls", () => {
     it(`copies forward changes from a staged ${layout} chunk without unstaging them`, async () => {
       await mount(layout, { stagingStatus: "staged" });
       await flushViews(() => clickCopy(0));
-      assert.deepEqual(
-        clipboard.write.mock.calls.map((call) => call.arguments),
-        [[fileHeader + firstHunk + "\n"]],
-      );
+      assert.deepEqual(globalThis.callArgs(clipboard.write), [[fileHeader + firstHunk + "\n"]]);
       expectNoMutation();
     });
 
@@ -688,10 +651,7 @@ describe("copying a diff from mounted chunk controls", () => {
       );
       const before = selection();
       await flushViews(() => clickCopy(0));
-      assert.deepEqual(
-        clipboard.write.mock.calls.map((call) => call.arguments),
-        [[fileHeader + firstHunk + "\n"]],
-      );
+      assert.deepEqual(globalThis.callArgs(clipboard.write), [[fileHeader + firstHunk + "\n"]]);
       assert.deepEqual(selection(), before);
       expectNoMutation();
     });
@@ -713,17 +673,14 @@ describe("copying a diff from mounted chunk controls", () => {
     assert.equal(actionButton(0, "discard").disabled, false);
     const before = selection();
     await flushViews(() => clickCopy(0));
-    assert.deepEqual(
-      clipboard.write.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(clipboard.write), [
       [
-        [
-          fileHeader +
-            "@@ -10,3 +10,4 @@\n before one\n old one\n+new one\n after one\n" +
-            "diff --git a/another.txt b/another.txt\n--- a/another.txt\n+++ b/another.txt\n" +
-            "@@ -30,3 +30,2 @@\n before other\n-old other\n after other\n\n",
-        ],
+        fileHeader +
+          "@@ -10,3 +10,4 @@\n before one\n old one\n+new one\n after one\n" +
+          "diff --git a/another.txt b/another.txt\n--- a/another.txt\n+++ b/another.txt\n" +
+          "@@ -30,3 +30,2 @@\n before other\n-old other\n after other\n\n",
       ],
-    );
+    ]);
     assert.deepEqual(selection(), before);
     expectNoMutation();
   });
@@ -731,10 +688,9 @@ describe("copying a diff from mounted chunk controls", () => {
   it("copies mode-only file changes without empty text hunks", async () => {
     await mount("unified", { files: [{ ...changedFile([]), newMode: "100755" }] });
     view.element.querySelector(".git-panel-FilePatchHeaderView-copyButton").click();
-    assert.deepEqual(
-      clipboard.write.mock.calls.map((call) => call.arguments),
-      [["diff --git a/example.txt b/example.txt\nold mode 100644\nnew mode 100755\n"]],
-    );
+    assert.deepEqual(globalThis.callArgs(clipboard.write), [
+      ["diff --git a/example.txt b/example.txt\nold mode 100644\nnew mode 100755\n"],
+    ]);
     expectNoMutation();
   });
 
@@ -761,16 +717,13 @@ describe("copying a diff from mounted chunk controls", () => {
       ],
     });
     await flushViews(() => clickCopy(0));
-    assert.deepEqual(
-      clipboard.write.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(clipboard.write), [
       [
-        [
-          "diff --git a/dir/new file.txt b/dir/new file.txt\n" +
-            "new file mode 100755\n--- /dev/null\n+++ b/dir/new file.txt\n" +
-            "@@ -0,0 +1,1 @@\n+new\n\\ No newline at end of file\n\n",
-        ],
+        "diff --git a/dir/new file.txt b/dir/new file.txt\n" +
+          "new file mode 100755\n--- /dev/null\n+++ b/dir/new file.txt\n" +
+          "@@ -0,0 +1,1 @@\n+new\n\\ No newline at end of file\n\n",
       ],
-    );
+    ]);
     expectNoMutation();
   });
 
@@ -797,16 +750,13 @@ describe("copying a diff from mounted chunk controls", () => {
       ],
     });
     await flushViews(() => clickCopy(0));
-    assert.deepEqual(
-      clipboard.write.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(clipboard.write), [
       [
-        [
-          "diff --git a/removed.txt b/removed.txt\n" +
-            "deleted file mode 100644\n--- a/removed.txt\n+++ /dev/null\n" +
-            "@@ -1,1 +0,0 @@\n-gone\n\\ No newline at end of file\n\n",
-        ],
+        "diff --git a/removed.txt b/removed.txt\n" +
+          "deleted file mode 100644\n--- a/removed.txt\n+++ /dev/null\n" +
+          "@@ -1,1 +0,0 @@\n-gone\n\\ No newline at end of file\n\n",
       ],
-    );
+    ]);
     expectNoMutation();
   });
 
@@ -819,10 +769,7 @@ describe("copying a diff from mounted chunk controls", () => {
     await mount("unified", { readOnly: true, surfaceKind: "commit" });
     const oldSnapshot = controller().props.multiFilePatch;
     await flushViews(() => clickCopy(0));
-    assert.deepEqual(
-      clipboard.write.mock.calls.map((call) => call.arguments),
-      [[fileHeader + firstHunk + "\n"]],
-    );
+    assert.deepEqual(globalThis.callArgs(clipboard.write), [[fileHeader + firstHunk + "\n"]]);
     expectCopyFeedback(0, false);
     await flushViews(() =>
       view.update({
@@ -835,10 +782,7 @@ describe("copying a diff from mounted chunk controls", () => {
     assert.equal(oldSnapshot.isDisposed(), true);
     finishWrite();
     await flushViews(() => {});
-    assert.deepEqual(
-      clipboard.write.mock.calls.map((call) => call.arguments),
-      [[fileHeader + firstHunk + "\n"]],
-    );
+    assert.deepEqual(globalThis.callArgs(clipboard.write), [[fileHeader + firstHunk + "\n"]]);
     expectCopyFeedback(0, false);
     expectNoMutation();
   });
@@ -851,18 +795,15 @@ describe("copying a diff from mounted chunk controls", () => {
     });
     await flushViews(() => clickCopy(0));
     expectCopyFeedback(0, false);
-    assert.deepEqual(
-      notificationManager.addError.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(notificationManager.addError), [
       [
-        [
-          "Unable to copy diff",
-          {
-            detail: "Clipboard write rejected",
-            dismissable: true,
-          },
-        ],
+        "Unable to copy diff",
+        {
+          detail: "Clipboard write rejected",
+          dismissable: true,
+        },
       ],
-    );
+    ]);
     expectNoMutation();
   });
 
@@ -883,18 +824,15 @@ describe("copying a diff from mounted chunk controls", () => {
     rejectWrite(new Error("Clipboard write rejected"));
     await flushViews(() => {});
     expectCopyFeedback(0, false);
-    assert.deepEqual(
-      notificationManager.addError.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(notificationManager.addError), [
       [
-        [
-          "Unable to copy diff",
-          {
-            detail: "Clipboard write rejected",
-            dismissable: true,
-          },
-        ],
+        "Unable to copy diff",
+        {
+          detail: "Clipboard write rejected",
+          dismissable: true,
+        },
       ],
-    );
+    ]);
     expectNoMutation();
   });
 

@@ -1,6 +1,5 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import CommitController from "../../lib/controllers/commit-controller.js";
 import { textSource } from "../../lib/text-source.js";
@@ -19,30 +18,24 @@ describe("CommitController existing editor activation", () => {
       commit: t.mock.fn(),
     };
     controller.commit("collapsed");
-    assert.deepEqual(
-      lookup.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(lookup), [
       [
-        [
-          path.join(gitDirectory, "LUMINE_COMMIT_EDITMSG"),
-          {
-            exact: true,
-          },
-        ],
+        path.join(gitDirectory, "LUMINE_COMMIT_EDITMSG"),
+        {
+          exact: true,
+        },
       ],
-    );
-    assert.deepEqual(
-      controller.props.commit.mock.calls.map((call) => call.arguments),
+    ]);
+    assert.deepEqual(globalThis.callArgs(controller.props.commit), [
       [
-        [
-          "expanded",
-          {
-            amend: false,
-            coAuthors: [],
-            verbatim: false,
-          },
-        ],
+        "expanded",
+        {
+          amend: false,
+          coAuthors: [],
+          verbatim: false,
+        },
       ],
-    );
+    ]);
   });
 
   it("routes the expanded commit editor through the workspace", async (t) => {
@@ -60,11 +53,6 @@ describe("CommitController existing editor activation", () => {
 
     await controller.activateCommitMessageEditor();
 
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        workspace.open.mock.calls,
-        [editor, { searchAllPanes: true }],
-      ),
-    );
+    globalThis.assertCalledWith(workspace.open, editor, { searchAllPanes: true });
   });
 });

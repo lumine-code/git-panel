@@ -1,6 +1,5 @@
 import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import { isCloseTo } from "../helpers/is-close-to.js";
 
@@ -160,7 +159,7 @@ describe("shared read-only diff views", () => {
           .every((range) => range.isEmpty()),
         true,
       );
-      assert.ok(node.getScrollTop() === 0);
+      assert.equal(node.getScrollTop(), 0);
     }
     assert.equal(view.element.querySelector(".git-panel-HunkHeaderView-stageButton"), null);
     assert.equal(view.element.querySelector(".git-panel-FilePatchView-metaButton"), null);
@@ -225,9 +224,7 @@ describe("shared read-only diff views", () => {
       .refView.get()
       .setCanonicalSelectionRanges([new Range([2, 0], [2, Infinity])], { autoscroll: false });
     await flushViews(() => view.setDiffView("side-by-side"));
-    assert.ok(
-      callback.mock.calls.some((call) => isDeepStrictEqual(call.arguments, ["side-by-side"])),
-    );
+    globalThis.assertCalledWith(callback, "side-by-side");
     assert.deepEqual(Array.from(controller().state.selectedRows), [2]);
   });
 });

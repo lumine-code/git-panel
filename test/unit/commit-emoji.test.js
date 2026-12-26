@@ -1,7 +1,9 @@
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
+"use strict";
 
-import { emojify } from "../../lib/commit-emoji.js";
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+
+const { emojify } = require("../../lib/commit-emoji.js");
 
 describe("Git Panel commit message emoji", () => {
   it("recognizes current GitHub names, signed aliases, and legacy names", () => {

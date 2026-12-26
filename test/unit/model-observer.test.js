@@ -1,63 +1,50 @@
-import { describe, beforeEach, afterEach, it } from "node:test";
-import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
+"use strict";
 
-import { Emitter } from "lumine";
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { isDeepStrictEqual } = require("node:util");
 
-import ModelObserver from "../../lib/models/model-observer.js";
+const { EventEmitter } = require("node:events");
 
-async function until(predicate, maxTicks = 10000) {
-  for (let i = 0; i < maxTicks; i++) {
-    if (predicate()) {
-      return;
-    }
-    await Promise.resolve();
-  }
-  throw new Error("timed out waiting for condition");
-}
+const { default: ModelObserver } = require("../../lib/models/model-observer.js");
 
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
+function sequence(...values) {
+  return () => values.shift();
 }
 
 describe("ModelObserver", () => {
-  let emitter;
   let model;
 
-  beforeEach(() => {
-    emitter = new Emitter();
-    model = {
+  function createModel() {
+    const events = new EventEmitter();
+    return {
       isDestroyed: () => false,
-      onDidUpdate: (callback) => emitter.on("did-update", callback),
+      onDidUpdate(callback) {
+        events.on("did-update", callback);
+        return { dispose: () => events.off("did-update", callback) };
+      },
+      update: () => events.emit("did-update"),
     };
+  }
+
+  beforeEach(() => {
+    model = createModel();
   });
 
-  afterEach(() => emitter.dispose());
-
   it("does not publish a fetch result superseded by a pending model update", async (t) => {
-    const first = deferred();
-    const second = deferred();
-    const fetchData = t.mock.fn(
-      (
-        (values) => () =>
-          values.shift()
-      )([first.promise, second.promise]),
-    );
+    const first = Promise.withResolvers();
+    const second = Promise.withResolvers();
+    const fetchData = t.mock.fn(sequence(first.promise, second.promise));
     const didUpdate = t.mock.fn();
     const observer = new ModelObserver({ fetchData, didUpdate });
 
     observer.setActiveModel(model);
     didUpdate.mock.resetCalls();
-    emitter.emit("did-update");
+    model.update();
 
     first.resolve("stale");
-    await until(() => fetchData.mock.callCount() === 2);
+    await observer.getLastModelDataRefreshPromise();
+    assert.equal(fetchData.mock.callCount(), 2);
 
     assert.equal(observer.getActiveModelData(), null);
     assert.equal(didUpdate.mock.callCount(), 0);
@@ -89,13 +76,10 @@ describe("ModelObserver", () => {
     Object.assign(new Error("Git patch was superseded"), { name: "AbortError" }),
   ]) {
     it(`keeps the accepted snapshot while a pending refresh supersedes ${error.code || error.name}`, async (t) => {
-      const superseded = deferred();
-      const latest = deferred();
+      const superseded = Promise.withResolvers();
+      const latest = Promise.withResolvers();
       const fetchData = t.mock.fn(
-        (
-          (values) => () =>
-            values.shift()
-        )([Promise.resolve("accepted"), superseded.promise, latest.promise]),
+        sequence(Promise.resolve("accepted"), superseded.promise, latest.promise),
       );
       const didUpdate = t.mock.fn();
       const observer = new ModelObserver({ fetchData, didUpdate });
@@ -103,10 +87,11 @@ describe("ModelObserver", () => {
       await observer.setActiveModel(model);
       didUpdate.mock.resetCalls();
 
-      emitter.emit("did-update");
-      emitter.emit("did-update");
+      model.update();
+      model.update();
       superseded.reject(error);
-      await until(() => fetchData.mock.callCount() === 3);
+      await observer.getLastModelDataRefreshPromise();
+      assert.equal(fetchData.mock.callCount(), 3);
 
       assert.equal(observer.getActiveModelData(), "accepted");
       assert.equal(didUpdate.mock.callCount(), 0);
@@ -144,18 +129,15 @@ describe("ModelObserver", () => {
   });
 
   it("restores accepted data when preparation rejects a fetched snapshot before publication", async (t) => {
-    const latest = deferred();
+    const latest = Promise.withResolvers();
     const fetchData = t.mock.fn(
-      (
-        (values) => () =>
-          values.shift()
-      )([Promise.resolve("accepted"), Promise.resolve("superseded"), latest.promise]),
+      sequence(Promise.resolve("accepted"), Promise.resolve("superseded"), latest.promise),
     );
     const published = [];
     const didUpdate = t.mock.fn(() => {
       const data = observer.getActiveModelData();
       if (data === "superseded") {
-        emitter.emit("did-update");
+        model.update();
         throw Object.assign(new Error("Git patch was superseded"), { name: "AbortError" });
       }
       published.push(data);
@@ -165,8 +147,9 @@ describe("ModelObserver", () => {
     published.length = 0;
     didUpdate.mock.resetCalls();
 
-    emitter.emit("did-update");
-    await until(() => fetchData.mock.callCount() === 3);
+    model.update();
+    await observer.getLastModelDataRefreshPromise();
+    assert.equal(fetchData.mock.callCount(), 3);
 
     assert.equal(observer.getActiveModelData(), "accepted");
     assert.deepEqual(published, []);
@@ -178,28 +161,26 @@ describe("ModelObserver", () => {
   });
 
   it("clears obsolete data for a terminal failure even when a newer update is pending", async (t) => {
-    const unavailable = deferred();
-    const latest = deferred();
+    const unavailable = Promise.withResolvers();
+    const latest = Promise.withResolvers();
     const fetchData = t.mock.fn(
-      (
-        (values) => () =>
-          values.shift()
-      )([Promise.resolve("accepted"), unavailable.promise, latest.promise]),
+      sequence(Promise.resolve("accepted"), unavailable.promise, latest.promise),
     );
     const didUpdate = t.mock.fn();
     const observer = new ModelObserver({ fetchData, didUpdate });
     await observer.setActiveModel(model);
     didUpdate.mock.resetCalls();
 
-    emitter.emit("did-update");
-    emitter.emit("did-update");
+    model.update();
+    model.update();
     unavailable.reject(
       Object.assign(new Error("Repository removed"), {
         code: "ERR_GIT_REPOSITORY_UNAVAILABLE",
         name: "AbortError",
       }),
     );
-    await until(() => fetchData.mock.callCount() === 3);
+    await observer.getLastModelDataRefreshPromise();
+    assert.equal(fetchData.mock.callCount(), 3);
 
     assert.equal(observer.getActiveModelData(), null);
     assert.deepEqual(
@@ -213,7 +194,7 @@ describe("ModelObserver", () => {
   });
 
   it("does not restore a repository after the active context was cleared", async (t) => {
-    const read = deferred();
+    const read = Promise.withResolvers();
     const didUpdate = t.mock.fn();
     const observer = new ModelObserver({ fetchData: () => read.promise, didUpdate });
     const refresh = observer.setActiveModel(model);
@@ -230,23 +211,16 @@ describe("ModelObserver", () => {
   });
 
   it("keeps a replacement repository's pending refresh when an older read completes", async (t) => {
-    const previous = deferred();
-    const current = deferred();
-    const currentEmitter = new Emitter();
-    const currentModel = {
-      isDestroyed: () => false,
-      onDidUpdate: (callback) => currentEmitter.on("did-update", callback),
-    };
+    const previous = Promise.withResolvers();
+    const current = Promise.withResolvers();
+    const currentModel = createModel();
     const fetchData = t.mock.fn(
-      (
-        (values) => () =>
-          values.shift()
-      )([previous.promise, current.promise, Promise.resolve("fresh replacement")]),
+      sequence(previous.promise, current.promise, Promise.resolve("fresh replacement")),
     );
     const observer = new ModelObserver({ fetchData });
     const previousRefresh = observer.setActiveModel(model);
     observer.setActiveModel(currentModel);
-    currentEmitter.emit("did-update");
+    currentModel.update();
 
     previous.resolve("old repository");
     await previousRefresh;
@@ -257,14 +231,14 @@ describe("ModelObserver", () => {
     assert.equal(observer.getActiveModelData(), null);
 
     current.resolve("superseded replacement");
-    await until(() => fetchData.mock.callCount() === 3);
+    await observer.getLastModelDataRefreshPromise();
+    assert.equal(fetchData.mock.callCount(), 3);
     await observer.getLastModelDataRefreshPromise();
 
     assert.equal(observer.getActiveModel(), currentModel);
     assert.equal(observer.getActiveModelData(), "fresh replacement");
     assert.equal(observer.inProgress, false);
     observer.destroy();
-    currentEmitter.dispose();
   });
 
   it("clears data when a background read finds the repository's working directory missing", async (t) => {
@@ -285,7 +259,7 @@ describe("ModelObserver", () => {
     await observer.setActiveModel(model);
     didUpdate.mock.resetCalls();
 
-    emitter.emit("did-update");
+    model.update();
     await observer.getLastModelDataRefreshPromise();
 
     assert.equal(observer.getActiveModelData(), null);
@@ -298,18 +272,9 @@ describe("ModelObserver", () => {
   });
 
   it("does not report a failure from the previous repository after switching context", async (t) => {
-    const previous = deferred();
-    const currentEmitter = new Emitter();
-    const currentModel = {
-      isDestroyed: () => false,
-      onDidUpdate: (callback) => currentEmitter.on("did-update", callback),
-    };
-    const fetchData = t.mock.fn(
-      (
-        (values) => () =>
-          values.shift()
-      )([previous.promise, Promise.resolve("current repository")]),
-    );
+    const previous = Promise.withResolvers();
+    const currentModel = createModel();
+    const fetchData = t.mock.fn(sequence(previous.promise, Promise.resolve("current repository")));
     const observer = new ModelObserver({ fetchData });
     t.mock.method(console, "error", () => {});
     const previousRefresh = observer.setActiveModel(model);
@@ -321,7 +286,6 @@ describe("ModelObserver", () => {
     assert.equal(observer.getActiveModelData(), "current repository");
     assert.equal(console.error.mock.callCount(), 0);
     observer.destroy();
-    currentEmitter.dispose();
   });
 
   it("reports an unexpected current failure and keeps the last available data", async (t) => {
@@ -334,7 +298,7 @@ describe("ModelObserver", () => {
     await observer.setActiveModel(model);
     unavailable = true;
 
-    emitter.emit("did-update");
+    model.update();
     await observer.getLastModelDataRefreshPromise();
 
     assert.equal(observer.getActiveModelData(), "last data");
@@ -347,7 +311,7 @@ describe("ModelObserver", () => {
   });
 
   it("does not publish a result after the repository is destroyed", async (t) => {
-    const read = deferred();
+    const read = Promise.withResolvers();
     const didUpdate = t.mock.fn();
     const observer = new ModelObserver({ fetchData: () => read.promise, didUpdate });
     const refresh = observer.setActiveModel(model);
@@ -363,19 +327,18 @@ describe("ModelObserver", () => {
   });
 
   it("does not publish or start a queued read after the observer is destroyed", async (t) => {
-    const read = deferred();
-    const mockResult = read.promise;
-    const fetchData = t.mock.fn(() => mockResult);
+    const read = Promise.withResolvers();
+    const fetchData = t.mock.fn(() => read.promise);
     const didUpdate = t.mock.fn();
     const observer = new ModelObserver({ fetchData, didUpdate });
     const refresh = observer.setActiveModel(model);
-    emitter.emit("did-update");
+    model.update();
     observer.destroy();
     didUpdate.mock.resetCalls();
     read.resolve("disposed observer");
 
     await refresh;
-    emitter.emit("did-update");
+    model.update();
     observer.refreshModelData();
     observer.setActiveModel(model);
 

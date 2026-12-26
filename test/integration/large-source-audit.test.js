@@ -155,8 +155,8 @@ describe("large source Git operations", () => {
       editor.setText("new source without conflicts\n");
       controller.reparseConflicts();
       await pending;
-      assert.ok(controller.state.conflicts.size === 0);
-      assert.ok(controller.layer.getMarkerCount() === 0);
+      assert.equal(controller.state.conflicts.size, 0);
+      assert.equal(controller.layer.getMarkerCount(), 0);
       assert.deepEqual(
         createdLayers.filter((layer) => !layer.isDestroyed()),
         [controller.layer],

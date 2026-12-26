@@ -1,6 +1,5 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import { createViewModel } from "../helpers/etch.js";
 
@@ -87,13 +86,10 @@ describe("GitTabController identity editor state", () => {
     finishEmail();
     await saving;
 
-    assert.deepEqual(
-      controller.props.repository.setConfig.mock.calls.map((call) => call.arguments),
-      [
-        ["user.name", "Author", { global: true }],
-        ["user.email", "author@example.com", { global: true }],
-      ],
-    );
+    assert.deepEqual(globalThis.callArgs(controller.props.repository.setConfig), [
+      ["user.name", "Author", { global: true }],
+      ["user.email", "author@example.com", { global: true }],
+    ]);
     assert.equal(controller.closeIdentityEditor.mock.callCount(), 1);
     assert.equal(controller.props.notificationManager.addError.mock.callCount(), 0);
   });
@@ -108,10 +104,9 @@ describe("GitTabController identity editor state", () => {
       await assert.doesNotReject(controller.setIdentity({ global: true }, propsWith()));
 
       assert.equal(controller.closeIdentityEditor.mock.callCount(), 0);
-      assert.deepEqual(
-        controller.props.notificationManager.addError.mock.calls.map((call) => call.arguments),
-        [["Unable to save Git identity", { detail: "Permission denied", dismissable: true }]],
-      );
+      assert.deepEqual(globalThis.callArgs(controller.props.notificationManager.addError), [
+        ["Unable to save Git identity", { detail: "Permission denied", dismissable: true }],
+      ]);
 
       controller.props.repository.setConfig.mock.mockImplementation(async () => {});
       await controller.setIdentity({ global: true }, propsWith());
@@ -185,12 +180,7 @@ describe("GitTabController conflict staging", () => {
 
     await controller.stageFiles(["conflicted.txt"]);
 
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        repository.stageFiles.mock.calls,
-        [["conflicted.txt"]],
-      ),
-    );
+    globalThis.assertCalledWith(repository.stageFiles, ["conflicted.txt"]);
   });
 
   it("requires confirmation for marker-free non-text conflicts", async (t) => {
@@ -223,18 +213,8 @@ describe("GitTabController conflict staging", () => {
 
     await controller.stageFiles(["binary.dat"]);
 
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        markResolutionSelected.mock.calls,
-        [path.join("C:\\repo", "binary.dat")],
-      ),
-    );
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        repository.stageFiles.mock.calls,
-        [["binary.dat"]],
-      ),
-    );
+    globalThis.assertCalledWith(markResolutionSelected, path.join("C:\\repo", "binary.dat"));
+    globalThis.assertCalledWith(repository.stageFiles, ["binary.dat"]);
   });
 });
 

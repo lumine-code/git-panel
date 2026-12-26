@@ -214,8 +214,8 @@ describe("mounted Side by Side chunk refreshes", () => {
       await settle();
       assert.ok(editor("new").getText().includes("after 1:0"));
       assert.deepEqual(pair().getCanonicalSelectionRanges(), []);
-      assert.ok(controller.state.selectedRows.size === 0);
-      assert.ok(controller.refView.get().getNavigationHeaders()[0].stackCount === 0);
+      assert.equal(controller.state.selectedRows.size, 0);
+      assert.equal(controller.refView.get().getNavigationHeaders()[0].stackCount, 0);
       assert.equal(view.element.querySelector(".git-panel-FilePatchView-line--selected"), null);
       assert.equal(view.element.querySelector(".git-panel-HunkHeaderView--isSelected"), null);
       assert.equal(controller.canChangeSelectedRows(), false);

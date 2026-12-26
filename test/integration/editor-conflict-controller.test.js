@@ -1,6 +1,5 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import { createViewModel } from "../helpers/etch.js";
 
@@ -50,8 +49,8 @@ describe("EditorConflictController", () => {
       const scan = t.mock.method(editor.getBuffer(), "getTextSnapshotInRange");
       resolutionProgress.reportBufferMarkerCount.mock.resetCalls();
       editor.setGrammar(lumine.grammars.nullGrammar);
-      assert.ok(controller.state.conflicts.size === 0);
-      assert.ok(controller.layer.getMarkerCount() === 0);
+      assert.equal(controller.state.conflicts.size, 0);
+      assert.equal(controller.layer.getMarkerCount(), 0);
       assert.ok(resolutionProgress.clearBuffer.mock.callCount() > 0);
       assert.equal(resolutionProgress.reportBufferMarkerCount.mock.callCount(), 0);
       assert.equal(scan.mock.callCount(), 0);
@@ -95,27 +94,16 @@ describe("EditorConflictController", () => {
       refreshResolutionProgress,
     });
 
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        editor.addMarkerLayer.mock.calls,
-        [
-          {
-            maintainHistory: true,
-            persistent: false,
-          },
-        ],
-      ),
-    );
+    globalThis.assertCalledWith(editor.addMarkerLayer, {
+      maintainHistory: true,
+      persistent: false,
+    });
     assert.equal(controller.commandTarget, element);
 
     controller.willDestroy();
     buffer.destroy();
     assert.ok(layer.destroy.mock.callCount() > 0);
-    assert.ok(
-      resolutionProgress.clearBuffer.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["conflicted.txt"]),
-      ),
-    );
+    globalThis.assertCalledWith(resolutionProgress.clearBuffer, "conflicted.txt");
   });
 
   it("finds a conflict when the cursor is exactly at its starting position", () => {
@@ -165,17 +153,8 @@ describe("EditorConflictController", () => {
     controller.updateMarkerCount();
 
     assert.equal(controller.state.dismissedConflicts.has(conflict), true);
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        reportBufferMarkerCount.mock.calls,
-        [
-          "conflicted.txt",
-          1,
-          {
-            modified: false,
-          },
-        ],
-      ),
-    );
+    globalThis.assertCalledWith(reportBufferMarkerCount, "conflicted.txt", 1, {
+      modified: false,
+    });
   });
 });

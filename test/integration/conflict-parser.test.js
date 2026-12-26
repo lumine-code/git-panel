@@ -246,7 +246,7 @@ describe("conflict parsing", () => {
       "",
     ].join("\n");
 
-    assert.ok((await Conflict.countFromStream(Readable.from([text]))) === 0);
+    assert.equal(await Conflict.countFromStream(Readable.from([text])), 0);
   });
 
   it("detects custom-width markers and labels containing spaces before staging", () => {

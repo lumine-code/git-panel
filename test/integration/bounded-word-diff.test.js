@@ -43,7 +43,7 @@ describe("bounded detailed word highlighting", () => {
     const stats = model.getWordDiffStats();
     assert.equal(stats.omittedPairs, 1);
     assert.equal(stats.reasons.lineLength, 1);
-    assert.ok(model.getWordAdditionLayer().getMarkerCount() === 0);
+    assert.equal(model.getWordAdditionLayer().getMarkerCount(), 0);
     assert.equal(model.getAdditionLayer().getMarkerCount(), 1);
     assert.equal(model.getDeletionLayer().getMarkerCount(), 1);
     assert.equal(model.getFilePatches()[0].getRawContentPatch(), raw);
@@ -79,7 +79,7 @@ describe("bounded detailed word highlighting", () => {
       populate({ populationBudgetMs: 3, clock: () => tick++ }).reasons.populationBudget,
       1,
     );
-    assert.ok(model.getWordAdditionLayer().getMarkerCount() === 0);
+    assert.equal(model.getWordAdditionLayer().getMarkerCount(), 0);
   });
 
   it("aborts structurally expensive edits even when Date timers are frozen", () => {
@@ -93,7 +93,7 @@ describe("bounded detailed word highlighting", () => {
     );
     assert.equal(stats.omittedPairs, 1);
     assert.equal(stats.reasons.editOrTimeLimit, 1);
-    assert.ok(model.getWordAdditionLayer().getMarkerCount() === 0);
+    assert.equal(model.getWordAdditionLayer().getMarkerCount(), 0);
     assert.equal(model.toString(), raw);
   });
 
@@ -133,7 +133,7 @@ describe("bounded detailed word highlighting", () => {
   it("keeps exact UTF-16 columns for normal emoji replacements", () => {
     useDeterministicWordDiffClock();
     const model = build(replacement(["😀 old value"], ["😀 new value"]));
-    assert.ok(model.getWordDiffStats().omittedPairs === 0);
+    assert.equal(model.getWordDiffStats().omittedPairs, 0);
     const oldRange = model.getWordDeletionLayer().getMarkers()[0].getRange();
     const newRange = model.getWordAdditionLayer().getMarkers()[0].getRange();
     assert.deepEqual([oldRange.start.row, oldRange.start.column, oldRange.end.column], [0, 3, 6]);
@@ -149,8 +149,8 @@ describe("bounded detailed word highlighting", () => {
       ),
     );
     assert.equal(model.getWordDiffStats().reasons.unrelated, 1);
-    assert.ok(model.getWordAdditionLayer().getMarkerCount() === 0);
-    assert.ok(model.getWordDeletionLayer().getMarkerCount() === 0);
+    assert.equal(model.getWordAdditionLayer().getMarkerCount(), 0);
+    assert.equal(model.getWordDeletionLayer().getMarkerCount(), 0);
     assert.equal(model.getAdditionLayer().getMarkerCount(), 1);
     assert.equal(model.getDeletionLayer().getMarkerCount(), 1);
   });
@@ -165,8 +165,8 @@ describe("bounded detailed word highlighting", () => {
     ]) {
       const model = build(replacement(before, after));
       assert.equal(model.getWordDiffStats().reasons.ambiguous, 1);
-      assert.ok(model.getWordDeletionLayer().getMarkerCount() === 0);
-      assert.ok(model.getWordAdditionLayer().getMarkerCount() === 0);
+      assert.equal(model.getWordDeletionLayer().getMarkerCount(), 0);
+      assert.equal(model.getWordAdditionLayer().getMarkerCount(), 0);
       assert.equal(model.getDeletionLayer().getMarkerCount(), 1);
       assert.equal(model.getAdditionLayer().getMarkerCount(), 1);
     }
@@ -229,8 +229,8 @@ describe("bounded detailed word highlighting", () => {
       const stats = populateBoundedWordDiffs(model.getPatchBuffer(), [hunk], { clock: () => 0 });
       assert.equal(stats.reasons.ambiguous, 16);
       assert.equal(stats.omittedPairs, stats.pairedLines);
-      assert.ok(model.getWordDeletionLayer().getMarkerCount() === 0);
-      assert.ok(model.getWordAdditionLayer().getMarkerCount() === 0);
+      assert.equal(model.getWordDeletionLayer().getMarkerCount(), 0);
+      assert.equal(model.getWordAdditionLayer().getMarkerCount(), 0);
       assert.equal(read.mock.callCount(), 0);
     }
   });
@@ -257,8 +257,8 @@ describe("bounded detailed word highlighting", () => {
     ]) {
       const patch = build(replacement(before, after));
       assert.equal(patch.getWordDiffStats().reasons.delimiter, 1);
-      assert.ok(patch.getWordAdditionLayer().getMarkerCount() === 0);
-      assert.ok(patch.getWordDeletionLayer().getMarkerCount() === 0);
+      assert.equal(patch.getWordAdditionLayer().getMarkerCount(), 0);
+      assert.equal(patch.getWordDeletionLayer().getMarkerCount(), 0);
     }
     const single = build(replacement(["refs = {"], empty));
     assert.equal(single.getWordAdditionLayer().getMarkerCount(), 1);
@@ -278,11 +278,11 @@ describe("bounded detailed word highlighting", () => {
         clock: () => (++calls < 5 ? 0 : 9),
       }),
     );
-    assert.ok(stats.detailedPairs === 0);
+    assert.equal(stats.detailedPairs, 0);
     assert.equal(stats.omittedPairs, 1);
     assert.equal(stats.reasons.editOrTimeLimit, 1);
-    assert.ok(model.getWordAdditionLayer().getMarkerCount() === 0);
-    assert.ok(model.getWordDeletionLayer().getMarkerCount() === 0);
+    assert.equal(model.getWordAdditionLayer().getMarkerCount(), 0);
+    assert.equal(model.getWordDeletionLayer().getMarkerCount(), 0);
     assert.equal(Date.now, dateNow);
   });
 
@@ -290,10 +290,10 @@ describe("bounded detailed word highlighting", () => {
     const text = "a".repeat(WORD_DIFF_LIMITS.maxLineCodeUnits + 1);
     const model = build(replacement([text], ["b" + text]), { largeDiffThreshold: 0 });
     const file = model.getFilePatches()[0];
-    assert.ok(model.getWordDiffStats().omittedPairs === 0);
+    assert.equal(model.getWordDiffStats().omittedPairs, 0);
     model.expandFilePatch(file);
     assert.equal(model.getWordDiffStats().omittedPairs, 1);
     model.collapseFilePatch(file);
-    assert.ok(model.getWordDiffStats().omittedPairs === 0);
+    assert.equal(model.getWordDiffStats().omittedPairs, 0);
   });
 });

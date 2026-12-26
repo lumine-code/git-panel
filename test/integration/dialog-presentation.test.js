@@ -89,10 +89,7 @@ describe("Git commit dialog presentation", () => {
     assert.ok(form.querySelector(".dialog-status").textContent.includes("Revision is unavailable"));
     assert.equal(accept.disabled, false);
     await lumine.commands.dispatch(input, "core:confirm");
-    assert.deepEqual(
-      request.accept.mock.calls.map((call) => call.arguments),
-      [["refs/heads/main"]],
-    );
+    assert.deepEqual(globalThis.callArgs(request.accept), [["refs/heads/main"]]);
     await flushViews(async () => root.destroy());
     assert.equal(editor.isDestroyed(), true);
   });

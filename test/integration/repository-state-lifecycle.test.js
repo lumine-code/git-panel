@@ -44,10 +44,7 @@ describe("Repository state lifecycle", () => {
     await discovery;
     await completedTransition;
 
-    assert.deepEqual(
-      loading.transitionTo.mock.calls.map((call) => call.arguments),
-      [["Empty"]],
-    );
+    assert.deepEqual(globalThis.callArgs(loading.transitionTo), [["Empty"]]);
     assert.equal(transition.mock.callCount(), 0);
     assert.equal(repository.isDestroyed(), true);
   });

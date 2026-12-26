@@ -234,8 +234,8 @@ describe("pending patch pane item reuse", () => {
   async function waitForRead(relPath, staged = false) {
     for (let tick = 0; tick < 10000; tick++) {
       if (
-        readPatch.mock.calls
-          .map((call) => call.arguments)
+        globalThis
+          .callArgs(readPatch)
           .some(([readPath, options]) => readPath === relPath && options.staged === staged)
       )
         return;
@@ -715,10 +715,7 @@ describe("pending patch pane item reuse", () => {
         "staged",
       );
       await controller.toggleFile(files[1]);
-      assert.deepEqual(
-        repository.unstageFiles.mock.calls.map((call) => call.arguments),
-        [[[shared]]],
-      );
+      assert.deepEqual(globalThis.callArgs(repository.unstageFiles), [[[shared]]]);
       assert.equal(repository.stageFiles.mock.callCount(), 0);
       assert.equal(staging.state.selection.getSelectedCount(), 3);
     } finally {
@@ -1609,10 +1606,7 @@ describe("pending patch pane item reuse", () => {
       await flushViews(() => {});
       surfaceDocument.mock.resetCalls();
       lumine.commands.dispatch(view.refEditor.get().getElement(), "git-panel:surface");
-      assert.deepEqual(
-        surfaceDocument.mock.calls.map((call) => call.arguments),
-        [[document]],
-      );
+      assert.deepEqual(globalThis.callArgs(surfaceDocument), [[document]]);
     }
   });
 
@@ -1638,7 +1632,7 @@ describe("pending patch pane item reuse", () => {
       await flushViews(() => diffView.changePatchRenderStatus(file, false));
       await settleEditors(item);
       await flushViews(() => item.navigateToNavigationHeader(headers[1]));
-      assert.ok(controller.state.selectedRows.size === 0);
+      assert.equal(controller.state.selectedRows.size, 0);
       assert.equal(
         document.activeElement.classList.contains("git-panel-FilePatchView-header"),
         true,
@@ -1818,14 +1812,11 @@ describe("staging selection preview activation", () => {
       pane,
     });
 
-    assert.deepEqual(
-      open.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(open), [
       [
-        [
-          PatchDocument.file("example-repository", "example.txt", "unstaged").getURI(),
-          { pending: true, activatePane: false, activateItem: true, pane },
-        ],
+        PatchDocument.file("example-repository", "example.txt", "unstaged").getURI(),
+        { pending: true, activatePane: false, activateItem: true, pane },
       ],
-    );
+    ]);
   });
 });

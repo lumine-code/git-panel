@@ -95,10 +95,7 @@ describe("Git Panel command availability", () => {
     assert.equal(lumine.workspace.getPaneItemForURI.mock.callCount(), 0);
     status.counts.staged = 0;
     assert.equal(availability.canPreviewCommit(), true);
-    assert.deepEqual(
-      lumine.workspace.getPaneItemForURI.mock.calls.map((call) => call.arguments),
-      [[uri]],
-    );
+    assert.deepEqual(globalThis.callArgs(lumine.workspace.getPaneItemForURI), [[uri]]);
     assert.equal(lumine.workspace.getPaneItems.mock.callCount(), 0);
     assert.equal(loadRuntime.mock.callCount(), 0);
   });
@@ -173,17 +170,11 @@ describe("Git Panel command availability", () => {
     assert.equal(request.path, file);
     assert.equal(request.pane, pane);
     assert.equal(request.sourceItem, notebook);
-    assert.deepEqual(
-      lumine.repositories.getCommandContext.mock.calls.map((call) => call.arguments),
-      [
-        [event, { scope: "file" }],
-        [event, { scope: "file" }],
-      ],
-    );
-    assert.deepEqual(
-      resolveForPath.mock.calls.map((call) => call.arguments),
-      [[file], [file]],
-    );
+    assert.deepEqual(globalThis.callArgs(lumine.repositories.getCommandContext), [
+      [event, { scope: "file" }],
+      [event, { scope: "file" }],
+    ]);
+    assert.deepEqual(globalThis.callArgs(resolveForPath), [[file], [file]]);
 
     const withoutBackingFile = { ...event, context: { embeddedEditor } };
     assert.equal(availability.fileChanges("unstaged", withoutBackingFile), false);

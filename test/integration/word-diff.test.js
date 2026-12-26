@@ -265,7 +265,7 @@ describe("word diff decorations", () => {
     );
     for (const patch of [intermediatePatch, nextPatch]) {
       assert.equal(patch.getWordDiffStats().detailedPairs, 1);
-      assert.ok(patch.getWordDiffStats().omittedPairs === 0);
+      assert.equal(patch.getWordDiffStats().omittedPairs, 0);
     }
     const container = document.createElement("div");
     const root = createViewHost(container);

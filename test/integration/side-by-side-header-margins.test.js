@@ -245,7 +245,7 @@ describe("shared side-by-side header margins", () => {
       margins,
     );
     assert.equal(unifiedHunks.length, 3);
-    assert.ok(parseFloat(unifiedHunks[0][0]) === 0);
+    assert.equal(parseFloat(unifiedHunks[0][0]), 0);
     assert.ok(parseFloat(unifiedHunks[1][0]) > 0);
     await flushViews(() => view.didChangeDiffView("side-by-side"));
     await paint();

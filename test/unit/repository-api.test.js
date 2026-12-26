@@ -1,11 +1,13 @@
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
+"use strict";
 
-import {
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+
+const {
   getRepositoryWorkingDirectory,
   resolveRepositoryForDirectory,
   resolveRepositoryForPath,
-} from "../../lib/repository-api.js";
+} = require("../../lib/repository-api.js");
 
 describe("repository-api", () => {
   it("reads a repository working directory through the Lumine API", () => {

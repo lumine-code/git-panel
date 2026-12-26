@@ -124,7 +124,7 @@ describe("native unified diff gutter colors", () => {
   it("colors both number gutters and icons like every wrapped added and deleted text row", async () => {
     const editor = await mount();
     assert.equal(view.state.diffView, "unified");
-    assert.ok(view.props.selectedRows.size === 0);
+    assert.equal(view.props.selectedRows.size, 0);
     expectColoredRows(editor, 1, "deleted");
     expectColoredRows(editor, 2, "added");
   });
@@ -134,7 +134,7 @@ describe("native unified diff gutter colors", () => {
     const element = editor.getElement();
     const comment = editor.gutterWithName("git-panel-comment-icon");
     assert.equal(comment.isVisible(), false);
-    assert.ok(comment.getElement().getBoundingClientRect().width === 0);
+    assert.equal(comment.getElement().getBoundingClientRect().width, 0);
     const lastGutter = element.querySelector('[gutter-name="diff-icons"]');
     const viewport = element.getComponent().refs.scrollContainer;
     assert.ok(
@@ -148,7 +148,7 @@ describe("native unified diff gutter colors", () => {
     await flushViews(() => view.update({ ...view.props, selectedRows: new Set([1, 2]) }));
     await paint();
     assert.equal(comment.isVisible(), false);
-    assert.ok(comment.getElement().getBoundingClientRect().width === 0);
+    assert.equal(comment.getElement().getBoundingClientRect().width, 0);
     assert.equal(
       editor
         .getDecorations({ gutterName: "git-panel-comment-icon" })
@@ -184,7 +184,7 @@ describe("native unified diff gutter colors", () => {
     marker.destroy();
     await paint();
     assert.equal(comment.isVisible(), false);
-    assert.ok(comment.getElement().getBoundingClientRect().width === 0);
+    assert.equal(comment.getElement().getBoundingClientRect().width, 0);
   });
 
   it("restores change colors after selection is cleared instead of relying on selection tint", async () => {

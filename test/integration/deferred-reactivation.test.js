@@ -58,17 +58,15 @@ describe("git-panel reactivation", () => {
     const second = main.consumeTreeViewSelection(latest);
     try {
       await lumine.commands.dispatch(list, "git-panel:reveal-file");
-      assert.deepEqual(
-        latest.revealPath.mock.calls.map((call) => call.arguments),
-        [[file, { show: true, navigation: true }]],
-      );
+      assert.deepEqual(globalThis.callArgs(latest.revealPath), [
+        [file, { show: true, navigation: true }],
+      ]);
       assert.equal(previous.revealPath.mock.callCount(), 0);
       second.dispose();
       await lumine.commands.dispatch(list, "git-panel:reveal-file");
-      assert.deepEqual(
-        previous.revealPath.mock.calls.map((call) => call.arguments),
-        [[file, { show: true, navigation: true }]],
-      );
+      assert.deepEqual(globalThis.callArgs(previous.revealPath), [
+        [file, { show: true, navigation: true }],
+      ]);
       assert.equal(activateRuntime.mock.callCount(), 0);
       await lumine.packages.deactivatePackage(PACKAGE_NAME);
       assert.equal(lumine.commands.canDispatch(list, "git-panel:reveal-file"), false);
@@ -85,10 +83,7 @@ describe("git-panel reactivation", () => {
     await lumine.commands.dispatch(workspaceElement, COMMAND_NAME);
     assert.equal(lumine.packages.getPackageLifecycleState(PACKAGE_NAME), "active");
     assert.equal(hasWorkspaceCommand(), true);
-    assert.deepEqual(
-      invokeGitController.mock.calls.map((call) => call.arguments),
-      [["showCacheDiagnostics"]],
-    );
+    assert.deepEqual(globalThis.callArgs(invokeGitController), [["showCacheDiagnostics"]]);
 
     await lumine.packages.deactivatePackage(PACKAGE_NAME);
     assert.equal(lumine.packages.getPackageLifecycleState(PACKAGE_NAME), "loaded");
@@ -180,18 +175,15 @@ describe("git-panel reactivation", () => {
       item.getElement().querySelector("[role=status]").textContent,
       "Unable to load the Git tab.",
     );
-    assert.deepEqual(
-      notify.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(notify), [
       [
-        [
-          "Unable to load the Git tab.",
-          {
-            detail: "Git renderer failed",
-            dismissable: true,
-          },
-        ],
+        "Unable to load the Git tab.",
+        {
+          detail: "Git renderer failed",
+          dismissable: true,
+        },
       ],
-    );
+    ]);
 
     await lumine.workspace.paneForItem(item).destroyItem(item, true);
     await lumine.commands.dispatch(workspaceElement, command);

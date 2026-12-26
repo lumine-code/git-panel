@@ -133,13 +133,13 @@ describe("the commit view controls", () => {
   it("shows the hard-wrap control when a message gains a body and hides it when cleared", async () => {
     await renderCommitView();
     const button = container.querySelector(".git-panel-CommitView-hardwrap");
-    assert.ok(button.children.length === 0);
+    assert.equal(button.children.length, 0);
 
     await flushViews(() => messageBuffer.setText("Subject\n\nMessage body."));
     assert.notEqual(button.querySelector("svg"), null);
 
     await flushViews(() => messageBuffer.setText(""));
-    assert.ok(button.children.length === 0);
+    assert.equal(button.children.length, 0);
   });
 
   it("does not scroll an empty commit editor past the end", async () => {
@@ -162,7 +162,7 @@ describe("the commit view controls", () => {
       });
 
       assert.equal(messageEditor.getModel().getScrollPastEnd(), false);
-      assert.ok(messageEditor.getMaxScrollTop() === 0);
+      assert.equal(messageEditor.getMaxScrollTop(), 0);
       assert.equal(editorComponent.canScrollVertically(), false);
       assert.equal(getComputedStyle(verticalScrollbar).visibility, "hidden");
     } finally {

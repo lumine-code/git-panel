@@ -40,17 +40,14 @@ describe("Git PaneItemHost", () => {
     host.onDidChangeIcon(icon);
     try {
       host.hydrate({ ...createView(t), getURI: () => "example://resolved" });
-      assert.deepEqual(
-        changed.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(changed), [
         [
-          [
-            {
-              oldURI: "example://restored",
-              newURI: "example://resolved",
-            },
-          ],
+          {
+            oldURI: "example://restored",
+            newURI: "example://resolved",
+          },
         ],
-      );
+      ]);
       assert.equal(title.mock.callCount(), 1);
       assert.equal(icon.mock.callCount(), 1);
       host.setURI("example://next");
@@ -163,7 +160,7 @@ describe("Git PaneItemHost", () => {
     host.destroy();
   });
 
-  it("rejects a different second view and destroys a view supplied after destroy", async (t) => {
+  it("rejects a different second view and destroys a view supplied after destroy", (t) => {
     const host = PaneItemHost.create("example", {
       serializeFallback: () => ({ deserializer: "Example" }),
     });

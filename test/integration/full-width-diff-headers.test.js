@@ -347,14 +347,14 @@ describe("full-width diff controls", () => {
     const previous = Array.from(overlay.records);
     await flushViews(() => view.didChangeDiffView("side-by-side"));
     await paint();
-    assert.ok(overlay.records.size === 0);
+    assert.equal(overlay.records.size, 0);
     for (const record of previous) assert.equal(record.content.isConnected, false);
     await flushViews(() => view.didChangeDiffView("unified"));
     await paint();
     const current = Array.from(overlay.records);
     await view.destroy();
     assert.equal(overlay.disposed, true);
-    assert.ok(overlay.records.size === 0);
+    assert.equal(overlay.records.size, 0);
     for (const record of current) assert.equal(record.content.isConnected, false);
   });
 

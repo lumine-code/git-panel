@@ -1,8 +1,10 @@
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
+"use strict";
 
-import ListSelection from "../../lib/models/list-selection.js";
-import CompositeListSelection from "../../lib/models/composite-list-selection.js";
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+
+const { default: ListSelection } = require("../../lib/models/list-selection.js");
+const { default: CompositeListSelection } = require("../../lib/models/composite-list-selection.js");
 
 describe("changed-file selection across list refreshes", () => {
   const idForItem = (item) => item.filePath;
@@ -84,7 +86,7 @@ describe("changed-file selection across list refreshes", () => {
     assert.deepEqual(selectedPaths(refreshed), []);
     assert.equal(refreshed.getHeadItem(), null);
     assert.deepEqual(selectedPaths(extended), []);
-    assert.ok(extended.getSelectedCount() === 0);
+    assert.equal(extended.getSelectedCount(), 0);
   });
 
   it("selects the first row when an initially empty list becomes populated", () => {

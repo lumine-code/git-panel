@@ -162,7 +162,7 @@ describe("changes diff layout", () => {
 
   it("opens a tall first hunk at the file header", async (t) => {
     await mount(t, surfaces[0], [diff("file-1.txt", "old", "new", Array(100).fill(" context"))]);
-    assert.ok(patchView().refEditor.get().getElement().getScrollTop() === 0);
+    assert.equal(patchView().refEditor.get().getElement().getScrollTop(), 0);
     assert.equal(controller().state.selectionMode, "hunk");
   });
 
@@ -175,7 +175,7 @@ describe("changes diff layout", () => {
     const element = editor.getElement();
     assert.ok(editor.getScreenLineCount() > editor.getLineCount());
     assert.ok(element.getMaxScrollTop() > 0);
-    assert.ok(element.getScrollTop() === 0);
+    assert.equal(element.getScrollTop(), 0);
     for (const selector of [".git-panel-FilePatchView-header", ".git-panel-HunkHeaderView"]) {
       const header = view.element.querySelector(selector);
       assert.equal(getComputedStyle(header).visibility, "visible");
@@ -249,7 +249,7 @@ describe("changes diff layout", () => {
       assert.ok(visible() < 70);
       await view.collapseAll();
       await renderEditors();
-      assert.ok(visible() === 0);
+      assert.equal(visible(), 0);
       await view.expandAll();
       await renderEditors();
       assert.equal(visible(), 70);
@@ -319,10 +319,7 @@ describe("changes diff layout", () => {
           if (action.dispatchEvent(press)) action.focus();
           assert.equal(press.defaultPrevented, true);
           await flushViews(() => action.click());
-          assert.deepEqual(
-            repository[method].mock.calls.map((call) => call.arguments),
-            [[["file-1.txt"]]],
-          );
+          assert.deepEqual(globalThis.callArgs(repository[method]), [[["file-1.txt"]]]);
           assert.equal(document.activeElement, outside);
           assert.equal(getComputedStyle(hunk).backgroundColor, background);
           assert.deepEqual([...controller().state.selectedRows], rows);
@@ -420,7 +417,7 @@ describe("changes diff layout", () => {
             1,
           );
           assert.equal(patch.getFilePatches()[index].getRenderStatus().isVisible(), true);
-          assert.ok(controller().state.selectedRows.size === 0);
+          assert.equal(controller().state.selectedRows.size, 0);
         }
       } finally {
         observation.dispose();
@@ -462,12 +459,12 @@ describe("changes diff layout", () => {
       );
       await flushViews(() => patchView().changePatchRenderStatus(c, false));
       assert.deepEqual(patchView().getCanonicalSelectionRanges(), []);
-      assert.ok(controller().state.selectedRows.size === 0);
+      assert.equal(controller().state.selectedRows.size, 0);
       await flushViews(() => view.expandAll());
       assert.deepEqual(patchView().getCanonicalSelectionRanges(), []);
       await flushViews(() => view.setDiffView(layout === "unified" ? "side-by-side" : "unified"));
       assert.deepEqual(patchView().getCanonicalSelectionRanges(), []);
-      assert.ok(controller().state.selectedRows.size === 0);
+      assert.equal(controller().state.selectedRows.size, 0);
     });
 
     it(`folds and unfolds the file from the full ${layout} title up to the first file action`, async (t) => {
@@ -595,7 +592,7 @@ describe("changes diff layout", () => {
         6,
       );
       assert.deepEqual(controls(), expected);
-      assert.ok(controller().state.selectedRows.size === 0);
+      assert.equal(controller().state.selectedRows.size, 0);
       assert.equal(stats.mock.callCount(), 2);
       assert.equal(lumine.commands.canDispatch(target, "git-panel:expand-all"), false);
     });
@@ -670,9 +667,9 @@ describe("changes diff layout", () => {
     assert.equal(toggles.length, 1);
     assert.equal(header.contains(toggles[0]), true);
     assert.equal(header.querySelector(".git-panel-ChangesView-title").textContent, surface.title);
-    assert.ok(
-      view.element.querySelectorAll(".git-panel-FilePatchView-header [data-diff-view]").length ===
-        0,
+    assert.equal(
+      view.element.querySelectorAll(".git-panel-FilePatchView-header [data-diff-view]").length,
+      0,
     );
     for (const candidate of ["unified", "side-by-side"]) {
       assert.equal(button(candidate).classList.contains("btn"), true);
@@ -847,10 +844,7 @@ describe("changes diff layout", () => {
     await flushViews(async () => {});
     lumine.commands.dispatch(editor.getElement(), "git-panel:discard-selected-lines");
     await flushViews(async () => {});
-    assert.deepEqual(
-      discardLines.mock.calls.map((call) => call.arguments),
-      [[patch, new Set([2]), repository]],
-    );
+    assert.deepEqual(globalThis.callArgs(discardLines), [[patch, new Set([2]), repository]]);
     assert.equal(repository.applyPatchToIndex.mock.callCount(), 0);
   });
 

@@ -310,14 +310,14 @@ describe("shared side-by-side diff headers", () => {
             decoration.getMarker().getBufferRange().intersectsRow(row),
         );
     for (const side of ["old", "new"]) {
-      for (const row of neutralRows) assert.ok(paddingFor(side, row).length === 0);
+      for (const row of neutralRows) assert.equal(paddingFor(side, row).length, 0);
     }
     const missingNewRow = pair.projection.rows.findIndex(
       (entry) => entry.oldRow !== null && entry.newRow === null,
     );
     assert.ok(missingNewRow > -1);
     assert.ok(paddingFor("new", missingNewRow).length > 0);
-    assert.ok(paddingFor("old", missingNewRow).length === 0);
+    assert.equal(paddingFor("old", missingNewRow).length, 0);
     container.style.width = "480px";
     await paint();
     await paint();

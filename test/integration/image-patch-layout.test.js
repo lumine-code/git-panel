@@ -187,8 +187,8 @@ describe("image previews in mounted patch layouts", () => {
   }
 
   function reads() {
-    return repository.readFileAtEndpoint.mock.calls
-      .map((call) => call.arguments)
+    return globalThis
+      .callArgs(repository.readFileAtEndpoint)
       .map(([filePath, endpoint]) => [filePath, endpoint]);
   }
 
@@ -255,8 +255,9 @@ describe("image previews in mounted patch layouts", () => {
         assert.equal(previews()[0].querySelector('[role="slider"]'), null);
       } else {
         assert.notEqual(previews()[0].querySelector(".git-panel-ImagePatchView-comparison"), null);
-        assert.ok(
-          previews()[0].querySelectorAll("figure.git-panel-ImagePatchView-side").length === 0,
+        assert.equal(
+          previews()[0].querySelectorAll("figure.git-panel-ImagePatchView-side").length,
+          0,
         );
         assert.equal(previews()[0].querySelector('input[type="range"]'), null);
         assert.notEqual(
@@ -280,10 +281,7 @@ describe("image previews in mounted patch layouts", () => {
       );
       assert.notEqual(stageButton, null);
       await flushViews(() => stageButton.click());
-      assert.deepEqual(
-        view.props.toggleFile.mock.calls.map((call) => call.arguments),
-        [[filePatch]],
-      );
+      assert.deepEqual(globalThis.callArgs(view.props.toggleFile), [[filePatch]]);
       assert.equal(view.props.toggleRows.mock.callCount(), 0);
       assert.equal(view.element.querySelector(".git-panel-HunkHeaderView"), null);
     });
@@ -413,8 +411,8 @@ describe("image previews in mounted patch layouts", () => {
       assert.deepEqual(previews(), []);
       assert.equal(repository.readFileAtEndpoint.mock.callCount(), 2);
       assert.equal(
-        repository.readFileAtEndpoint.mock.calls
-          .map((call) => call.arguments)
+        globalThis
+          .callArgs(repository.readFileAtEndpoint)
           .every(([, , { signal }]) => signal.aborted),
         true,
       );
@@ -600,7 +598,7 @@ describe("image previews in mounted patch layouts", () => {
     const oldLayer = preview.querySelector(".git-panel-ImagePatchView-oldLayer");
     assert.notEqual(divider, null);
     assert.equal(preview.querySelector('input[type="range"]'), null);
-    assert.ok(divider.tabIndex === 0);
+    assert.equal(divider.tabIndex, 0);
     assert.equal(divider.classList.contains("native-key-bindings"), false);
     assert.equal(divider.getAttribute("aria-valuemin"), "0");
     assert.equal(divider.getAttribute("aria-valuemax"), "100");
@@ -632,10 +630,7 @@ describe("image previews in mounted patch layouts", () => {
     const down = event("pointerdown", 0.5);
     await flushViews(() => divider.dispatchEvent(down));
     assert.equal(down.defaultPrevented, true);
-    assert.deepEqual(
-      divider.setPointerCapture.mock.calls.map((call) => call.arguments),
-      [[7]],
-    );
+    assert.deepEqual(globalThis.callArgs(divider.setPointerCapture), [[7]]);
     assert.equal(document.activeElement, divider);
     await flushViews(() => divider.dispatchEvent(event("pointermove", 0.75)));
     assert.ok(isCloseTo(Number(divider.getAttribute("aria-valuenow")), 75, 0));
@@ -649,10 +644,7 @@ describe("image previews in mounted patch layouts", () => {
     assert.equal(divider.getAttribute("aria-valuenow"), "0");
     assert.ok(oldLayer.style.clipPath.includes("100%"));
     await flushViews(() => divider.dispatchEvent(event("pointerup", -0.2, { buttons: 0 })));
-    assert.deepEqual(
-      divider.releasePointerCapture.mock.calls.map((call) => call.arguments),
-      [[7]],
-    );
+    assert.deepEqual(globalThis.callArgs(divider.releasePointerCapture), [[7]]);
     await flushViews(() => divider.dispatchEvent(event("pointermove", 0.8, { buttons: 0 })));
     assert.equal(divider.getAttribute("aria-valuenow"), "0");
 
@@ -723,10 +715,7 @@ describe("image previews in mounted patch layouts", () => {
           }),
         ),
       );
-      assert.deepEqual(
-        divider.setPointerCapture.mock.calls.map((call) => call.arguments),
-        [[pointerId]],
-      );
+      assert.deepEqual(globalThis.callArgs(divider.setPointerCapture), [[pointerId]]);
       assert.equal(divider.getAttribute("aria-valuenow"), "25");
       return divider;
     };
@@ -735,10 +724,7 @@ describe("image previews in mounted patch layouts", () => {
     const snapshot = own(patch.clone());
     await flushViews(() => view.update({ ...view.props, multiFilePatch: snapshot }));
     await loaded();
-    assert.deepEqual(
-      firstDivider.releasePointerCapture.mock.calls.map((call) => call.arguments),
-      [[9]],
-    );
+    assert.deepEqual(globalThis.callArgs(firstDivider.releasePointerCapture), [[9]]);
     assert.equal(firstDivider.hasPointerCapture(9), false);
     assert.equal(
       previews()[0].querySelector('[role="slider"]').getAttribute("aria-valuenow"),
@@ -752,15 +738,12 @@ describe("image previews in mounted patch layouts", () => {
     const nextDivider = await beginDrag(10);
     await flushViews(() => view.didChangeDiffView("side-by-side"));
     await loaded();
-    assert.deepEqual(
-      nextDivider.releasePointerCapture.mock.calls.map((call) => call.arguments),
-      [[10]],
-    );
+    assert.deepEqual(globalThis.callArgs(nextDivider.releasePointerCapture), [[10]]);
     assert.equal(nextDivider.isConnected, false);
     assert.equal(previews()[0].querySelector('[role="slider"]'), null);
     assert.equal(
-      repository.readFileAtEndpoint.mock.calls
-        .map((call) => call.arguments)
+      globalThis
+        .callArgs(repository.readFileAtEndpoint)
         .slice(0, 4)
         .every(([, , { signal }]) => signal.aborted),
       true,

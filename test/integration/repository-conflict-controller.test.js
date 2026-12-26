@@ -2,7 +2,6 @@
 /** @jsx h */
 import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import path from "node:path";
 import { Emitter } from "lumine";
@@ -121,7 +120,7 @@ describe("RepositoryConflictController", () => {
 
     await flushViews(async () => editor.getBuffer().setPath(path.join(directory, "moved.txt")));
     assert.equal(layer.isDestroyed(), true);
-    assert.ok(release.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [original])));
+    globalThis.assertCalledWith(release, original);
     await flushViews(async () => editor.getBuffer().setPath(original));
     assert.equal(addLayer.mock.callCount(), 2);
     assert.equal(addLayer.mock.calls.at(-1).result.isDestroyed(), false);

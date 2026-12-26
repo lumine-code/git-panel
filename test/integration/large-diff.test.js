@@ -33,7 +33,7 @@ describe("large Git diffs", () => {
 
     try {
       const statuses = await strategy.getConflictFileStatuses(paths, "a".repeat(40));
-      const requests = getDiff.mock.calls.map((call) => call.arguments).map(([request]) => request);
+      const requests = globalThis.callArgs(getDiff).map(([request]) => request);
       assert.ok(requests.length > 1);
       assert.equal(
         requests.every((request) => request.format === "name-status"),
@@ -79,7 +79,7 @@ describe("large Git diffs", () => {
       await strategy.getCommits({ includePatch: true });
 
       assert.equal(repository.getDiff.mock.callCount(), 3);
-      for (const [options] of repository.getDiff.mock.calls.map((call) => call.arguments)) {
+      for (const [options] of globalThis.callArgs(repository.getDiff)) {
         assert.equal(options.maxBytes, 256 * 1024 * 1024);
         assert.equal(options.format, "structured");
       }
@@ -150,18 +150,15 @@ describe("large Git diffs", () => {
 
       await StagingView.prototype.showFilePatchItem.call(view, "large.txt", "unstaged");
 
-      assert.deepEqual(
-        notificationManager.addError.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(notificationManager.addError), [
         [
-          [
-            "Unable to display Git diff",
-            {
-              detail: error.message,
-              dismissable: true,
-            },
-          ],
+          "Unable to display Git diff",
+          {
+            detail: error.message,
+            dismissable: true,
+          },
         ],
-      );
+      ]);
     });
   }
 

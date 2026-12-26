@@ -157,7 +157,7 @@ describe("Git panel audit data boundaries", () => {
     await ticks();
     assert.equal(queuedOutcome, "ABORT_ERR");
     assert.equal(laterOutcome, "ABORT_ERR");
-    assert.ok(queuedRuns === 0);
+    assert.equal(queuedRuns, 0);
     // Consume the cancellation promises without awaiting a broken original forever.
     queued.catch(() => {});
     later.catch(() => {});

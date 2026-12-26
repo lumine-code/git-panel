@@ -161,7 +161,7 @@ describe("side-by-side patch projection", () => {
     patches.push(copy);
     assert.equal(copy.getBufferRowForDiffPosition("example.py", 17), 1);
     const projection = buildSideBySidePatch(patch);
-    assert.ok(projection.rows[0].oldRow === 0);
+    assert.equal(projection.rows[0].oldRow, 0);
     assert.equal(projection.rows[0].newRow, 1);
     assert.deepEqual(projection.newText.split("\n").slice(1, 3), [
       "    for key in entries:",
@@ -171,7 +171,7 @@ describe("side-by-side patch projection", () => {
       projection.rows.slice(3).every((row) => row.newRow === null),
       true,
     );
-    assert.ok(patch.getWordDeletionLayer().getMarkerCount() === 0);
+    assert.equal(patch.getWordDeletionLayer().getMarkerCount(), 0);
     const markers = patch.getWordAdditionLayer().getMarkers();
     assert.equal(markers.length, 1);
     const range = markers[0].getRange();
@@ -453,7 +453,7 @@ describe("side-by-side patch projection", () => {
       ((item) => item.size ?? item.length ?? Object.keys(item).length)(projection.rows),
       count,
     );
-    assert.ok(projection.rows[0].oldRow === 0);
+    assert.equal(projection.rows[0].oldRow, 0);
     assert.equal(projection.rows[0].newRow, count);
     assert.equal(projection.rows[count - 1].oldRow, count - 1);
     assert.equal(projection.rows[count - 1].newRow, 2 * count - 1);

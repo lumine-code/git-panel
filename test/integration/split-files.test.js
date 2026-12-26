@@ -40,10 +40,9 @@ describe("splitting selected changed files", () => {
 
         await view.splitFile("left");
 
-        assert.deepEqual(
-          view.props.openFiles.mock.calls.map((call) => call.arguments),
-          [[["first.txt", "second.txt"], undefined, { split: "left" }]],
-        );
+        assert.deepEqual(globalThis.callArgs(view.props.openFiles), [
+          [["first.txt", "second.txt"], undefined, { split: "left" }],
+        ]);
       });
     }
 

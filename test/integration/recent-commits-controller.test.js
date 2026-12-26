@@ -70,14 +70,12 @@ describe("recent commit selection and preview opening", () => {
     opening.resolve({});
     await pendingOpen;
 
-    assert.deepEqual(
-      workspace.open.mock.calls.map((call) => call.arguments),
-      [[PatchDocument.commit(workdir, "second").getURI(), { pending: true, activatePane: false }]],
-    );
-    assert.deepEqual(
-      controller.setFocus.mock.calls.map((call) => call.arguments),
-      [[RecentCommitsController.focus.RECENT_COMMIT]],
-    );
+    assert.deepEqual(globalThis.callArgs(workspace.open), [
+      [PatchDocument.commit(workdir, "second").getURI(), { pending: true, activatePane: false }],
+    ]);
+    assert.deepEqual(globalThis.callArgs(controller.setFocus), [
+      [RecentCommitsController.focus.RECENT_COMMIT],
+    ]);
     assert.equal(controller.state.selectedCommitSha, "second");
   });
 
@@ -85,10 +83,9 @@ describe("recent commit selection and preview opening", () => {
     await controller.openCommit({ sha: "second", preserveFocus: false });
 
     assert.equal(controller.state.selectedCommitSha, "second");
-    assert.deepEqual(
-      workspace.open.mock.calls.map((call) => call.arguments),
-      [[PatchDocument.commit(workdir, "second").getURI(), { pending: true, activatePane: true }]],
-    );
+    assert.deepEqual(globalThis.callArgs(workspace.open), [
+      [PatchDocument.commit(workdir, "second").getURI(), { pending: true, activatePane: true }],
+    ]);
     assert.equal(controller.setFocus.mock.callCount(), 0);
   });
 
@@ -206,14 +203,8 @@ describe("recent commit selection and preview opening", () => {
     await pendingOpen;
 
     assert.equal(controller.setFocus.mock.callCount(), 0);
-    assert.deepEqual(
-      subscription.dispose.mock.calls.map((call) => call.arguments),
-      [[]],
-    );
-    assert.deepEqual(
-      destroySubscription.dispose.mock.calls.map((call) => call.arguments),
-      [[]],
-    );
+    assert.deepEqual(globalThis.callArgs(subscription.dispose), [[]]);
+    assert.deepEqual(globalThis.callArgs(destroySubscription.dispose), [[]]);
   });
 
   it("does not restore history focus when the workspace declines the preview", async () => {
@@ -354,10 +345,7 @@ describe("recent commit selection and preview opening", () => {
 
     const move = controller.selectNextCommit();
 
-    assert.deepEqual(
-      loadMoreCommits.mock.calls.map((call) => call.arguments),
-      [[]],
-    );
+    assert.deepEqual(globalThis.callArgs(loadMoreCommits), [[]]);
     assert.equal(controller.state.selectedCommitSha, "third");
     await controller.update({
       ...controller.props,
@@ -417,10 +405,7 @@ describe("recent commit selection and preview opening", () => {
     await controller.selectNextCommit();
     await controller.selectNextCommit();
 
-    assert.deepEqual(
-      loadMoreCommits.mock.calls.map((call) => call.arguments),
-      [[]],
-    );
+    assert.deepEqual(globalThis.callArgs(loadMoreCommits), [[]]);
     await controller.update({
       ...controller.props,
       commits: [...commits, { getSha: () => "fourth" }],

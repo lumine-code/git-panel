@@ -183,7 +183,7 @@ describe("patch scrollbar widget", () => {
     it(`attaches a late widget to the native scrollbar and uses wrapped/header pixels in ${layout}`, async () => {
       const patch = build([diff("first.txt"), diff("second.txt")]);
       await mount(patch, layout);
-      assert.ok(widgets.length === 0);
+      assert.equal(widgets.length, 0);
       subscriptions.add(consumeScrollmapWidget(Widget));
       await paint();
       const widget = widgets[0];
@@ -328,7 +328,7 @@ describe("patch scrollbar widget", () => {
     const lease = consumeScrollmapWidget(Widget);
     subscriptions.add(lease);
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    assert.ok(widgets.length === 0);
+    assert.equal(widgets.length, 0);
     await mount(build([diff("first.txt")]), "unified", host.getElement());
     host.hydrate(view);
     const widget = widgets[0];
@@ -354,7 +354,7 @@ describe("patch scrollbar widget", () => {
     const lease = consumeScrollmapWidget(Widget);
     lease.dispose();
     await paint();
-    assert.ok(widgets.length === 0);
+    assert.equal(widgets.length, 0);
   });
 
   it("paints real Simplemap markers with the marker and scrollmap services active", async (t) => {
@@ -387,8 +387,8 @@ describe("patch scrollbar widget", () => {
         true,
       );
       for (let row = 0; row < canvas.height; row++) {
-        assert.ok(pixels[row * canvas.width * 4 + 3] === 0);
-        assert.ok(pixels[(row * canvas.width + canvas.width - 1) * 4 + 3] === 0);
+        assert.equal(pixels[row * canvas.width * 4 + 3], 0);
+        assert.equal(pixels[(row * canvas.width + canvas.width - 1) * 4 + 3], 0);
       }
       const centerColor = (item) => {
         const row = Math.min(canvas.height - 1, Math.floor((item.prc / 100) * canvas.height) + 1);

@@ -145,8 +145,8 @@ describe("selection in mounted patch views", () => {
       await clickHeader(true);
       assert.equal(readRows.mock.callCount(), 1);
       assert.deepEqual(patchView().getCanonicalSelectionRanges(), []);
-      assert.ok(controller().state.selectedRows.size === 0);
-      assert.ok(patchView().getNavigationHeaders()[0].stackCount === 0);
+      assert.equal(controller().state.selectedRows.size, 0);
+      assert.equal(patchView().getNavigationHeaders()[0].stackCount, 0);
       assert.equal(controller().canChangeSelectedRows(), false);
       assert.equal(view.element.querySelector(".git-panel-HunkHeaderView--isSelected"), null);
       assert.equal(view.element.querySelector(".git-panel-FilePatchView-line--selected"), null);

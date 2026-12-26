@@ -143,10 +143,7 @@ describe("jumping to a file in the next pane", () => {
 
     await openInNextPane(lumine.workspace, [decline, later], anchorEditor.getElement());
 
-    assert.deepEqual(
-      decline.mock.calls.map((call) => call.arguments),
-      [[{ pane: anchorPane, split: "right" }]],
-    );
+    assert.deepEqual(globalThis.callArgs(decline), [[{ pane: anchorPane, split: "right" }]]);
     assert.equal(later.mock.callCount(), 0);
     assert.deepEqual(panes(), [anchorPane]);
   });

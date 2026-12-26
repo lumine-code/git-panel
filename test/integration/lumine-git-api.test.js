@@ -185,7 +185,7 @@ describe("Lumine Git transport", () => {
       panelRepository.observeFilesystemChange([
         { path: path.join(workingDirectory, ".git", "logs", "HEAD"), action: "modified" },
       ]);
-      assert.ok(updates === 0);
+      assert.equal(updates, 0);
       assert.equal(panelRepository.getCache().storage.has("status-bundle"), false);
 
       // A real ref event still invalidates and repaints.
@@ -772,9 +772,7 @@ describe("Lumine Git transport", () => {
       );
 
       assert.equal(
-        getDiff.mock.calls
-          .map((call) => call.arguments)
-          .every(([options]) => options.format === "structured"),
+        globalThis.callArgs(getDiff).every(([options]) => options.format === "structured"),
         true,
       );
       const headOid = repository.getStatusSnapshot().head.oid;

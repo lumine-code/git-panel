@@ -72,10 +72,7 @@ describe("recent commit history interactions", () => {
   it("opens a clicked row as a pending preview without moving keyboard focus", () => {
     mouse(messageFor("third"), "click", 0);
 
-    assert.deepEqual(
-      openCommit.mock.calls.map((call) => call.arguments),
-      [[{ sha: "third", preserveFocus: true }]],
-    );
+    assert.deepEqual(globalThis.callArgs(openCommit), [[{ sha: "third", preserveFocus: true }]]);
   });
 
   it("opens a valid keyboard selection and supports the first and last row commands", () => {
@@ -84,10 +81,7 @@ describe("recent commit history interactions", () => {
     lumine.commands.dispatch(view.element, "core:move-to-top");
     lumine.commands.dispatch(view.element, "core:move-to-bottom");
 
-    assert.deepEqual(
-      openCommit.mock.calls.map((call) => call.arguments),
-      [[{ sha: "second", preserveFocus: false }]],
-    );
+    assert.deepEqual(globalThis.callArgs(openCommit), [[{ sha: "second", preserveFocus: false }]]);
     assert.equal(view.props.selectFirstCommit.mock.callCount(), 1);
     assert.equal(view.props.selectLastCommit.mock.callCount(), 1);
   });
@@ -96,12 +90,7 @@ describe("recent commit history interactions", () => {
     const reveal = t.mock.method(lumine.scrollbars, "reveal", () => {});
     lumine.commands.dispatch(view.element, "core:move-down");
     assert.equal(view.props.selectNextCommit.mock.callCount(), 1);
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        reveal.mock.calls,
-        [view.element],
-      ),
-    );
+    globalThis.assertCalledWith(reveal, view.element);
     reveal.mock.resetCalls();
     lumine.commands.dispatch(view.element, "git-panel:copy-commit-sha");
     assert.equal(reveal.mock.callCount(), 0);
@@ -112,38 +101,25 @@ describe("recent commit history interactions", () => {
       const reveal = t.mock.method(lumine.scrollbars, "reveal", () => {});
       const before = view.element.scrollTop;
       lumine.commands.dispatch(view.element, command);
-      assert.deepEqual(
-        openCommit.mock.calls.map((call) => call.arguments),
-        [[{ sha: "second", preserveFocus: false }]],
-      );
+      assert.deepEqual(globalThis.callArgs(openCommit), [
+        [{ sha: "second", preserveFocus: false }],
+      ]);
       assert.equal(view.element.scrollTop, before);
-      assert.deepEqual(
-        reveal.mock.calls.map((call) => call.arguments),
-        [[view.element]],
-      );
+      assert.deepEqual(globalThis.callArgs(reveal), [[view.element]]);
     });
   }
 
   it("reports accepted navigation before the opener replaces the selected history state", async (t) => {
     const reveal = t.mock.method(lumine.scrollbars, "reveal", () => {});
     openCommit.mock.mockImplementation(() => {
-      assert.deepEqual(
-        reveal.mock.calls.map((call) => call.arguments),
-        [[view.element]],
-      );
+      assert.deepEqual(globalThis.callArgs(reveal), [[view.element]]);
       return view.update({ ...view.props, selectedCommitSha: "" });
     });
 
     await lumine.commands.dispatch(view.element, "git-panel:dive");
 
-    assert.deepEqual(
-      openCommit.mock.calls.map((call) => call.arguments),
-      [[{ sha: "second", preserveFocus: false }]],
-    );
-    assert.deepEqual(
-      reveal.mock.calls.map((call) => call.arguments),
-      [[view.element]],
-    );
+    assert.deepEqual(globalThis.callArgs(openCommit), [[{ sha: "second", preserveFocus: false }]]);
+    assert.deepEqual(globalThis.callArgs(reveal), [[view.element]]);
   });
 
   it("makes copy and checkout commands available at the focused history root", () => {
@@ -152,14 +128,8 @@ describe("recent commit history interactions", () => {
     lumine.commands.dispatch(view.element, "git-panel:copy-commit-subject");
     lumine.commands.dispatch(view.element, "git-panel:checkout-to-commit");
 
-    assert.deepEqual(
-      clipboard.write.mock.calls.map((call) => call.arguments),
-      [["second"], ["Subject second"]],
-    );
-    assert.deepEqual(
-      checkout.mock.calls.map((call) => call.arguments),
-      [["second"]],
-    );
+    assert.deepEqual(globalThis.callArgs(clipboard.write), [["second"], ["Subject second"]]);
+    assert.deepEqual(globalThis.callArgs(checkout), [["second"]]);
   });
 
   it("acts on the command's target row when it differs from the keyboard selection", () => {
@@ -168,14 +138,8 @@ describe("recent commit history interactions", () => {
     lumine.commands.dispatch(target, "git-panel:copy-commit-subject");
     lumine.commands.dispatch(target, "git-panel:checkout-to-commit");
 
-    assert.deepEqual(
-      clipboard.write.mock.calls.map((call) => call.arguments),
-      [["third"], ["Subject third"]],
-    );
-    assert.deepEqual(
-      checkout.mock.calls.map((call) => call.arguments),
-      [["third"]],
-    );
+    assert.deepEqual(globalThis.callArgs(clipboard.write), [["third"], ["Subject third"]]);
+    assert.deepEqual(globalThis.callArgs(checkout), [["third"]]);
     assert.equal(view.props.selectedCommitSha, "second");
   });
 
@@ -205,10 +169,7 @@ describe("recent commit history interactions", () => {
     await flushViews(async () => {});
 
     assert.equal(event.defaultPrevented, false);
-    assert.deepEqual(
-      selectCommit.mock.calls.map((call) => call.arguments),
-      [["third"]],
-    );
+    assert.deepEqual(globalThis.callArgs(selectCommit), [["third"]]);
     assert.equal(document.activeElement, view.element);
     assert.equal(messageFor("third").closest("li").classList.contains("is-selected"), true);
     assert.equal(openCommit.mock.callCount(), 0);
@@ -221,10 +182,7 @@ describe("recent commit history interactions", () => {
     await flushViews(async () => {});
 
     assert.equal(event.defaultPrevented, true);
-    assert.deepEqual(
-      selectCommit.mock.calls.map((call) => call.arguments),
-      [["third"]],
-    );
+    assert.deepEqual(globalThis.callArgs(selectCommit), [["third"]]);
     assert.equal(document.activeElement, view.element);
     assert.equal(openCommit.mock.callCount(), 0);
   });
@@ -234,10 +192,7 @@ describe("recent commit history interactions", () => {
     for (const buttonNumber of [0, 1, 2]) mouse(button, "mousedown", buttonNumber);
     mouse(button, "click", 0);
 
-    assert.deepEqual(
-      undoLastCommit.mock.calls.map((call) => call.arguments),
-      [[]],
-    );
+    assert.deepEqual(globalThis.callArgs(undoLastCommit), [[]]);
     assert.equal(selectCommit.mock.callCount(), 0);
     assert.equal(openCommit.mock.callCount(), 0);
   });

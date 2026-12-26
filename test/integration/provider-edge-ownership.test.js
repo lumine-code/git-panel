@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const requireCurrent = require("node:module").createRequire(__filename);
 const { Disposable } = require("lumine");
 describe("Git Panel independent service edges", () => {
@@ -53,11 +52,7 @@ describe("Git Panel independent service edges", () => {
           const { withBusyMessage } = requireCurrent("../../lib/helpers");
           await withBusyMessage(main.busySignal, "owned operation", async () => {});
           assert.equal(expected.api.create.mock.callCount(), 1);
-          assert.ok(
-            expected.provider.add.mock.calls.some((call) =>
-              isDeepStrictEqual(call.arguments, ["owned operation"]),
-            ),
-          );
+          globalThis.assertCalledWith(expected.provider.add, "owned operation");
           assert.equal(expected.provider.dispose.mock.callCount(), 1);
         } else {
           const editor = lumine.workspace.buildTextEditor({ mini: true });

@@ -217,18 +217,15 @@ describe("GitTabContainer history pagination", () => {
 
     await container.loadMoreRecentCommits();
 
-    assert.deepEqual(
-      repository.getRecentCommits.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(repository.getRecentCommits), [
       [
-        [
-          {
-            max: 16,
-            skip: 15,
-            ref: "head-0",
-          },
-        ],
+        {
+          max: 16,
+          skip: 15,
+          ref: "head-0",
+        },
       ],
-    );
+    ]);
     const result = container.getRecentCommitProps(data);
     assert.deepEqual(result.recentCommits, data.recentCommits.concat(commits.slice(0, 15)));
     assert.equal(result.hasMoreRecentCommits, true);

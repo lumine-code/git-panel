@@ -81,18 +81,15 @@ describe("shared Git operation outcomes", () => {
       assert.equal(notifications.addError.mock.callCount(), 0);
       assert.equal(notifications.addWarning.mock.callCount(), warnings);
       if (warnings)
-        assert.deepEqual(
-          notifications.addWarning.mock.calls.map((call) => call.arguments),
+        assert.deepEqual(globalThis.callArgs(notifications.addWarning), [
           [
-            [
-              "Git push could not start",
-              {
-                detail: refusal.message,
-                dismissable: true,
-              },
-            ],
+            "Git push could not start",
+            {
+              detail: refusal.message,
+              dismissable: true,
+            },
           ],
-        );
+        ]);
     });
   }
 });

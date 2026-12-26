@@ -182,7 +182,7 @@ describe("mounted diff chunk refreshes", () => {
         source = build([hunks[0], hunks[2]]);
         await press("enter");
         assert.equal(repository.applyPatchToIndex.mock.callCount(), 1);
-        assert.ok(controller.state.selectedRows.size === 0);
+        assert.equal(controller.state.selectedRows.size, 0);
         assert.equal(lumine.commands.canDispatch(document.activeElement, "core:confirm"), false);
         assert.equal(
           lumine.commands.canDispatch(document.activeElement, "git-panel:copy-selected-diff"),
@@ -210,7 +210,7 @@ describe("mounted diff chunk refreshes", () => {
       await settle();
       assert.ok(editor().getText().includes("new 1:0"));
       assert.equal(editor().getSelectedBufferRange().isEmpty(), true);
-      assert.ok(controller.state.selectedRows.size === 0);
+      assert.equal(controller.state.selectedRows.size, 0);
       assert.equal(view.element.querySelector(".git-panel-FilePatchView-line--selected"), null);
       assert.equal(view.element.querySelector(".git-panel-HunkHeaderView--isSelected"), null);
       assert.equal(controller.canChangeSelectedRows(), false);
@@ -220,7 +220,7 @@ describe("mounted diff chunk refreshes", () => {
       );
       const patchView = controller.refView.get();
       assert.deepEqual(patchView.getCanonicalSelectionRanges(), []);
-      assert.ok(patchView.getNavigationHeaders()[0].stackCount === 0);
+      assert.equal(patchView.getNavigationHeaders()[0].stackCount, 0);
       assert.equal(
         patchView.getScrollmapState().markers.some((marker) => marker.current),
         false,
@@ -228,7 +228,7 @@ describe("mounted diff chunk refreshes", () => {
       source = build([hunks[1]]);
       await flushViews(() => emitter.emit("did-update"));
       await settle();
-      assert.ok(controller.state.selectedRows.size === 0);
+      assert.equal(controller.state.selectedRows.size, 0);
       await flushViews(() => patchView.selectNextHunk());
       await settle();
       assert.ok(controller.state.selectedRows.size > 0);

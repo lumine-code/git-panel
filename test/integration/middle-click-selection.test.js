@@ -1,6 +1,5 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import StagingView from "../../lib/views/staging-view.js";
 import RecentCommitsView, { RecentCommitView } from "../../lib/views/recent-commits-view.js";
@@ -47,9 +46,7 @@ describe("middle-click list selection", () => {
 
       assert.ok(event.preventDefault.mock.callCount() > 0);
       assert.ok(event.stopPropagation.mock.callCount() > 0);
-      assert.ok(
-        selection.selectItem.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [item])),
-      );
+      globalThis.assertCalledWith(selection.selectItem, item);
       assert.equal(view.state.selection, nextSelection);
       assert.equal(view.rowPress, null);
       assert.ok(focus.mock.callCount() > 0);
@@ -72,15 +69,8 @@ describe("middle-click list selection", () => {
 
     assert.ok(event.preventDefault.mock.callCount() > 0);
     assert.ok(event.stopPropagation.mock.callCount() > 0);
-    assert.ok(
-      selectCommit.mock.calls.some((call) => isDeepStrictEqual(call.arguments, ["abc123"])),
-    );
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        view.setFocus.mock.calls,
-        [RecentCommitsView.focus.RECENT_COMMIT],
-      ),
-    );
+    globalThis.assertCalledWith(selectCommit, "abc123");
+    globalThis.assertCalledWith(view.setFocus, RecentCommitsView.focus.RECENT_COMMIT);
   });
 
   it("only opens a recent commit from a primary click", (t) => {

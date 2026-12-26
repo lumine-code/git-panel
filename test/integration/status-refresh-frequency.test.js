@@ -163,7 +163,7 @@ describe("status refresh frequency", () => {
     mock.timers.tick(60000);
     await flush();
 
-    assert.ok(snapshots.length === 0);
+    assert.equal(snapshots.length, 0);
   });
 
   it("combines separate native event batches into one current status read", async (t) => {
@@ -175,7 +175,7 @@ describe("status refresh frequency", () => {
       mock.timers.tick(20);
     }
 
-    assert.ok(snapshots.length === 0);
+    assert.equal(snapshots.length, 0);
     mock.timers.tick(30);
     await flush();
     assert.equal(snapshots.length, 1);
@@ -363,9 +363,7 @@ describe("shared project worktree updates", () => {
       const shared = t.mock.method(model, "observeWorktreeUpdates");
       const raw = t.mock.method(model, "observeFilesystemChange");
       const rawForTracked = () =>
-        raw.mock.calls
-          .map((call) => call.arguments)
-          .some(([events]) => events.some((event) => event.path === tracked));
+        globalThis.callArgs(raw).some(([events]) => events.some((event) => event.path === tracked));
       fs.writeFileSync(tracked, "shared dirty content\n");
       await globalThis.conditionPromise(
         () => shared.mock.callCount() > 0,

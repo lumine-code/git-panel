@@ -1,6 +1,5 @@
 import { describe, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import path from "path";
 import ResolutionProgress from "../../lib/models/conflicts/resolution-progress.js";
@@ -115,10 +114,7 @@ describe("native staging list updates", () => {
     assert.equal(selected(), changes[1000].filePath);
     assert.equal(view.state.selection.getHeadItem(), refreshed[1000]);
     await flushViews(() => lumine.commands.dispatch(list, "core:confirm"));
-    assert.deepEqual(
-      stage.mock.calls.map((call) => call.arguments),
-      [[[changes[1000].filePath], "unstaged"]],
-    );
+    assert.deepEqual(globalThis.callArgs(stage), [[[changes[1000].filePath], "unstaged"]]);
     await flushViews(() => lumine.commands.dispatch(list, "core:move-to-top"));
     assert.equal(selected(), changes[0].filePath);
     await flushViews(() => view.quietlySelectItem(changes[1000].filePath, "unstaged"));
@@ -191,10 +187,7 @@ describe("native staging list updates", () => {
     assert.ok(show.mock.callCount() > 0);
     assert.ok(show.mock.calls.at(-1).arguments[1][0].label.includes("1001 Selected Files"));
     await lumine.commands.dispatch(menu, "git-panel:discard-selected");
-    assert.deepEqual(
-      discard.mock.calls.map((call) => call.arguments),
-      [[refreshed.map((item) => item.filePath)]],
-    );
+    assert.deepEqual(globalThis.callArgs(discard), [[refreshed.map((item) => item.filePath)]]);
     await flushViews(() => view.activateList("staged"));
     assert.equal(lumine.commands.canDispatch(menu, "git-panel:discard-selected"), false);
     menu.click();
@@ -240,10 +233,9 @@ describe("native staging list updates", () => {
     );
     assert.equal(stageAll.disabled, false);
     stageAll.click();
-    assert.deepEqual(
-      stage.mock.calls.map((call) => call.arguments),
-      [[conflicts.map((item) => item.filePath), "unstaged"]],
-    );
+    assert.deepEqual(globalThis.callArgs(stage), [
+      [conflicts.map((item) => item.filePath), "unstaged"],
+    ]);
   });
 
   it("keeps every row's DOM identity and renders only changed selections", async (t) => {
@@ -274,7 +266,7 @@ describe("native staging list updates", () => {
     await flushViews(() => view.selectPrevious());
     const list = view.listRefs.get(view.state.selection.getActiveListKey()).getOr(null);
     assert.equal(list?.classList.contains("git-panel-StagingView-list"), true);
-    assert.ok(reveal.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [list])));
+    globalThis.assertCalledWith(reveal, list);
     reveal.mock.resetCalls();
     view.element.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
     assert.equal(reveal.mock.callCount(), 0);

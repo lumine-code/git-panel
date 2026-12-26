@@ -184,20 +184,17 @@ describe("conflict resolution against a real Git repository", () => {
       panelRepository.getStagedChanges(),
       panelRepository.getMergeConflicts(),
     ]);
-    assert.deepEqual(
-      getDiff.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(getDiff), [
       [
-        [
-          {
-            from: { type: "commit", revision: snapshot.head.oid },
-            to: { type: "worktree" },
-            paths: ["custom.txt", "standard.txt"],
-            format: "name-status",
-            detectRenames: false,
-          },
-        ],
+        {
+          from: { type: "commit", revision: snapshot.head.oid },
+          to: { type: "worktree" },
+          paths: ["custom.txt", "standard.txt"],
+          format: "name-status",
+          detectRenames: false,
+        },
       ],
-    );
+    ]);
     assert.deepEqual(unstaged, [{ filePath: "untracked.txt", status: "added" }]);
     assert.deepEqual(staged, [{ filePath: "staged.txt", status: "added" }]);
     assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(conflicts), 2);
