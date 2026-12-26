@@ -157,6 +157,41 @@ describe("native unified diff gutter colors", () => {
     );
   });
 
+  it("replaces fragmented selected ranges in one native layer update and releases the layer", async (t) => {
+    const editor = await mount(
+      Array.from({ length: 60 }, () => [" context", "-deleted", "+added"]).flat(),
+    );
+    const added = t.mock.method(editor, "addMarkerLayer");
+    const select = async (rows) => {
+      await flushViews(() => view.update({ ...view.props, selectedRows: new Set(rows) }));
+      await paint();
+    };
+    const rows = Array.from({ length: 60 }, (_, i) => i * 3 + 1);
+    await select(rows);
+    const layer = added.mock.calls
+      .map((call) => call.result)
+      .find((l) => l.getMarkerCount() === rows.length);
+    assert.ok(layer);
+    const updated = t.mock.fn();
+    const subscription = layer.onDidUpdate(updated);
+    t.after(() => subscription.dispose());
+    await select([1, 2, 7, 8, 13]);
+    assert.equal(updated.mock.callCount(), 1);
+    assert.deepEqual(
+      layer.getMarkers().map((marker) => {
+        const { start, end } = marker.getBufferRange();
+        return [start.row, end.row];
+      }),
+      [
+        [1, 2],
+        [7, 8],
+        [13, 13],
+      ],
+    );
+    await select([]);
+    assert.ok(layer.isDestroyed());
+  });
+
   it("keeps real comment items visible while selected-row backgrounds carry no item", async () => {
     const editor = await mount();
     const marker = editor.markBufferPosition([1, 0]);

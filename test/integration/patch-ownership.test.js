@@ -63,6 +63,28 @@ describe("native patch ownership", () => {
     assert.equal(buffer.isDestroyed(), true);
   });
 
+  it("detaches a pending adoption before folding, leaving the cache and other views untouched", () => {
+    const source = own(buildMultiFilePatch([diff(), diff("second.txt")]));
+    const text = source.getBuffer().getText();
+    const stats = source.getWordDiffStats();
+    const pending = own(source.clone({ forAdoption: true }));
+    const original = source.getFilePatches()[0];
+    const file = pending.getFilePatches()[0];
+    assert.equal(pending.getBuffer(), source.getBuffer());
+    assert.notEqual(file, original);
+    assert.equal(source.getWordDiffStats(), stats);
+    pending.collapseFilePatch(file);
+    assert.notEqual(pending.getBuffer(), source.getBuffer());
+    assert.equal(file.getRenderStatus().isVisible(), false);
+    assert.equal(original.getRenderStatus().isVisible(), true);
+    assert.equal(source.getBuffer().getText(), text);
+    pending.expandFilePatch(file);
+    assert.equal(pending.getBuffer().getText(), text);
+    assert.notEqual(file.getMarker(), original.getMarker());
+    pending.dispose();
+    assert.equal(source.getBuffer().refcount, 1);
+  });
+
   it("preserves an editor retain when the last model owner is released", () => {
     const model = own(buildMultiFilePatch([diff()]));
     const buffer = model.getBuffer();

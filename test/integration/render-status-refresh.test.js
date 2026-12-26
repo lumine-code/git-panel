@@ -103,6 +103,18 @@ describe("render status across patch refreshes", () => {
     assert.equal(source.getBuffer().isDestroyed(), false);
   });
 
+  it("copies the displayed snapshot after a superseded refresh", () => {
+    const container = create(PatchDocument.file(import.meta.dirname, "file.txt", "unstaged"));
+    const accepted = own(buildFilePatch([diff("accepted")]));
+    const stale = own(buildFilePatch([diff("stale")]));
+    container.prepareData({ multiFilePatch: accepted });
+    stale.dispose();
+    assert.throws(() => container.prepareData({ multiFilePatch: stale }), { name: "AbortError" });
+    const copy = own(container.captureCopySnapshot());
+    assert.equal(copy.data.multiFilePatch.getBuffer().getText(), "before\naccepted");
+    assert.notEqual(copy.data.multiFilePatch.getPatchBuffer(), container.patchBuffer);
+  });
+
   it("adopts a changed-file patch only after its companion data is ready", async (t) => {
     let resolvePartialStage;
     const partialStage = new Promise((resolve) => {
@@ -123,6 +135,7 @@ describe("render status across patch refreshes", () => {
     container.prepareData(initialData);
     container.renderWithData(initialData);
     const currentBuffer = container.patchBuffer;
+    const adopt = t.mock.method(currentBuffer, "adopt");
     const willUpdate = t.mock.fn(),
       didUpdate = t.mock.fn();
     const willSub = container.onWillUpdatePatch(willUpdate),
@@ -139,6 +152,8 @@ describe("render status across patch refreshes", () => {
     assert.equal(willUpdate.mock.callCount(), 0);
     container.prepareData(data);
     assert.equal(data.multiFilePatch.getPatchBuffer(), currentBuffer);
+    assert.equal(adopt.mock.callCount(), 1);
+    assert.equal(adopt.mock.calls[0].arguments[0], next.getPatchBuffer());
     assert.ok(currentBuffer.getBuffer().getText().includes("next"));
     assert.notEqual(next.getBuffer(), currentBuffer.getBuffer());
     assert.equal(willUpdate.mock.callCount(), 1);

@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 
 import { Emitter } from "lumine";
 import Present from "../../lib/models/repository-states/present.js";
+import { Keys } from "../../lib/models/repository-states/cache/keys.js";
 import Commit from "../../lib/models/commit.js";
 import PatchBuffer from "../../lib/models/patch/patch-buffer.js";
+import { wordDiff } from "../../lib/models/patch/word-diff.js";
 import PatchContainer from "../../lib/containers/patch-container.js";
 import PatchDocument from "../../lib/models/patch-document.js";
 import { flushViews } from "../helpers/etch.js";
@@ -104,29 +106,106 @@ describe("repository snapshot cache ownership", () => {
     assert.equal(buffer.isDestroyed(), true);
   });
 
-  it("disposes a snapshot built after eviction and rejects the superseded read", async (t) => {
-    let finish;
-    createState({
-      getDiffsForFilePath: () =>
+  it("unlinks the stored key from all groups however the path is invalidated", async () => {
+    createState();
+    const { cache } = state;
+    const primary = () => Keys.filePatch.oneWith("example.txt", { staged: false });
+    const group = Keys.filePatch.eachWithFileOpts(["example.txt"], [{ staged: false }]);
+    for (const evict of [
+      () => cache.invalidate(group),
+      () => cache.invalidate([primary()]),
+      () => cache.removePrimary(primary().getPrimary()),
+    ]) {
+      for (let i = 0; i < 3; i++) {
+        const patch = await state.getFilePatchForPath("example.txt");
+        evict();
+        assert.ok(patch.isDisposed());
+        assert.equal(cache.byGroup.size, 0);
+      }
+    }
+    const staged = await state.getFilePatchForPath("example.txt", { staged: true });
+    await state.getFilePatchForPath("example.txt");
+    cache.invalidate(group);
+    assert.equal(await state.getFilePatchForPath("example.txt", { staged: true }), staged);
+    cache.invalidate([Keys.filePatch.all]);
+    assert.ok(staged.isDisposed());
+    assert.equal(cache.byGroup.size, 0);
+  });
+
+  for (const singleFile of [true, false]) {
+    it(`prevents a superseded ${singleFile ? "file" : "staged"} read from overwriting the newer buffer`, async (t) => {
+      let finish;
+      const read = () =>
         new Promise((resolve) => {
           finish = resolve;
-        }),
+        });
+      createState({ getDiffsForFilePath: read, getStagedChangesPatch: read });
+      const patchBuffer = new PatchBuffer();
+      t.after(() => patchBuffer.dispose());
+      const request = (options) =>
+        singleFile
+          ? state.getFilePatchForPath("example.txt", options)
+          : state.getStagedChangesPatch(options);
+      const before = t.mock.fn();
+      const after = t.mock.fn();
+      const stale = request({ patchBuffer, before, after });
+      const resolveStale = finish;
+      state.cache.invalidate([singleFile ? Keys.filePatch.all : Keys.stagedChanges]);
+      const newer = request({ patchBuffer });
+      finish([raw("latest")]);
+      const accepted = await newer;
+      const acquire = t.mock.method(PatchBuffer.prototype, "acquire");
+      resolveStale([raw("stale")]);
+      await assert.rejects(stale, { name: "AbortError", code: "ABORT_ERR" });
+      assert.equal(acquire.mock.callCount(), 0);
+      assert.equal(before.mock.callCount(), 0);
+      assert.equal(after.mock.callCount(), 0);
+      assert.equal(await request(), accepted);
+      assert.equal(accepted.getBuffer(), patchBuffer.getBuffer());
+      assert.equal(accepted.getBuffer().getText(), "before\nlatest");
     });
-    const acquired = [];
-    const original = PatchBuffer.prototype.acquire;
-    t.mock.method(PatchBuffer.prototype, "acquire", function () {
-      acquired.push(this.getBuffer());
-      return original.call(this);
+  }
+
+  it("releases a completed snapshot evicted before the cache publishes it", async () => {
+    createState();
+    let buffer;
+    const pending = state.getFilePatchForPath("example.txt", {
+      after(patch) {
+        buffer = patch.getBuffer();
+        state.cache.clear();
+      },
     });
-    const pending = state.getFilePatchForPath("example.txt");
-    state.cache.clear();
-    finish([raw()]);
     await assert.rejects(pending, { code: "ABORT_ERR" });
-    assert.ok(acquired.length > 0);
-    assert.equal(
-      acquired.every((buffer) => buffer.isDestroyed()),
-      true,
+    assert.ok(buffer.isDestroyed());
+  });
+
+  it("drops a large read between building the private model and highlighting words", async (t) => {
+    const change = raw();
+    change.hunks[0].lines.push(...Array(900).fill(" context"));
+    change.hunks[0].oldLineCount = change.hunks[0].newLineCount = 901;
+    createState({ getDiffsForFilePath: async () => [change] });
+    const words = t.mock.method(wordDiff, "populateWordDiffs");
+    const acquire = PatchBuffer.prototype.acquire;
+    let buffer;
+    t.mock.method(
+      PatchBuffer.prototype,
+      "acquire",
+      function () {
+        buffer = this.getBuffer();
+        queueMicrotask(() => state.cache.invalidate([Keys.filePatch.all]));
+        return acquire.call(this);
+      },
+      { times: 1 },
     );
+    const pending = state.getFilePatchForPath("example.txt");
+    assert.equal(state.getFilePatchForPath("example.txt"), pending);
+    await assert.rejects(pending, { code: "ABORT_ERR" });
+    assert.ok(buffer.isDestroyed());
+    assert.equal(words.mock.callCount(), 0);
+    const next = await state.getFilePatchForPath("example.txt");
+    assert.equal(next.getBuffer().getLineCount(), 902);
+    assert.equal(words.mock.callCount(), 1);
+    assert.equal(next.getWordDiffStats().pairedLines, 1);
   });
 
   it("keeps metadata-only history free of native buffers and releases a lazily opened patch", (t) => {
