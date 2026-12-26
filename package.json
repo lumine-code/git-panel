@@ -72,8 +72,8 @@
     "@lumine-code/etch": "github:lumine-code/etch#f1e94156bceb159358b529b9c879aa8f0c3bed78",
     "classnames": "2.5.1",
     "dayjs": "^1.11.23",
-    "emojilib": "2.4.0",
-    "diff": "^10.0.1"
+    "diff": "^10.0.1",
+    "gemoji": "8.1.0"
   },
   "consumedServices": {
     "tree-view.selection": {
