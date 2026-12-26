@@ -201,6 +201,54 @@ describe("recent commit history interactions", () => {
     assert.equal(reveal.mock.callCount(), 0);
   });
 
+  it("windows older commits and reveals selection only on navigation", async () => {
+    view.element.style.cssText = "width:400px;height:120px;overflow:auto";
+    const history = Array.from({ length: 1000 }, (_, i) => makeCommit(String(i)));
+    await flushViews(() =>
+      view.update({ ...view.props, commits: history, selectedCommitSha: "0" }),
+    );
+    const first = messageFor("0");
+    assert.ok(first);
+    assert.ok(view.element.querySelectorAll("[data-commit-sha]").length < 40);
+    assert.equal(messageFor("900"), null);
+
+    await flushViews(() => view.update({ ...view.props, selectedCommitSha: "900" }));
+    const selected = messageFor("900").closest("li");
+    assert.ok(selected.classList.contains("is-selected"));
+    assert.ok(view.element.scrollTop > 0);
+    assert.equal(first.isConnected, false);
+    const previousTop = view.element.scrollTop;
+    await flushViews(() =>
+      view.update({ ...view.props, commits: [...history, makeCommit("older")] }),
+    );
+    assert.equal(messageFor("900").closest("li"), selected);
+    assert.equal(view.element.scrollTop, previousTop);
+
+    view.element.scrollTop = 0;
+    view.element.dispatchEvent(new Event("scroll"));
+    assert.equal(messageFor("900"), null);
+    assert.ok(messageFor("0"));
+    lumine.commands.dispatch(view.element, "git-panel:copy-commit-sha");
+    assert.deepEqual(globalThis.callArgs(clipboard.write), [["900"]]);
+    await flushViews(() => view.update({ ...view.props, commits: [] }));
+    assert.equal(view.viewport, null);
+    assert.equal(view.element.querySelector("[data-commit-sha]"), null);
+    await flushViews(() => view.update({ ...view.props, commits }));
+    assert.ok(messageFor("first"));
+  });
+
+  it("rebinds replacement data at the same SHA without keeping the old click target", async () => {
+    const replacement = { ...makeCommit("third"), getMessageSubject: () => "Updated" };
+    const before = messageFor("third");
+    await flushViews(() =>
+      view.update({ ...view.props, commits: [commits[0], commits[1], replacement] }),
+    );
+    assert.equal(messageFor("third"), before);
+    assert.equal(before.textContent, "Updated");
+    lumine.commands.dispatch(before, "git-panel:copy-commit-subject");
+    assert.deepEqual(globalThis.callArgs(clipboard.write), [["Updated"]]);
+  });
+
   describe("loading older history", () => {
     const scrollEnd = { currentTarget: { scrollHeight: 500, scrollTop: 400, clientHeight: 100 } };
     let loadMore;
