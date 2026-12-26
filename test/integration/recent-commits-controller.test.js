@@ -8,16 +8,6 @@ import RecentCommitsController from "../../lib/controllers/recent-commits-contro
 import PatchDocument from "../../lib/models/patch-document.js";
 import { createViewModel } from "../helpers/etch.js";
 
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
-}
-
 describe("recent commit selection and preview opening", () => {
   let controller, repository, workspace, subscription, destroySubscription;
 
@@ -46,7 +36,7 @@ describe("recent commit selection and preview opening", () => {
   afterEach(() => controller.destroy());
 
   it("selects the clicked commit before its pending preview finishes opening", async () => {
-    const opening = deferred();
+    const opening = Promise.withResolvers();
     const mockResult = opening.promise;
     workspace.open.mock.mockImplementation(() => mockResult);
     await controller.selectCommit("first");
@@ -78,7 +68,7 @@ describe("recent commit selection and preview opening", () => {
   });
 
   it("does not restore focus when the user selected another commit while opening", async () => {
-    const opening = deferred();
+    const opening = Promise.withResolvers();
     const mockResult2 = opening.promise;
     workspace.open.mock.mockImplementation(() => mockResult2);
     const pendingOpen = controller.openCommit({ sha: "first", preserveFocus: true });
@@ -92,7 +82,7 @@ describe("recent commit selection and preview opening", () => {
   });
 
   it("does not steal focus from an unrelated control when a preview finishes opening", async () => {
-    const opening = deferred();
+    const opening = Promise.withResolvers();
     const mockResult3 = opening.promise;
     workspace.open.mock.mockImplementation(() => mockResult3);
     const button = document.createElement("button");
@@ -114,7 +104,7 @@ describe("recent commit selection and preview opening", () => {
   });
 
   it("ignores an earlier open completion after a newer preview has opened", async () => {
-    const opening = deferred();
+    const opening = Promise.withResolvers();
     workspace.open.mock.mockImplementation(
       globalThis.mockResult.sequence([opening.promise, Promise.resolve({})]),
     );
@@ -130,7 +120,7 @@ describe("recent commit selection and preview opening", () => {
   });
 
   it("ignores an earlier completion even when both preview requests name the same commit", async () => {
-    const opening = deferred();
+    const opening = Promise.withResolvers();
     workspace.open.mock.mockImplementation(
       globalThis.mockResult.sequence([opening.promise, Promise.resolve({})]),
     );
@@ -146,7 +136,7 @@ describe("recent commit selection and preview opening", () => {
   });
 
   it("does not restore focus to another repository when a previous open completes", async () => {
-    const opening = deferred();
+    const opening = Promise.withResolvers();
     const mockResult4 = opening.promise;
     workspace.open.mock.mockImplementation(() => mockResult4);
     const pendingOpen = controller.openCommit({ sha: "first", preserveFocus: true });
@@ -161,7 +151,7 @@ describe("recent commit selection and preview opening", () => {
   });
 
   it("does not restore focus after a refresh removes the opening commit", async () => {
-    const opening = deferred();
+    const opening = Promise.withResolvers();
     const mockResult5 = opening.promise;
     workspace.open.mock.mockImplementation(() => mockResult5);
     const pendingOpen = controller.openCommit({ sha: "second", preserveFocus: true });
@@ -175,7 +165,7 @@ describe("recent commit selection and preview opening", () => {
   });
 
   it("does not restore focus after the history controller is destroyed", async () => {
-    const opening = deferred();
+    const opening = Promise.withResolvers();
     const mockResult6 = opening.promise;
     workspace.open.mock.mockImplementation(() => mockResult6);
     const pendingOpen = controller.openCommit({ sha: "first", preserveFocus: true });
@@ -319,7 +309,7 @@ describe("recent commit selection and preview opening", () => {
   });
 
   it("selects the first appended commit when moving down past the loaded history", async (t) => {
-    const loading = deferred();
+    const loading = Promise.withResolvers();
     const mockResult12 = loading.promise;
     const loadMoreCommits = t.mock.fn(() => mockResult12);
     await controller.update({ ...controller.props, hasMoreCommits: true, loadMoreCommits });
@@ -340,7 +330,7 @@ describe("recent commit selection and preview opening", () => {
   });
 
   it("does not replace a newer selection when keyboard paging finishes", async (t) => {
-    const loading = deferred();
+    const loading = Promise.withResolvers();
     const mockResult13 = loading.promise;
     const loadMoreCommits = t.mock.fn(() => mockResult13);
     await controller.update({ ...controller.props, hasMoreCommits: true, loadMoreCommits });
@@ -359,7 +349,7 @@ describe("recent commit selection and preview opening", () => {
   });
 
   it("moves past the selected commit when new history is prepended during paging", async (t) => {
-    const loading = deferred();
+    const loading = Promise.withResolvers();
     const mockResult14 = loading.promise;
     const loadMoreCommits = t.mock.fn(() => mockResult14);
     await controller.update({ ...controller.props, hasMoreCommits: true, loadMoreCommits });
@@ -377,7 +367,7 @@ describe("recent commit selection and preview opening", () => {
   });
 
   it("loads only one page while repeated down commands wait at the last row", async (t) => {
-    const loading = deferred();
+    const loading = Promise.withResolvers();
     const mockResult15 = loading.promise;
     const loadMoreCommits = t.mock.fn(() => mockResult15);
     await controller.update({ ...controller.props, hasMoreCommits: true, loadMoreCommits });
@@ -399,7 +389,7 @@ describe("recent commit selection and preview opening", () => {
   });
 
   it("keeps the replacement repository's selection when a previous page finishes", async (t) => {
-    const loading = deferred();
+    const loading = Promise.withResolvers();
     const mockResult16 = loading.promise;
     const loadMoreCommits = t.mock.fn(() => mockResult16);
     await controller.update({ ...controller.props, hasMoreCommits: true, loadMoreCommits });
@@ -419,8 +409,8 @@ describe("recent commit selection and preview opening", () => {
   });
 
   it("allows the new repository to page while an old repository request remains pending", async (t) => {
-    const previousLoading = deferred();
-    const nextLoading = deferred();
+    const previousLoading = Promise.withResolvers();
+    const nextLoading = Promise.withResolvers();
     const loadMoreCommits = t.mock.fn(
       globalThis.mockResult.sequence([previousLoading.promise, nextLoading.promise]),
     );

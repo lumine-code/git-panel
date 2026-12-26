@@ -5,16 +5,6 @@ import { isDeepStrictEqual } from "node:util";
 import RecentCommitsView from "../../lib/views/recent-commits-view.js";
 import { flushViews } from "../helpers/etch.js";
 
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
-}
-
 function makeCommit(sha) {
   return {
     getSha: () => sha,
@@ -251,7 +241,7 @@ describe("recent commit history interactions", () => {
     });
 
     it("prevents overlapping requests until the current load and render finish", async () => {
-      const loading = deferred();
+      const loading = Promise.withResolvers();
       const mockResult = loading.promise;
       loadMore.mock.mockImplementation(() => mockResult);
       const pending = view.loadMoreCommitsAtScrollEnd(scrollEnd);
@@ -270,8 +260,8 @@ describe("recent commit history interactions", () => {
     });
 
     it("does not let an old repository's completion unlock the new repository's request", async () => {
-      const previousLoading = deferred();
-      const currentLoading = deferred();
+      const previousLoading = Promise.withResolvers();
+      const currentLoading = Promise.withResolvers();
       loadMore.mock.mockImplementation(
         globalThis.mockResult.sequence([previousLoading.promise, currentLoading.promise]),
       );

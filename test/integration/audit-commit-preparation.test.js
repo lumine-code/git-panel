@@ -9,14 +9,6 @@ import { Emitter } from "lumine";
 
 const require = createRequire(import.meta.url);
 
-const deferred = () => {
-  let resolve;
-  const promise = new Promise((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-};
-
 describe("Commit preparation against current native Git context", () => {
   let scratch, temporaryRoot, core, repositories, tab, controller, view, gate, entered, work;
   let flushViews;
@@ -36,8 +28,8 @@ describe("Commit preparation against current native Git context", () => {
     scratch = await fs.realpath(await fs.mkdtemp(path.join(temporaryRoot, "commit-prepare-")));
     core = [];
     repositories = [];
-    gate = deferred();
-    entered = deferred();
+    gate = Promise.withResolvers();
+    entered = Promise.withResolvers();
     work = [];
     for (const name of ["first", "second"]) {
       const directory = path.join(scratch, name);

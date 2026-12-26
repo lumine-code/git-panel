@@ -9,12 +9,6 @@ import { GitOperationError } from "lumine";
 
 const require = createRequire(import.meta.url);
 
-const deferred = () => {
-  let resolve;
-  const promise = new Promise((done) => (resolve = done));
-  return { promise, resolve };
-};
-
 describe("Git discard repository ownership", () => {
   let scratch,
     temporaryRoot,
@@ -40,8 +34,8 @@ describe("Git discard repository ownership", () => {
     await assert.rejects(fs.access(sourceFile(0)));
   };
   const hold = (t, repository, method) => {
-    const entered = deferred();
-    const release = deferred();
+    const entered = Promise.withResolvers();
+    const release = Promise.withResolvers();
     gates.push(release);
     const original = repository[method].bind(repository);
     t.mock.method(repository, method, async (...args) => {
@@ -472,7 +466,7 @@ describe("Git discard repository ownership", () => {
 
   it("keeps a confirmed merge abort on the repository named before the confirmation wait", async (t) => {
     const tab = buildTab();
-    const confirmation = deferred();
+    const confirmation = Promise.withResolvers();
     gates.push(confirmation);
     tab.props.confirm = () => confirmation.promise;
     // The outer execution boundary is controlled; neither scratch repository

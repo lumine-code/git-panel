@@ -192,16 +192,6 @@ describe("GitTabContainer history pagination", () => {
     };
   }
 
-  function deferred() {
-    let resolve;
-    let reject;
-    const promise = new Promise((resolvePromise, rejectPromise) => {
-      resolve = resolvePromise;
-      reject = rejectPromise;
-    });
-    return { promise, resolve, reject };
-  }
-
   it("anchors each older page to the displayed history instead of a moving HEAD", async (t) => {
     const commits = Array.from({ length: 16 }, (_, index) => commit(`older-${index}`));
     const repository = {
@@ -229,7 +219,7 @@ describe("GitTabContainer history pagination", () => {
   });
 
   it("allows a failed page to be retried at the same history position", async (t) => {
-    const failedRead = deferred();
+    const failedRead = Promise.withResolvers();
     const repository = {
       getRecentCommits: t.mock.fn(globalThis.mockResult.value(failedRead.promise)),
     };
@@ -253,7 +243,7 @@ describe("GitTabContainer history pagination", () => {
   });
 
   it("lets concurrent callers wait for the same page to reach the rendered history", async (t) => {
-    const read = deferred();
+    const read = Promise.withResolvers();
     const repository = {
       getRecentCommits: t.mock.fn(globalThis.mockResult.value(read.promise)),
     };
@@ -284,8 +274,8 @@ describe("GitTabContainer history pagination", () => {
 
   it("keeps a new repository's page locked when an old repository finishes", async (t) => {
     for (const oldReadFails of [false, true]) {
-      const oldRead = deferred();
-      const newRead = deferred();
+      const oldRead = Promise.withResolvers();
+      const newRead = Promise.withResolvers();
       const oldRepository = {
         getRecentCommits: t.mock.fn(globalThis.mockResult.value(oldRead.promise)),
       };
@@ -324,7 +314,7 @@ describe("GitTabContainer history pagination", () => {
   });
 
   it("discards an older page when the displayed history changes while it loads", async (t) => {
-    const read = deferred();
+    const read = Promise.withResolvers();
     const repository = {
       getRecentCommits: t.mock.fn(globalThis.mockResult.value(read.promise)),
     };

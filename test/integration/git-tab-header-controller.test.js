@@ -6,16 +6,6 @@ import { createViewModel } from "../helpers/etch.js";
 import GitTabHeaderController from "../../lib/controllers/git-tab-header-controller.js";
 import Author, { nullAuthor } from "../../lib/models/author.js";
 
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
-}
-
 function repositoryUnavailable() {
   const error = new Error(
     "Git repository is unavailable during history: working-directory-missing",
@@ -65,7 +55,7 @@ describe("GitTabHeaderController committer refresh", () => {
   });
 
   it("ignores an old repository read that completes after the replacement repository", async () => {
-    const previous = deferred();
+    const previous = Promise.withResolvers();
     const currentAuthor = new Author("current@example.com", "Current Author");
     controller.props.getCommitter = () => previous.promise;
     const previousRefresh = controller.updateCommitter();
@@ -80,7 +70,7 @@ describe("GitTabHeaderController committer refresh", () => {
   });
 
   it("does not clear a replacement avatar when the old repository read fails", async () => {
-    const previous = deferred();
+    const previous = Promise.withResolvers();
     const currentAuthor = new Author("current@example.com", "Current Author");
     controller.props.getCommitter = () => previous.promise;
     const previousRefresh = controller.updateCommitter();
@@ -108,7 +98,7 @@ describe("GitTabHeaderController committer refresh", () => {
   });
 
   it("does not update or report errors after unmounting", async () => {
-    const read = deferred();
+    const read = Promise.withResolvers();
     controller.props.getCommitter = () => read.promise;
     const refresh = controller.updateCommitter();
     controller.willDestroy();

@@ -6,15 +6,6 @@ import { Disposable, Emitter } from "lumine";
 
 const requireCurrent = createRequire(import.meta.url);
 
-function deferred() {
-  let resolve, reject;
-  const promise = new Promise((yes, no) => {
-    resolve = yes;
-    reject = no;
-  });
-  return { promise, resolve, reject };
-}
-
 async function flush() {
   for (let i = 0; i < 12; i++) await Promise.resolve();
 }
@@ -122,8 +113,8 @@ describe("WorkdirContext observation leases", () => {
 
   it("waits for the previous observer to close before resuming with a new generation", async (t) => {
     const context = createContext(t);
-    const started = deferred();
-    const closed = deferred();
+    const started = Promise.withResolvers();
+    const closed = Promise.withResolvers();
     context.createChangeObserver.mock.mockImplementation(() =>
       observers.length
         ? observer(t)
@@ -149,7 +140,7 @@ describe("WorkdirContext observation leases", () => {
   });
 
   it("disposes a core add result that arrives after the last observation was released", async (t) => {
-    const acquired = deferred();
+    const acquired = Promise.withResolvers();
     const mockResult = acquired.promise;
     add.mock.mockImplementation(() => mockResult);
     const context = createContext(t);
@@ -167,7 +158,7 @@ describe("WorkdirContext observation leases", () => {
   });
 
   it("cancels readiness and snapshot requests when destroyed during refresh", async (t) => {
-    const status = deferred();
+    const status = Promise.withResolvers();
     const mockResult2 = status.promise;
     core.refreshStatusSnapshot.mock.mockImplementation(() => mockResult2);
     const context = createContext(t);
@@ -188,7 +179,7 @@ describe("WorkdirContext observation leases", () => {
   it("clears pre-handshake cache reads again only after fresh snapshots are ready", async (t) => {
     const context = createContext(t);
     const cache = model.getCache();
-    const status = deferred();
+    const status = Promise.withResolvers();
     const mockResult3 = status.promise;
     core.refreshStatusSnapshot.mock.mockImplementation(() => mockResult3);
     const notification = t.mock.fn();
@@ -205,8 +196,8 @@ describe("WorkdirContext observation leases", () => {
   });
 
   it("waits for both core snapshots before reopening an observed view", async (t) => {
-    const status = deferred();
-    const refs = deferred();
+    const status = Promise.withResolvers();
+    const refs = Promise.withResolvers();
     const mockResult4 = status.promise;
     core.refreshStatusSnapshot.mock.mockImplementation(() => mockResult4);
     const mockResult5 = refs.promise;

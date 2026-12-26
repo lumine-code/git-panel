@@ -4,11 +4,6 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import GitShellOutStrategy from "../../lib/git-shell-out-strategy.js";
 
-const deferred = () => {
-  let resolve;
-  const promise = new Promise((done) => (resolve = done));
-  return { promise, resolve };
-};
 const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
 
 describe("Git configuration operation ordering", () => {
@@ -35,8 +30,8 @@ describe("Git configuration operation ordering", () => {
   });
 
   it("reads configuration only after an accepted configuration write has finished", async () => {
-    const entered = deferred(),
-      release = deferred();
+    const entered = Promise.withResolvers(),
+      release = Promise.withResolvers();
     gates.push(release);
     let value = "previous author";
     operations.setConfig.mock.mockImplementation(async (_key, next) => {
@@ -60,8 +55,8 @@ describe("Git configuration operation ordering", () => {
   });
 
   it("keeps configuration reads parallel and waits for both before rewriting their file", async () => {
-    const entered = deferred(),
-      release = deferred();
+    const entered = Promise.withResolvers(),
+      release = Promise.withResolvers();
     gates.push(release);
     let reads = 0;
     core.getConfigValueAsync.mock.mockImplementation(async (key) => {
@@ -98,8 +93,8 @@ describe("Git configuration operation ordering", () => {
   });
 
   it("cancels a queued configuration read on disposal without calling the retired repository", async () => {
-    const entered = deferred(),
-      release = deferred();
+    const entered = Promise.withResolvers(),
+      release = Promise.withResolvers();
     gates.push(release);
     operations.setConfig.mock.mockImplementation(async () => {
       entered.resolve();
