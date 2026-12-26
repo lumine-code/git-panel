@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import path from "path";
 import { Disposable, Emitter } from "lumine";
 import MultiFilePatchView from "../../lib/views/multi-file-patch-view.js";
+import Marker from "../../lib/lumine/marker.js";
 import { buildMultiFilePatch } from "../../lib/models/patch/index.js";
 import { flushViews } from "../helpers/etch.js";
 
@@ -73,8 +74,7 @@ describe("loading initially collapsed side-by-side files", () => {
     await globalThis.flushMicrotasks();
   }
 
-  async function mount() {
-    const patch = build([diff("large.txt", 10), diff("small.txt")]);
+  async function mount(patch = build([diff("large.txt", 10), diff("small.txt")])) {
     view = new MultiFilePatchView({
       multiFilePatch: patch,
       surfaceKind: "commit",
@@ -138,6 +138,41 @@ describe("loading initially collapsed side-by-side files", () => {
       }
     }
   }
+
+  it("projects fragmented line and word decorations without mounting a component per marker", async (t) => {
+    const change = diff("fragmented.txt");
+    const count = 80;
+    const [hunk] = change.hunks;
+    hunk.lines = Array.from({ length: count }, (_, i) => [
+      ` context ${i}`,
+      `-original value ${i}`,
+      `+updated value ${i}`,
+    ]).flat();
+    hunk.oldLineCount = hunk.newLineCount = 2 * count;
+    const components = t.mock.method(Marker.prototype, "didMount");
+    const patch = await mount(build([change], { largeDiffThreshold: 3 * count }));
+    assert.ok(components.mock.callCount() < count);
+    const mounted = [];
+    for (const side of ["old", "new"]) {
+      const editor = pair().editors[side].get();
+      const kind = side === "old" ? "deleted" : "added";
+      const lines = editor.getLineDecorations({ class: `git-panel-FilePatchView-line--${kind}` });
+      assert.equal(lines.length, count);
+      assert.deepEqual(
+        lines.map((line) => line.getMarker().getBufferRange().start.row),
+        Array.from({ length: count }, (_, index) => 2 * index + 1),
+      );
+      const words = editor.getHighlightDecorations({
+        class: `git-panel-FilePatchView-word--${kind}`,
+      });
+      const layer = side === "old" ? patch.getWordDeletionLayer() : patch.getWordAdditionLayer();
+      assert.equal(words.length, layer.getMarkerCount());
+      mounted.push(...lines, ...words);
+    }
+    await flushViews(() => view.changePatchRenderStatus(patch.getFilePatches()[0], false));
+    await paint();
+    assert.ok(mounted.every((decoration) => decoration.isDestroyed()));
+  });
 
   it("loads the first large file when a later file already has a hunk header", async () => {
     const patch = await mount();
