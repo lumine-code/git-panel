@@ -57,7 +57,9 @@ describe("Git Panel repository trust", () => {
       originalConfig = await fs.readFile(hostConfigPath, "utf8");
       await fs.writeFile(childFile, "Uncommitted changes.\n");
 
-      GitHost = require(path.join(lumine.application.getResourcePath(), "src", "git-host"));
+      GitHost = require(
+        path.join(lumine.application.getResourcePath(), "src", "git/host/git-host"),
+      );
       GitHost.reset();
       GitHost.setForkModeForTesting(true);
       GitHost.setChildFactoryForTesting((modulePath, argv, options) =>
