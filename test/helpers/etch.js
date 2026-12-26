@@ -1,4 +1,3 @@
-/** @babel */
 import etch from "@lumine-code/etch";
 import View, { h, mount } from "../../lib/etch/view.js";
 

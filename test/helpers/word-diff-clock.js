@@ -1,4 +1,3 @@
-/** @babel */
 import { mock } from "node:test";
 import { populateBoundedWordDiffs, wordDiff } from "../../lib/models/patch/word-diff.js";
 
