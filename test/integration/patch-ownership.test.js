@@ -154,7 +154,7 @@ describe("native patch ownership", () => {
     leases.push(buffer.onDidChangeText((event) => changes.push(...event.changes)));
     current.adopt(next);
     assert.equal(align.mock.callCount(), 0);
-    assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(changes), 1);
+    assert.equal(changes.length, 1);
     assert.equal(buffer.getText(), next.getBuffer().getText());
     assert.deepEqual(prefix.getRange().serialize(), [
       [0, 0],

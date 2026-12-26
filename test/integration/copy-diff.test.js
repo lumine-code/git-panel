@@ -386,7 +386,7 @@ describe("copying a diff from mounted chunk controls", () => {
         applied.push(patch.toString()),
       );
       await flushViews(() => actionButton(0, "stage").click());
-      assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(applied), 1);
+      assert.equal(applied.length, 1);
       assert.ok(applied[0].includes("+new one"));
       assert.ok(applied[0].includes("-old other"));
       assert.ok(!applied[0].includes("-old two"));
@@ -450,10 +450,7 @@ describe("copying a diff from mounted chunk controls", () => {
         assert.equal(patch.getBuffer().isEmpty(), true);
         clipboard.write.mock.resetCalls();
         await flushViews(() => patchView().changePatchRenderStatus(file, true));
-        assert.equal(
-          ((item) => item.size ?? item.length ?? Object.keys(item).length)(file.getHunks()),
-          2,
-        );
+        assert.equal(file.getHunks().length, 2);
         await flushViews(() => patchView().changePatchRenderStatus(file, false));
       }
       expectNoMutation();

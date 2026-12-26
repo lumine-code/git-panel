@@ -318,12 +318,7 @@ describe("mounted diff chunk refreshes", () => {
     await flushViews(() => emitter.emit("did-update"));
     await settle();
     assert.deepEqual([...refPatchController.get().state.selectedRows], [0, 1, 2, 3, 8, 9, 10, 11]);
-    assert.equal(
-      ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-        editor().getSelectedBufferRanges(),
-      ),
-      2,
-    );
+    assert.equal(editor().getSelectedBufferRanges().length, 2);
   });
 
   it("retains the viewport through sequential wrapped refreshes and rebuilt headers", async () => {

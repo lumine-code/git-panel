@@ -376,10 +376,7 @@ describe("side-by-side patch projection", () => {
     const projection = buildSideBySidePatch(patch);
     const [hidden, mode, visible] = patch.getFilePatches();
 
-    assert.equal(
-      ((item) => item.size ?? item.length ?? Object.keys(item).length)(projection.rows),
-      3,
-    );
+    assert.equal(projection.rows.length, 3);
     for (const row of projection.rows.slice(0, 2)) {
       assert.equal(row.oldRow, null);
       assert.equal(row.newRow, null);
@@ -449,10 +446,7 @@ describe("side-by-side patch projection", () => {
     });
     const projection = buildSideBySidePatch(patch);
 
-    assert.equal(
-      ((item) => item.size ?? item.length ?? Object.keys(item).length)(projection.rows),
-      count,
-    );
+    assert.equal(projection.rows.length, count);
     assert.equal(projection.rows[0].oldRow, 0);
     assert.equal(projection.rows[0].newRow, count);
     assert.equal(projection.rows[count - 1].oldRow, count - 1);

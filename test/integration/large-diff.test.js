@@ -108,14 +108,11 @@ describe("large Git diffs", () => {
         code: "ERR_GIT_DIFF_TOO_LARGE",
       });
       const diffs = await strategy.getDiffsForFilePath("large.txt", { staged: false });
-      assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(diffs), 1);
+      assert.equal(diffs.length, 1);
       const added = diffs[0].hunks.flatMap((hunk) =>
         hunk.lines.filter((entry) => entry.kind === "added"),
       );
-      assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(added),
-        lineCount,
-      );
+      assert.equal(added.length, lineCount);
       assert.equal(added[0].text, line.trimEnd());
       assert.equal(added.at(-1).text, line.trimEnd());
     } finally {

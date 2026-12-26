@@ -469,10 +469,7 @@ describe("workspace observation for repository state", () => {
       await observer.start();
       const subscriptions = () =>
         observe.mock.calls.filter(({ arguments: args }) => args[0] === buffer);
-      assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(subscriptions()),
-        1,
-      );
+      assert.equal(subscriptions().length, 1);
       const lease = subscriptions()[0].result;
       first.destroy();
       assert.equal(lease.disposed, false);
@@ -489,10 +486,7 @@ describe("workspace observation for repository state", () => {
 
       reopened = lumine.workspace.buildTextEditor({ buffer });
       lumine.workspace.getActivePane().addItem(reopened);
-      assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(subscriptions()),
-        2,
-      );
+      assert.equal(subscriptions().length, 2);
       reopened.destroy();
       assert.equal(changed.mock.callCount(), 2);
       assert.deepEqual(changed.mock.calls.at(-1).arguments, [

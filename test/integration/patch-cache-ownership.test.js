@@ -65,12 +65,7 @@ describe("repository snapshot cache ownership", () => {
       getBlobContents: async () => "contents",
     });
     assert.deepEqual(await state.getDiffsForFilePath("example.txt"), [change]);
-    assert.equal(
-      ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-        (await state.getFilePatchForPath("example.txt")).getFilePatches(),
-      ),
-      1,
-    );
+    assert.equal((await state.getFilePatchForPath("example.txt")).getFilePatches().length, 1);
     assert.equal(await state.getBlobContents(sha), "contents");
     assert.ok((await state.getCommit(sha)) instanceof Commit);
   });
@@ -88,12 +83,7 @@ describe("repository snapshot cache ownership", () => {
     for (const staged of [true, false]) {
       const patch = await state.getFilePatchForPath("example.txt", { staged });
       assert.equal(patch.getBuffer().getLineCount(), 902);
-      assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-          patch.getFilePatches()[0].getHunks(),
-        ),
-        1,
-      );
+      assert.equal(patch.getFilePatches()[0].getHunks().length, 1);
     }
     assert.equal(combined.getBuffer().isEmpty(), true);
   });

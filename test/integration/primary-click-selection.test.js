@@ -302,10 +302,7 @@ describe("primary-click list selection", () => {
     assert.equal(descriptor.kind, "paths");
     assert.deepEqual(descriptor.allowedLocations, ["center"]);
     assert.equal(descriptor.effect, "copy");
-    assert.equal(
-      ((item) => item.size ?? item.length ?? Object.keys(item).length)(descriptor.items),
-      1,
-    );
+    assert.equal(descriptor.items.length, 1);
     assert.deepEqual(
       PatchDocument.fromURI(descriptor.items[0].path).entries,
       [items[0], items[2], items[4]].map(({ filePath }) => ({
@@ -407,12 +404,7 @@ describe("primary-click list selection", () => {
     assert.equal(view.listElementsByItem.get(conflict).draggable, false);
     mouse(items[0], "mousedown");
     const { descriptor } = drag(view.listElementsByItem.get(items[0]));
-    assert.equal(
-      ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-        PatchDocument.fromURI(descriptor.items[0].path).entries,
-      ),
-      7,
-    );
+    assert.equal(PatchDocument.fromURI(descriptor.items[0].path).entries.length, 7);
     const preview = view.dragImage;
     assert.ok(preview.textContent.includes("+2 more"));
     await view.destroy();

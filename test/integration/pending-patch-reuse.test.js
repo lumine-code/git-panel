@@ -392,7 +392,7 @@ describe("pending patch pane item reuse", () => {
         applied.push(patch.toString()),
       );
       await controller.toggleRows(rows, "hunk");
-      assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(applied), 1);
+      assert.equal(applied.length, 1);
       assert.ok(applied[0].includes("+before staged"));
       assert.ok(applied[0].includes("-after staged"));
       assert.equal(await open(uriFor("again.txt")), item);
@@ -536,12 +536,12 @@ describe("pending patch pane item reuse", () => {
       item.getElement().querySelector(".git-panel-ChangesView-counts").textContent;
     assert.ok(counts().includes("2 Unstaged"));
     assert.ok(counts().includes("1 Staged"));
-    assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(buttons()), 3);
+    assert.equal(buttons().length, 3);
     buttons()[0].click();
     await flushViews(() => patch.editQueue?.pending);
     assert.deepEqual(patch.getDocument().entries, selection.entries.slice(1));
     assert.ok(counts().includes("1 Unstaged"));
-    assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(buttons()), 2);
+    assert.equal(buttons().length, 2);
     await controller.setDiffView("side-by-side");
     await settleEditors(item);
     buttons()[0].click();
@@ -549,7 +549,7 @@ describe("pending patch pane item reuse", () => {
     assert.deepEqual(pane.getItems(), [item]);
     assert.equal(item.serialize().uri, uriFor("one.txt", "staged"));
     assert.equal(controller.getDiffView(), "side-by-side");
-    assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(buttons()), 0);
+    assert.equal(buttons().length, 0);
     assert.equal(repository.stageFiles.mock.callCount(), 0);
     assert.equal(repository.unstageFiles.mock.callCount(), 0);
     assert.equal(repository.applyPatchToIndex.mock.callCount(), 0);
@@ -595,10 +595,7 @@ describe("pending patch pane item reuse", () => {
     assert.equal(item.getURI(), uri);
     assert.equal(view.refPatchController.get().props.multiFilePatch, patch);
     await add("four.txt");
-    assert.equal(
-      ((item) => item.size ?? item.length ?? Object.keys(item).length)(view.getDocument().entries),
-      4,
-    );
+    assert.equal(view.getDocument().entries.length, 4);
     assert.deepEqual(pane.getItems(), [item]);
   });
 
@@ -696,7 +693,7 @@ describe("pending patch pane item reuse", () => {
       await controller.toggleRows(rows, "line");
       await flushViews(() => {});
       const headers = combined.getElement().querySelectorAll(".git-panel-HunkHeaderView");
-      assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(headers), 3);
+      assert.equal(headers.length, 3);
       for (const header of headers) {
         assert.equal(header.querySelector(".git-panel-HunkHeaderView-stageButton").disabled, true);
         assert.equal(
@@ -821,10 +818,7 @@ describe("pending patch pane item reuse", () => {
         const updateCount = updates.length;
         await navigationAdapter.navigateTo(item, stale, { focus: false });
         assert.deepEqual(editor.getSelectedBufferRanges(), ranges);
-        assert.equal(
-          ((item) => item.size ?? item.length ?? Object.keys(item).length)(updates),
-          updateCount,
-        );
+        assert.equal(updates.length, updateCount);
       }
     } finally {
       subscription.dispose();
@@ -839,10 +833,7 @@ describe("pending patch pane item reuse", () => {
     const subscription = navigationAdapter.observeHeaders(item, (headers) => updates.push(headers));
     try {
       const initial = updates.at(-1)[0];
-      assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(initial.children),
-        2,
-      );
+      assert.equal(initial.children.length, 2);
       assert.ok(initial.children[1].text.includes("section 1"));
       const stale = initial.children[1];
       const refreshed = source.getStagePatchForHunk(source.getFilePatches()[0].getHunks()[0]);
@@ -859,10 +850,7 @@ describe("pending patch pane item reuse", () => {
         outline.map((file) => file.text),
         ["navigation.txt"],
       );
-      assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(outline[0].children),
-        1,
-      );
+      assert.equal(outline[0].children.length, 1);
       assert.ok(outline[0].children[0].text.includes("section 0"));
       assert.notEqual(outline[0].patch, initial.patch);
       assert.ok(!editor.getText().includes("navigation.txt 1:"));
@@ -870,10 +858,7 @@ describe("pending patch pane item reuse", () => {
       const updateCount = updates.length;
       await navigationAdapter.navigateTo(item, stale, { focus: false });
       assert.deepEqual(editor.getSelectedBufferRanges(), ranges);
-      assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(updates),
-        updateCount,
-      );
+      assert.equal(updates.length, updateCount);
     } finally {
       subscription.dispose();
     }
@@ -1022,21 +1007,11 @@ describe("pending patch pane item reuse", () => {
     assert.equal(pane.getActiveItem(), item);
     assert.equal(pane.getElement().querySelector(".git-panel-openProgress"), null);
     assert.equal(item.getElement().querySelector(".git-panel-Loader, .dock-loading"), null);
-    assert.equal(
-      ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-        item.getElement().querySelectorAll(".git-panel-FilePatchView-header"),
-      ),
-      2,
-    );
+    assert.equal(item.getElement().querySelectorAll(".git-panel-FilePatchView-header").length, 2);
     const outline = t.mock.fn();
     const subscription = navigationAdapter.observeHeaders(item, outline);
     assert.equal(outline.mock.callCount(), 1);
-    assert.equal(
-      ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-        outline.mock.calls.at(0).arguments[0],
-      ),
-      2,
-    );
+    assert.equal(outline.mock.calls.at(0).arguments[0].length, 2);
     subscription.dispose();
   });
 

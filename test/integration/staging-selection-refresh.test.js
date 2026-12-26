@@ -168,12 +168,7 @@ describe("staging selection across asynchronous refreshes", () => {
     assert.deepEqual(selectedPaths("staged"), ["staged.txt"]);
     await flushViews(() => pane.destroyItem(first));
     assert.ok(!pane.getActiveItem());
-    assert.equal(
-      ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-        view.element.querySelectorAll(".is-selected"),
-      ),
-      0,
-    );
+    assert.equal(view.element.querySelectorAll(".is-selected").length, 0);
     await refreshLists();
     assert.equal(view.state.selection.getSelectedCount(), 0);
     assert.equal(view.canShowSelection(), false);
@@ -395,12 +390,7 @@ describe("staging selection across asynchronous refreshes", () => {
       const mockResult13 = { getPath: () => path.join(workingDirectoryPath, "clean.txt") };
       activeItem.mock.mockImplementation(() => mockResult13);
       await flushViews(() => view.syncWithWorkspace());
-      assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-          view.element.querySelectorAll(".is-selected"),
-        ),
-        0,
-      );
+      assert.equal(view.element.querySelectorAll(".is-selected").length, 0);
       assert.equal(view.state.selection.getHeadItem(), null);
       assert.equal(view.canShowSelection(), false);
       await refreshLists();

@@ -59,7 +59,7 @@ describe("untracked-file diff races", () => {
 
     await fs.writeFile(absolutePath, "replacement\n");
     const diffs = await strategy.getDiffsForFilePath("new.txt");
-    assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(diffs), 1);
+    assert.equal(diffs.length, 1);
     assert.deepEqual(diffs[0].hunks[0].lines, ["+replacement"]);
   });
 

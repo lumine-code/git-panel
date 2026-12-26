@@ -325,9 +325,7 @@ describe("mounted side-by-side diff view", () => {
       [1, 1],
     );
     assert.equal(
-      ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-        view.getScrollmapState().markers.filter((m) => m.level === 2 && m.current),
-      ),
+      view.getScrollmapState().markers.filter((m) => m.level === 2 && m.current).length,
       2,
     );
     await click("old", 0, true);
@@ -389,15 +387,9 @@ describe("mounted side-by-side diff view", () => {
         { autoscroll: false },
       );
       await settleSelection();
-      assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(selected(side)),
-        1,
-      );
+      assert.equal(selected(side).length, 1);
       assert.equal(selected(side)[0].getMarker().getBufferRange().start.row, 1);
-      assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(selected(other)),
-        0,
-      );
+      assert.equal(selected(other).length, 0);
     }
     assert.equal(columns.mock.callCount(), 0);
     assert.equal(anchor.mock.callCount(), 0);

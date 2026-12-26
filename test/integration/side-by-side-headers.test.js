@@ -229,11 +229,8 @@ describe("shared side-by-side diff headers", () => {
     });
     assert.equal(view.element.querySelector(".git-panel-FilePatchView-showDiffButton"), null);
     assert.equal(
-      ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-        view.element.querySelectorAll(
-          ".git-panel-FilePatchView-collapseButton[aria-expanded=false]",
-        ),
-      ),
+      view.element.querySelectorAll(".git-panel-FilePatchView-collapseButton[aria-expanded=false]")
+        .length,
       2,
     );
     for (const side of ["old", "new"]) {

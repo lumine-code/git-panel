@@ -233,10 +233,7 @@ describe("file patch hunk summaries", () => {
     ];
     const model = build([mode, content], { largeDiffThreshold: 0 });
     const file = model.getFilePatches()[0];
-    assert.equal(
-      ((item) => item.size ?? item.length ?? Object.keys(item).length)(model.getFilePatches()),
-      1,
-    );
+    assert.equal(model.getFilePatches().length, 1);
     assert.deepEqual(file.getHunkSummaries(), expected);
     assert.deepEqual(file.getHunks(), []);
     model.expandFilePatch(file);

@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { GitOperationError } from "lumine";
 
 const require = createRequire(import.meta.url);
 
@@ -75,11 +76,15 @@ describe("Git discard repository ownership", () => {
   }
 
   function failHashingPath(t, blockedPath, stderr, owner) {
-    const source = path.join(lumine.application.getResourcePath(), "src");
     const GitRepositoryOperationProvider = require(
-      path.join(source, "git-repository-operation-provider"),
+      path.join(
+        lumine.application.getResourcePath(),
+        "src",
+        "git",
+        "providers",
+        "operation-provider",
+      ),
     );
-    const GitOperationError = require(path.join(source, "git-operation-error"));
     const ordinaryProvider = new GitRepositoryOperationProvider();
     // A selected file still reaches the core hash operation. Inject only the
     // child Git failure so the test is independent of host ACLs and locale.
@@ -399,10 +404,7 @@ describe("Git discard repository ownership", () => {
     const rows = combined.getFilePatches().flatMap((file) => file.getHunks()[0].getBufferRows());
     const patch = combined.getUnstagePatchForLines(new Set(rows));
     try {
-      assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(patch.getFilePatches()),
-        2,
-      );
+      assert.equal(patch.getFilePatches().length, 2);
       await repository.applyPatchToIndex(patch);
     } finally {
       patch.dispose();

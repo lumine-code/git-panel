@@ -254,12 +254,10 @@ describe("changes diff layout", () => {
       await renderEditors();
       assert.equal(visible(), 70);
       assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-          patch
-            .getBuffer()
-            .getText()
-            .match(/new value/g),
-        ),
+        patch
+          .getBuffer()
+          .getText()
+          .match(/new value/g).length,
         70,
       );
       assert.equal(
@@ -336,8 +334,8 @@ describe("changes diff layout", () => {
             );
           const file = icons(".git-panel-FilePatchView-header");
           const hunk = icons(".git-panel-HunkHeaderView");
-          assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(file), 4);
-          assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(hunk), 2);
+          assert.equal(file.length, 4);
+          assert.equal(hunk.length, 2);
           assert.ok(file[0].width > 0);
           for (const rect of [...file, ...hunk]) assert.equal(rect.width, file[0].width);
           for (const action of ["copyButton", "discardButton"]) {
@@ -379,7 +377,7 @@ describe("changes diff layout", () => {
           assert.ok(current.length <= 1);
           assert.equal(patch.getBuffer().isEmpty(), true);
           const all = headers();
-          assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(all), 5);
+          assert.equal(all.length, 5);
           for (const header of all) assert.equal(getComputedStyle(header).visibility, "visible");
           const gap = all[1].getBoundingClientRect().top - all[0].getBoundingClientRect().bottom;
           assert.ok(gap >= 0);
@@ -402,16 +400,8 @@ describe("changes diff layout", () => {
           await renderEditors();
           assert.ok(isCloseTo(header.getBoundingClientRect().top, top, 0));
           assert.deepEqual(current, [["file-" + index + ".js"]]);
-          assert.equal(
-            ((item) => item.size ?? item.length ?? Object.keys(item).length)(headers()),
-            5,
-          );
-          assert.equal(
-            ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-              view.element.querySelectorAll(".git-panel-HunkHeaderView"),
-            ),
-            1,
-          );
+          assert.equal(headers().length, 5);
+          assert.equal(view.element.querySelectorAll(".git-panel-HunkHeaderView").length, 1);
           assert.equal(patch.getFilePatches()[index].getRenderStatus().isVisible(), true);
           assert.equal(controller().state.selectedRows.size, 0);
         }
@@ -446,11 +436,9 @@ describe("changes diff layout", () => {
         [0, 0, 1],
       );
       assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-          patchView()
-            .getScrollmapState()
-            .markers.filter((m) => m.level === 2 && m.current),
-        ),
+        patchView()
+          .getScrollmapState()
+          .markers.filter((m) => m.level === 2 && m.current).length,
         1,
       );
       await flushViews(() => patchView().changePatchRenderStatus(c, false));
@@ -557,18 +545,8 @@ describe("changes diff layout", () => {
       await lumine.commands.dispatch(target, "git-panel:collapse-all");
       await renderEditors();
       assert.equal(stats.mock.callCount(), 1);
-      assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-          view.element.querySelectorAll(".git-panel-FilePatchView-header"),
-        ),
-        6,
-      );
-      assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-          view.element.querySelectorAll(".git-panel-HunkHeaderView"),
-        ),
-        0,
-      );
+      assert.equal(view.element.querySelectorAll(".git-panel-FilePatchView-header").length, 6);
+      assert.equal(view.element.querySelectorAll(".git-panel-HunkHeaderView").length, 0);
       assert.equal(view.element.querySelector(".git-panel-FilePatchView-showDiffButton"), null);
       assert.equal(expand().disabled, false);
       assert.equal(collapse().disabled, true);
@@ -581,12 +559,7 @@ describe("changes diff layout", () => {
         patch.getFilePatches().every((file) => file.getHunks().length === 1),
         true,
       );
-      assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-          view.element.querySelectorAll(".git-panel-HunkHeaderView"),
-        ),
-        6,
-      );
+      assert.equal(view.element.querySelectorAll(".git-panel-HunkHeaderView").length, 6);
       assert.deepEqual(controls(), expected);
       assert.equal(controller().state.selectedRows.size, 0);
       assert.equal(stats.mock.callCount(), 2);
@@ -618,7 +591,7 @@ describe("changes diff layout", () => {
             rect.top < viewport.bottom
           );
         });
-      assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(visible()), 1);
+      assert.equal(visible().length, 1);
       const firstTop = visible()[0].getBoundingClientRect().top;
       editor.setScrollTop(20);
       await renderEditors();
@@ -626,15 +599,12 @@ describe("changes diff layout", () => {
       for (const top of [810, editor.getMaxScrollTop()]) {
         editor.setScrollTop(top);
         await renderEditors();
-        assert.equal(
-          ((item) => item.size ?? item.length ?? Object.keys(item).length)(visible()),
-          0,
-        );
+        assert.equal(visible().length, 0);
         assert.equal(toolbar.getBoundingClientRect().top, toolbarTop);
       }
       editor.setScrollTop(0);
       await renderEditors();
-      assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(visible()), 1);
+      assert.equal(visible().length, 1);
       assert.ok(visible()[0].textContent.includes("a.js"));
     });
   }

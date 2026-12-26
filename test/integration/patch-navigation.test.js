@@ -150,7 +150,7 @@ describe("patch navigation outline", () => {
         view.navigateToNavigationHeader(headers[1].children[1], { focus: false }),
       );
       await paint();
-      assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(updates), 1);
+      assert.equal(updates.length, 1);
       const [first, second] = patch.getFilePatches();
       assert.equal(first.getRenderStatus().isVisible(), false);
       assert.equal(second.getRenderStatus().isVisible(), true);

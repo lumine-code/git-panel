@@ -197,7 +197,7 @@ describe("conflict resolution against a real Git repository", () => {
     ]);
     assert.deepEqual(unstaged, [{ filePath: "untracked.txt", status: "added" }]);
     assert.deepEqual(staged, [{ filePath: "staged.txt", status: "added" }]);
-    assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(conflicts), 2);
+    assert.equal(conflicts.length, 2);
     assert.equal(conflicts[0].status.file, "modified");
 
     const conflictPath = path.join(workingDirectory, "custom.txt");

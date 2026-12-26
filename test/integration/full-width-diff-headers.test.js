@@ -237,18 +237,13 @@ describe("full-width diff controls", () => {
       const notice = view.element.querySelector(".git-panel-FilePatchView-load");
       assert.ok(notice.textContent.includes("too large"));
       const buttons = view.element.querySelectorAll(".git-panel-FilePatchView-showDiffButton");
-      assert.equal(((item) => item.size ?? item.length ?? Object.keys(item).length)(buttons), 1);
+      assert.equal(buttons.length, 1);
       assert.equal(buttons[0].textContent, "Load Diff");
       assert.ok(buttons[0].getBoundingClientRect().height > 0);
       await flushViews(() => buttons[0].click());
       await paint();
       assert.equal(view.element.querySelector(".git-panel-FilePatchView-load"), null);
-      assert.equal(
-        ((item) => item.size ?? item.length ?? Object.keys(item).length)(
-          view.element.querySelectorAll(".git-panel-HunkHeaderView"),
-        ),
-        2,
-      );
+      assert.equal(view.element.querySelectorAll(".git-panel-HunkHeaderView").length, 2);
     });
 
     it(`keeps ${mode} collapsed gates and executable metadata full-width through loading`, async (t) => {
