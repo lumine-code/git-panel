@@ -1,4 +1,5 @@
 /** @babel */
+import { mock } from "node:test";
 import { createRequire } from "node:module";
 import path from "path";
 import { TextBuffer, filterPatch } from "lumine";
@@ -68,7 +69,7 @@ export function profilePipeline(gitRoot) {
   const originalWordDiff = wordDiff.populateWordDiffs;
   const originalIndex = MultiFilePatch.prototype.populateDiffRowOffsetIndices;
   const counters = { wordMs: 0, indexMs: 0, wordCalls: 0, indexCalls: 0 };
-  const wordSpy = globalThis.spyOn(wordDiff, "populateWordDiffs").and.callFake(function (...args) {
+  const wordSpy = mock.method(wordDiff, "populateWordDiffs", function (...args) {
     const start = started();
     try {
       return originalWordDiff(...args);
@@ -77,9 +78,10 @@ export function profilePipeline(gitRoot) {
       counters.wordCalls++;
     }
   });
-  const indexSpy = globalThis
-    .spyOn(MultiFilePatch.prototype, "populateDiffRowOffsetIndices")
-    .and.callFake(function (...args) {
+  const indexSpy = mock.method(
+    MultiFilePatch.prototype,
+    "populateDiffRowOffsetIndices",
+    function (...args) {
       const start = started();
       try {
         return originalIndex.apply(this, args);
@@ -87,7 +89,8 @@ export function profilePipeline(gitRoot) {
         counters.indexMs += milliseconds(start);
         counters.indexCalls++;
       }
-    });
+    },
+  );
   return (raw) => {
     const before = { ...counters };
     const all = started();
@@ -128,8 +131,8 @@ export function profilePipeline(gitRoot) {
         wordDetail: typeof patch.getWordDiffStats === "function" ? patch.getWordDiffStats() : null,
       },
     };
-    wordSpy.calls.reset();
-    indexSpy.calls.reset();
+    wordSpy.mock.resetCalls();
+    indexSpy.mock.resetCalls();
     return result;
   };
 }
@@ -144,7 +147,7 @@ export function trackBuffers() {
     peak = 0;
   const originalRetain = TextBuffer.prototype.retain;
   const originalRelease = TextBuffer.prototype.release;
-  const retainSpy = globalThis.spyOn(TextBuffer.prototype, "retain").and.callFake(function () {
+  const retainSpy = mock.method(TextBuffer.prototype, "retain", function () {
     const result = originalRetain.call(this);
     retains++;
     if (!seen.has(this)) {
@@ -159,14 +162,14 @@ export function trackBuffers() {
     peak = Math.max(peak, live.size);
     return result;
   });
-  const releaseSpy = globalThis.spyOn(TextBuffer.prototype, "release").and.callFake(function () {
+  const releaseSpy = mock.method(TextBuffer.prototype, "release", function () {
     releases++;
     return originalRelease.call(this);
   });
   return {
     sample() {
-      retainSpy.calls.reset();
-      releaseSpy.calls.reset();
+      retainSpy.mock.resetCalls();
+      releaseSpy.mock.resetCalls();
       return {
         created,
         destroyed,
@@ -251,9 +254,9 @@ export function report(scenario, details) {
       JSON.stringify({
         scenario,
         measurement:
-          "Electron renderer with production asynchronous editor scheduling (Jasmine's synchronous editor mode disabled); CPU timings exclude fixture generation; RAF opportunity is not compositor latency; memory without forced GC is observational",
+          "Electron uses production asynchronous editor scheduling. CPU timings exclude fixture generation. RAF measures a rendering opportunity. Memory is observed without forced GC.",
         bufferTracking:
-          "Still-retained buffers are held for ownership inspection until disposal or final diagnostic cleanup; spy call histories are cleared.",
+          "Retained buffers remain available for ownership inspection until disposal or final diagnostic cleanup. The benchmark clears mock call histories.",
         ...details,
       }),
   );

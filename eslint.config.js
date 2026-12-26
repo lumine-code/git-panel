@@ -121,9 +121,17 @@ module.exports = [
     rules: { "n/no-extraneous-import": "off" },
   },
   {
-    // Specs run in the Lumine jasmine runner and import devDependencies.
-    files: ["spec/**", "**/*-spec.js"],
-    languageOptions: { globals: { ...globals.jasmine } },
+    // Editor integration tests can import development dependencies.
+    files: ["test/helpers/**", "test/integration/**"],
+    languageOptions: {
+      globals: {
+        conditionPromise: "readonly",
+        emitterEventPromise: "readonly",
+        flushMicrotasks: "readonly",
+        timeoutPromise: "readonly",
+        waitForFrames: "readonly",
+      },
+    },
     rules: {
       "n/no-missing-import": "off",
       "n/no-extraneous-import": "off",

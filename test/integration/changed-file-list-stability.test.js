@@ -1,0 +1,181 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+
+import { Emitter } from "lumine";
+
+import Repository from "../../lib/models/repository.js";
+import ModelObserver from "../../lib/models/model-observer.js";
+
+function repositoryWithBundle(t, bundle = {}) {
+  const fixture = {
+    bundle: { unstagedFiles: {}, stagedFiles: {}, mergeConflictFiles: {}, ...bundle },
+    repository: Object.create(Repository.prototype),
+  };
+  fixture.repository.getStatusBundle = t.mock.fn(async () => {
+    // Each read has the same object allocation pattern as a fresh status snapshot.
+    return structuredClone(fixture.bundle);
+  });
+  return fixture;
+}
+
+const conflict = () => ({ ours: "modified", theirs: "added", file: "modified" });
+
+describe("changed file list stability", () => {
+  const lists = [
+    { method: "getUnstagedChanges", field: "unstagedFiles", status: () => "modified" },
+    { method: "getStagedChanges", field: "stagedFiles", status: () => "added" },
+    { method: "getMergeConflicts", field: "mergeConflictFiles", status: conflict },
+  ];
+
+  for (const { method, field, status } of lists) {
+    it(`reuses ${field} when a new bundle describes the same rows`, async (t) => {
+      const { repository } = repositoryWithBundle(t, { [field]: { "file.txt": status() } });
+
+      const initial = await repository[method]();
+      const next = await repository[method]();
+
+      assert.equal(repository.getStatusBundle.mock.callCount(), 2);
+      assert.equal(next, initial);
+      assert.equal(next[0], initial[0]);
+    });
+
+    it(`replaces ${field} when a file is renamed or removed`, async (t) => {
+      const fixture = repositoryWithBundle(t, { [field]: { "before.txt": status() } });
+      const initial = await fixture.repository[method]();
+
+      fixture.bundle[field] = { "after.txt": status() };
+      const renamed = await fixture.repository[method]();
+      assert.notEqual(renamed, initial);
+      assert.deepEqual(
+        renamed.map(({ filePath }) => filePath),
+        ["after.txt"],
+      );
+
+      fixture.bundle[field] = {};
+      const removed = await fixture.repository[method]();
+      assert.notEqual(removed, renamed);
+      assert.deepEqual(removed, []);
+      assert.equal(await fixture.repository[method](), removed);
+    });
+
+    it(`keeps ${field} caches independent between repositories`, async (t) => {
+      const first = repositoryWithBundle(t, { [field]: { "file.txt": status() } });
+      const second = repositoryWithBundle(t, { [field]: { "file.txt": status() } });
+      const firstRows = await first.repository[method]();
+      const secondRows = await second.repository[method]();
+
+      assert.notEqual(secondRows, firstRows);
+      assert.deepEqual(secondRows, firstRows);
+      first.bundle[field] = {};
+      await first.repository[method]();
+      assert.equal(await second.repository[method](), secondRows);
+    });
+  }
+
+  for (const { method, field } of lists.slice(0, 2)) {
+    it(`replaces ${field} when an existing row changes status`, async (t) => {
+      const fixture = repositoryWithBundle(t, { [field]: { "file.txt": "modified" } });
+      const initial = await fixture.repository[method]();
+
+      fixture.bundle[field]["file.txt"] = "deleted";
+      const next = await fixture.repository[method]();
+
+      assert.notEqual(next, initial);
+      assert.deepEqual(next, [{ filePath: "file.txt", status: "deleted" }]);
+      assert.deepEqual(initial, [{ filePath: "file.txt", status: "modified" }]);
+    });
+
+    it(`preserves alphabetical ${field} ordering across different insertion orders`, async (t) => {
+      const fixture = repositoryWithBundle(t, {
+        [field]: { "z.txt": "modified", "a.txt": "added" },
+      });
+      const initial = await fixture.repository[method]();
+      assert.deepEqual(
+        initial.map(({ filePath }) => filePath),
+        ["a.txt", "z.txt"],
+      );
+
+      fixture.bundle[field] = { "a.txt": "added", "z.txt": "modified" };
+      assert.equal(await fixture.repository[method](), initial);
+    });
+  }
+
+  for (const field of ["ours", "theirs", "file"]) {
+    it(`replaces a conflict list when its ${field} status changes`, async (t) => {
+      const fixture = repositoryWithBundle(t, { mergeConflictFiles: { "file.txt": conflict() } });
+      const initial = await fixture.repository.getMergeConflicts();
+      const previous = structuredClone(initial);
+
+      fixture.bundle.mergeConflictFiles["file.txt"][field] = "deleted";
+      const next = await fixture.repository.getMergeConflicts();
+
+      assert.notEqual(next, initial);
+      assert.equal(next[0].status[field], "deleted");
+      assert.deepEqual(initial, previous);
+      assert.equal(await fixture.repository.getMergeConflicts(), next);
+    });
+  }
+
+  it("preserves the conflict bundle's row ordering", async (t) => {
+    const fixture = repositoryWithBundle(t, {
+      mergeConflictFiles: { "z.txt": conflict(), "a.txt": conflict() },
+    });
+    const initial = await fixture.repository.getMergeConflicts();
+    assert.deepEqual(
+      initial.map(({ filePath }) => filePath),
+      ["z.txt", "a.txt"],
+    );
+
+    fixture.bundle.mergeConflictFiles = { "a.txt": conflict(), "z.txt": conflict() };
+    const reordered = await fixture.repository.getMergeConflicts();
+    assert.notEqual(reordered, initial);
+    assert.deepEqual(
+      reordered.map(({ filePath }) => filePath),
+      ["a.txt", "z.txt"],
+    );
+  });
+
+  it("keeps the three lists independent in one repository", async (t) => {
+    const fixture = repositoryWithBundle(t, {
+      unstagedFiles: { "file.txt": "modified" },
+      stagedFiles: { "file.txt": "added" },
+      mergeConflictFiles: { "file.txt": conflict() },
+    });
+    const initial = await Promise.all(lists.map(({ method }) => fixture.repository[method]()));
+    assert.notEqual(initial[0], initial[1]);
+    assert.notEqual(initial[1], initial[2]);
+
+    fixture.bundle.unstagedFiles["file.txt"] = "deleted";
+    const next = await Promise.all(lists.map(({ method }) => fixture.repository[method]()));
+    assert.notEqual(next[0], initial[0]);
+    assert.equal(next[1], initial[1]);
+    assert.equal(next[2], initial[2]);
+  });
+
+  it("retains the displayed lists through a generic model update", async (t) => {
+    const { repository } = repositoryWithBundle(t, {
+      unstagedFiles: { "worktree.txt": "modified" },
+      stagedFiles: { "index.txt": "added" },
+      mergeConflictFiles: { "conflict.txt": conflict() },
+    });
+    const emitter = new Emitter();
+    repository.isDestroyed = () => false;
+    repository.onDidUpdate = (callback) => emitter.on("update", callback);
+    const observer = new ModelObserver({
+      fetchData: async (model) => Promise.all(lists.map(({ method }) => model[method]())),
+    });
+    try {
+      await observer.setActiveModel(repository);
+      const initial = observer.getActiveModelData();
+
+      emitter.emit("update");
+      await observer.getLastModelDataRefreshPromise();
+      const next = observer.getActiveModelData();
+
+      for (let index = 0; index < lists.length; index++) assert.equal(next[index], initial[index]);
+    } finally {
+      observer.destroy();
+      emitter.dispose();
+    }
+  });
+});
