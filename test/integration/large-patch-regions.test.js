@@ -12,6 +12,27 @@ const ROW_COUNT = 200000;
 const largeRows = () => Array.from({ length: ROW_COUNT }, (_, index) => index);
 
 describe("large patch regions without variadic argument limits", () => {
+  it("finds the selected files and hunks by crossing marker boundaries", (t) => {
+    const range = new Range([0, 0], [ROW_COUNT - 1, 0]);
+    const boundary = ROW_COUNT / 2;
+    const model = (start, end) => ({
+      getMarker: () => ({ getRange: () => new Range([start, 0], [end, 0]) }),
+    });
+    const first = model(0, boundary - 1);
+    const second = model(boundary, ROW_COUNT - 1);
+    const file = model(0, ROW_COUNT - 1);
+    const view = Object.create(MultiFilePatchView.prototype);
+    const getHunkAt = t.mock.fn((row) => (row < boundary ? first : second));
+    const getFilePatchAt = t.mock.fn(() => file);
+    view.props = { multiFilePatch: { getHunkAt, getFilePatchAt } };
+    view.getCanonicalSelectionRanges = () => [range];
+    t.mock.method(range, "getRows", () => assert.fail("expanded the selection"));
+    assert.deepEqual(view.getSelectedHunks(), [first, second]);
+    assert.deepEqual([...view.getSelectedFilePatches()], [file]);
+    assert.deepEqual(globalThis.callArgs(getHunkAt), [[0], [boundary]]);
+    assert.deepEqual(globalThis.callArgs(getFilePatchAt), [[0]]);
+  });
+
   it("reports the entire deletion/addition pair when the detail budget is already exhausted", (t) => {
     const removed = new Deletion({ getRange: () => new Range([0, 0], [ROW_COUNT - 1, 0]) });
     const added = new Addition({

@@ -115,6 +115,61 @@ describe("patch navigation outline", () => {
     assert.deepEqual(requested.mock.calls.at(-1).arguments[0].options.mode, editor.getScrollZone());
   });
 
+  it("uses the nearest surviving source line without walking every displayed row", async (t) => {
+    const patch = build([diff("target.txt", [1, 21])]);
+    await mount(patch, "unified");
+    const [first, second] = patch.getFilePatches()[0].getHunks();
+    const editor = view.refEditor.get();
+    const cursor = () => editor.getCursorBufferPosition().row;
+    const firstSearch = t.mock.method(first, "closestNewLine");
+    const secondSearch = t.mock.method(second, "closestNewLine");
+    view.goToSourceLine(11);
+    assert.equal(cursor(), first.getRange().end.row);
+    view.goToSourceLine(12);
+    assert.equal(cursor(), second.getRange().start.row);
+    view.goToSourceLine(22);
+    assert.equal(cursor(), second.getRange().end.row);
+    view.goToSourceLine(1);
+    assert.equal(cursor(), first.getRange().start.row);
+    assert.deepEqual(globalThis.callArgs(firstSearch), [[11], [12], [22], [1]]);
+    assert.deepEqual(globalThis.callArgs(secondSearch), [[11], [12], [22]]);
+  });
+
+  it("opens deletions at the same line in separate files", async (t) => {
+    const patch = build([diff("one.txt", [1]), diff("two.txt", [1])]);
+    await mount(patch, "unified");
+    const open = t.mock.method(view.props, "openFile", () => {});
+    view.refEditor.get().setSelectedBufferRanges([
+      [
+        [1, 0],
+        [1, 0],
+      ],
+      [
+        [4, 0],
+        [4, 0],
+      ],
+    ]);
+    await view.didOpenFile({});
+    assert.deepEqual(
+      globalThis.callArgs(open).map(([file, positions]) => [file.getPath(), positions]),
+      [
+        ["one.txt", [[1, 0]]],
+        ["two.txt", [[1, 0]]],
+      ],
+    );
+  });
+
+  it("ignores an open action retained from a superseded file with the same path", async (t) => {
+    const original = build([diff("same.txt")]);
+    const next = build([diff("same.txt", [8])]);
+    await mount(next, "unified");
+    const open = t.mock.method(view.props, "openFile", () => {});
+    await view.didOpenFile({ selectedFilePatch: original.getFilePatches()[0], single: true });
+    assert.equal(open.mock.callCount(), 0);
+    await view.didOpenFile({ selectedFilePatch: next.getFilePatches()[0], single: true });
+    assert.equal(open.mock.callCount(), 1);
+  });
+
   for (const layout of ["unified", "side-by-side"]) {
     it(`lists hidden hunks and reveals only the chosen file in ${layout}`, async () => {
       const patch = build([diff("first.txt"), diff("second.txt")], { largeDiffThreshold: 1 });

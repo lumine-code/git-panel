@@ -1208,6 +1208,9 @@ describe("pending patch pane item reuse", () => {
     const latest = deferRead("three.txt");
     const previousOpen = open(uriFor("two.txt"));
     await waitForRead("two.txt");
+    const oldCursor = editor.getCursorBufferPosition();
+    view.goToDiffLine(oldCursor.row === 0 ? 2 : 1);
+    assert.deepEqual(editor.getCursorBufferPosition(), oldCursor);
     const loading = item.getElement().querySelector(".dock-loading");
     assert.ok(loading.textContent.includes("two.txt"));
     assert.ok(editor.getElement().closest("[inert]"));
