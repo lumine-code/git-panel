@@ -1079,6 +1079,12 @@ lumine-dock.right .git-panel-CommitDetailView-moreText {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  overflow-wrap: anywhere;
+}
+/* Editor decorations can set their own visibility. Hide the entire painted
+   diff together while retaining its layout for the next document. */
+.git-panel-PaneItemHost-git-patch > [inert] .git-panel-ChangesView {
+  opacity: 0;
 }
 .git-panel-PaneItemHost-git-patch:not([data-active-pane-item]) > .dock-loading {
   display: none;

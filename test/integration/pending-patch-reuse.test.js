@@ -749,7 +749,7 @@ describe("pending patch pane item reuse", () => {
     assert.equal(item.getTitle(), `Staged Changes: ${nextPath}`);
     assert.deepEqual(item.serialize(), { deserializer: "PatchPaneItem", uri: nextURI });
     assert.equal(changedURI.mock.callCount(), 1);
-    assert.equal(changedTitle.mock.callCount(), 1);
+    assert.equal(changedTitle.mock.callCount(), 2);
     assert.equal(pane.itemForURI(nextURI), item);
     assert.ok(!pane.itemForURI(uriFor("one.txt")));
     assert.equal(lumine.workspace.getPaneItemForURI(nextURI), item);
@@ -774,12 +774,11 @@ describe("pending patch pane item reuse", () => {
     const buffer = editor.getBuffer();
     const updates = [];
     const subscription = navigationAdapter.observeHeaders(item, (headers, options) => {
-      assert.deepEqual(
-        options,
-        updates.length === 0
-          ? { instant: true, loading: false, synchronous: true }
-          : { instant: true, synchronous: true },
-      );
+      assert.deepEqual(options, {
+        instant: true,
+        loading: headers.length === 0,
+        synchronous: true,
+      });
       updates.push(headers);
     });
     try {
@@ -1000,9 +999,9 @@ describe("pending patch pane item reuse", () => {
     assert.equal(lumine.workspace.paneForItem(item), copied.pane);
   });
 
-  it("keeps the active editor until the staged preview and its first outline are ready", async (t) => {
+  it("opens a staged preview immediately and publishes its outline when ready", async (t) => {
     const editor = await lumine.workspace.open();
-    editor.setText("Keep this document visible");
+    editor.setText("Original document");
     const gate = Promise.withResolvers();
     const mockResult = gate.promise;
     repository.getStagedChangesPatch.mock.mockImplementation(() => mockResult);
@@ -1012,16 +1011,14 @@ describe("pending patch pane item reuse", () => {
         () => repository.getStagedChangesPatch.mock.callCount() > 0,
         "staged preview read",
       );
-      assert.equal(pane.getActiveItem(), editor);
-      assert.equal(pane.getElement().querySelector(".git-panel-Loader"), null);
-      assert.equal(
-        pane.getElement().querySelector(".git-panel-openProgress, .loading-spinner-tiny"),
-        null,
-      );
+      const preview = pane.getActiveItem();
+      assert.equal(preview.getURI(), PatchDocument.staged(workingDirectory).getURI());
+      assert.ok(preview.getElement().querySelector(".dock-loading"));
     } finally {
       gate.resolve(multiPatchFor(workingDirectory));
     }
     const item = await opening;
+    await item.getPatchLoadedPromise();
     assert.equal(pane.getActiveItem(), item);
     assert.equal(pane.getElement().querySelector(".git-panel-openProgress"), null);
     assert.equal(item.getElement().querySelector(".git-panel-Loader, .dock-loading"), null);
@@ -1069,34 +1066,71 @@ describe("pending patch pane item reuse", () => {
     assert.notEqual(item.getElement().querySelector(".git-panel-FilePatchView-header"), null);
   });
 
-  it("keeps an empty foreground pane free of intermediate diff views", async () => {
-    const gate = deferRead("initial.txt");
-    const opening = open(uriFor("initial.txt"));
+  it("shows a clicked file immediately when the pending diff is hidden and keeps list focus", async () => {
+    const editor = await lumine.workspace.open();
+    const previous = await initialItem();
+    pane.activateItem(editor);
+    assert.equal(pane.getPendingItem(), previous);
+    const file = { filePath: "clicked.txt", status: "modified" };
+    const gate = deferRead(file.filePath, true);
+    const staging = new StagingView({
+      workspace: lumine.workspace,
+      commands: lumine.commands,
+      workingDirectoryPath: workingDirectory,
+      unstagedChanges: [],
+      stagedChanges: [file],
+    });
+    globalThis.attachToDOM(staging.element);
     try {
-      await globalThis.conditionPromise(() => readPatch.mock.callCount() > 0, "initial diff read");
-      assert.ok(!pane.getActiveItem());
-      assert.equal(
-        pane.getElement().querySelector(".git-panel-openProgress, .loading-indicator"),
-        null,
+      const root = staging.refRoot.get();
+      root.focus();
+      const row = staging.listElementsByItem.get(file);
+      row.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      row.click();
+      await globalThis.conditionPromise(
+        () => globalThis.callArgs(readPatch).some(([name]) => name === file.filePath),
+        "clicked file read",
       );
+      const item = pane.getActiveItem();
+      assert.equal(item.getURI(), uriFor(file.filePath, "staged"));
+      assert.ok(item.getElement().querySelector(".dock-loading"));
+      assert.equal(document.activeElement, root);
+      gate.resolve(patchFor(file.filePath, true));
+      await item.getPatchLoadedPromise();
+      assert.equal(item.getElement().querySelector(".dock-loading"), null);
+      assert.ok(item.refEditor.get().getText().includes("staged:clicked.txt"));
+      assert.equal(document.activeElement, root);
     } finally {
-      gate.resolve(patchFor("initial.txt"));
+      await staging.destroy();
     }
-    const item = await opening;
-    assert.equal(pane.getActiveItem(), item);
-    assert.notEqual(item.getElement().querySelector(".git-panel-FilePatchView-header"), null);
   });
 
-  it("retires the first offscreen preview immediately when another file wins", async () => {
-    const editor = await lumine.workspace.open();
+  it("shows a file preview in an empty pane before Git responds and hands focus to the diff", async () => {
+    const gate = deferRead("initial.txt");
+    const opening = open(uriFor("initial.txt"));
+    await globalThis.conditionPromise(() => readPatch.mock.callCount() > 0, "initial diff read");
+    const item = pane.getActiveItem();
+    assert.equal(item?.getURI(), uriFor("initial.txt"));
+    assert.equal(item.getTitle(), "Unstaged Changes: initial.txt");
+    assert.equal(item.getElement().querySelector("[role=status]").textContent, "Loading diff…");
+    assert.equal(await opening, item);
+    gate.resolve(patchFor("initial.txt"));
+    await item.getPatchLoadedPromise();
+    assert.equal(item.getElement().querySelector(".dock-loading"), null);
+    assert.ok(item.getElement().querySelector(".git-panel-FilePatchView-header"));
+    assert.ok(item.refEditor.get().getElement().contains(document.activeElement));
+  });
+
+  it("replaces a still-loading preview immediately when another file wins", async () => {
+    await lumine.workspace.open();
     const slow = deferRead("slow.txt");
-    const first = open(uriFor("slow.txt"));
+    const opening = open(uriFor("slow.txt"));
     await globalThis.conditionPromise(() => readPatch.mock.callCount() > 0, "first file read");
-    assert.equal(pane.getActiveItem(), editor);
-    const retired = factory.mock.calls.at(0).result;
+    const first = pane.getActiveItem();
+    assert.equal(first.getURI(), uriFor("slow.txt"));
+    assert.equal(await opening, first);
     const next = await open(uriFor("new.txt"));
-    assert.equal(await first, undefined);
-    assert.equal(retired.isDestroyed(), true);
+    assert.equal(first.isDestroyed(), true);
     slow.resolve(patchFor("slow.txt"));
     await flushViews(() => {});
     assert.equal(pane.getActiveItem(), next);
@@ -1104,27 +1138,28 @@ describe("pending patch pane item reuse", () => {
     assert.equal(pane.getElement().querySelector(".git-panel-openProgress"), null);
   });
 
-  it("displays an initial read error without a loading screen", async (t) => {
+  it("replaces the loading screen with an initial read error", async (t) => {
     await lumine.workspace.open();
     t.mock.method(console, "error", () => {});
     const mockFailure = new Error("Failed diff read");
     readPatch.mock.mockImplementation(() => Promise.reject(mockFailure));
     const item = await open(uriFor("broken.txt"));
     assert.equal(pane.getElement().querySelector(".git-panel-openProgress"), null);
-    assert.equal(item.getElement().querySelector(".git-panel-Loader"), null);
-    assert.ok(item.getElement().textContent.includes("Failed diff read"));
     assert.equal(await item.getPatchLoadedPromise(), null);
+    assert.equal(item.getElement().querySelector(".dock-loading"), null);
+    assert.ok(item.getElement().textContent.includes("Failed diff read"));
   });
 
-  it("cancels the offscreen preview when the user switches tabs during a read", async () => {
+  it("does not reactivate the preview when the user switches tabs during a read", async () => {
     const first = await lumine.workspace.open();
     await lumine.workspace.open();
     const gate = deferRead("waiting.txt");
     const opening = open(uriFor("waiting.txt"));
     await globalThis.conditionPromise(() => readPatch.mock.callCount() > 0, "delayed file read");
     pane.activateItem(first);
-    assert.equal(await opening, undefined);
     gate.resolve(patchFor("waiting.txt"));
+    const preview = await opening;
+    await preview.getPatchLoadedPromise();
     await flushViews(() => {});
     assert.equal(pane.getActiveItem(), first);
     assert.equal(pane.getElement().querySelector(".git-panel-openProgress"), null);
@@ -1146,15 +1181,35 @@ describe("pending patch pane item reuse", () => {
     await copy.destroy();
   });
 
-  it("keeps the displayed patch until ready and lets the newest selection win", async () => {
+  it("shows loading over the reused patch and lets the newest selection win", async () => {
+    stylesheet = lumine.themes.requireStylesheet(
+      path.join(import.meta.dirname, "../..", "styles", "main.css"),
+    );
     const item = await initialItem();
     const view = item.getHydratedView();
     const editor = view.refEditor.get();
     const originalText = editor.getText();
+    const header = item.getElement().querySelector(".git-panel-FilePatchView-header");
+    // Editor block decorations set their own visibility independently of the editor.
+    header.style.visibility = "visible";
+    const visible = (element) =>
+      element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    assert.ok(visible(header));
+    let outline;
+    const subscription = navigationAdapter.observeHeaders(item, (headers, options) => {
+      outline = { headers, loading: options.loading };
+    });
     const previous = deferRead("two.txt");
     const latest = deferRead("three.txt");
     const previousOpen = open(uriFor("two.txt"));
     await waitForRead("two.txt");
+    assert.ok(item.getElement().querySelector(".dock-loading").textContent.includes("two.txt"));
+    assert.ok(editor.getElement().closest("[inert]"));
+    assert.equal(visible(header), false);
+    assert.equal(visible(editor.getElement()), false);
+    assert.ok(visible(item.getElement().querySelector(".dock-loading")));
+    assert.equal(item.getTitle(), "Unstaged Changes: two.txt");
+    assert.deepEqual(outline, { headers: [], loading: true });
 
     assert.equal(item.getURI(), uriFor("one.txt"));
     assert.equal(view.getFilePath(), "one.txt");
@@ -1163,12 +1218,21 @@ describe("pending patch pane item reuse", () => {
 
     const latestOpen = open(uriFor("three.txt"));
     await waitForRead("three.txt");
+    assert.equal(item.getElement().querySelectorAll(".dock-loading").length, 1);
+    assert.ok(item.getElement().querySelector(".dock-loading").textContent.includes("three.txt"));
+    assert.equal(item.getTitle(), "Unstaged Changes: three.txt");
+    assert.deepEqual(outline, { headers: [], loading: true });
     latest.resolve(patchFor("three.txt"));
     assert.equal(await latestOpen, item);
     previous.resolve(patchFor("two.txt"));
     assert.equal(await previousOpen, undefined);
     await flushViews(() => {});
 
+    assert.equal(item.getElement().querySelector(".dock-loading"), null);
+    assert.equal(editor.getElement().closest("[inert]"), null);
+    assert.ok(visible(editor.getElement()));
+    assert.equal(outline.headers[0].text, "three.txt");
+    subscription.dispose();
     assert.equal(item.getURI(), uriFor("three.txt"));
     assert.equal(view.getFilePath(), "three.txt");
     assert.equal(view.refEditor.get(), editor);
@@ -1296,9 +1360,12 @@ describe("pending patch pane item reuse", () => {
     const view = item.getHydratedView();
     const editor = view.refEditor.get();
     const originalText = editor.getText();
+    let outline;
+    const subscription = navigationAdapter.observeHeaders(item, (headers) => (outline = headers));
     const failed = deferRead("two.txt");
     const nextOpen = open(uriFor("two.txt"));
     await waitForRead("two.txt");
+    assert.deepEqual(outline, []);
     const error = new Error("Unable to read replacement patch");
     failed.reject(error);
 
@@ -1316,6 +1383,11 @@ describe("pending patch pane item reuse", () => {
     assert.equal(editor.getText(), originalText);
     assert.equal(pane.getPendingItem(), item);
     assert.equal(item.isDestroyed(), false);
+    assert.equal(item.getTitle(), "Unstaged Changes: one.txt");
+    assert.equal(outline[0].text, "one.txt");
+    subscription.dispose();
+    assert.equal(item.getElement().querySelector(".dock-loading"), null);
+    assert.equal(editor.getElement().closest("[inert]"), null);
     assert.equal(factory.mock.callCount(), 1);
   });
 
