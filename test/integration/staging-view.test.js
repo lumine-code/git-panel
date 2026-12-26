@@ -259,6 +259,23 @@ describe("native staging list updates", () => {
     assert.equal(render.mock.callCount(), 2);
   });
 
+  it("leaves file rows and summary text alone when only preview state changes", async (t) => {
+    await createView(1000);
+    await flushViews(() => view.selectFirst());
+    const list = view.lists.get("unstaged");
+    const props = t.mock.method(list, "propsFor");
+    const summary = list.element.nextElementSibling;
+    const initial = summary.firstChild;
+    assert.equal(initial.textContent, "1000 files · 1 selected");
+    await flushViews(() => view.updateState({ commitPreviewActive: true }));
+    assert.equal(props.mock.callCount(), 0);
+    assert.equal(summary.firstChild, initial);
+    await flushViews(() => view.selectNext());
+    assert.equal(summary.firstChild, initial);
+    await flushViews(() => view.selectNext(true));
+    assert.equal(summary.textContent, "1000 files · 2 selected");
+  });
+
   it("reveals the active staging list for navigation at its boundary", async (t) => {
     await createView(1);
     await flushViews(() => view.selectFirst());

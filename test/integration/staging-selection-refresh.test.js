@@ -284,6 +284,45 @@ describe("staging selection across asynchronous refreshes", () => {
     assert.deepEqual(selectedPaths(), ["b.txt", "c.txt", "d.txt"]);
   });
 
+  it("uses the viewport path indexes when switching files beyond both mounted windows", async (t) => {
+    await createView(t);
+    const files = Array.from({ length: 1200 }, (_, i) => `row-${i}.txt`);
+    const unstagedChanges = changesFor(...files);
+    const stagedChanges = changesFor(...files.slice(1));
+    let reads = 0;
+    for (const list of [unstagedChanges, stagedChanges]) {
+      const { filePath } = list[600];
+      Object.defineProperty(list[600], "filePath", {
+        get() {
+          reads++;
+          return filePath;
+        },
+      });
+    }
+    await flushViews(() => view.update({ ...view.props, unstagedChanges, stagedChanges }));
+    reads = 0;
+    const file = files.at(-1);
+    await flushViews(() => view.followEditor(path.join(workingDirectoryPath, file)));
+    assert.deepEqual(selectedPaths(), [file]);
+    assert.deepEqual(selectedPaths("staged"), [file]);
+    await flushViews(() => view.quietlySelectItem(file, "staged"));
+    assert.deepEqual(selectedPaths(), []);
+    assert.deepEqual(selectedPaths("staged"), [file]);
+    await flushViews(() => view.followEditor(path.join(workingDirectoryPath, "clean.txt")));
+    assert.equal(view.state.selection.getSelectedCount(), 0);
+    assert.equal(reads, 0);
+  });
+
+  it("follows a new row before a pending status update rebinds the viewport", async (t) => {
+    await createView(t, changesFor("old.txt"));
+    const stagedChanges = changesFor("inserted.txt", "old.txt");
+    const update = view.update({ ...view.props, stagedChanges });
+    const follow = view.followEditor(path.join(workingDirectoryPath, "inserted.txt"));
+    await flushViews(() => Promise.all([update, follow]));
+    assert.deepEqual(selectedPaths("staged"), ["inserted.txt"]);
+    assert.equal(view.state.selection.getHeadItem(), stagedChanges[0]);
+  });
+
   it("only scrolls the active editor's row into view when needed, including across pages", async (t) => {
     await createView(t);
     const files = Array.from({ length: 1010 }, (_, i) => `row-${i}.txt`);

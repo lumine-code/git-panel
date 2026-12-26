@@ -16,6 +16,28 @@ describe("CompositeListSelection", () => {
     });
   }
 
+  it("follows a path in both sections, conflicts or neither without a mounted viewport", () => {
+    const unstaged = [{ filePath: "a" }, { filePath: "shared" }];
+    const staged = [{ filePath: "shared" }, { filePath: "b" }];
+    const conflicts = [{ filePath: "c" }];
+    const initial = new CompositeListSelection({
+      listsByKey: [
+        ["unstaged", unstaged],
+        ["staged", staged],
+        ["conflicts", conflicts],
+      ],
+    });
+    const pair = initial.selectItem(staged[0]).selectEditorFile("shared");
+    assert.deepEqual([...pair.getSelectedItems()], [unstaged[1], staged[0]]);
+    assert.equal(pair.getActiveListKey(), "staged");
+    assert.equal(pair.selectEditorFile("shared"), pair);
+    const conflict = pair.selectEditorFile("c");
+    assert.equal(conflict.getActiveListKey(), "conflicts");
+    assert.equal(conflict.getHeadItem(), conflicts[0]);
+    assert.equal(conflict.selectEditorFile("b").getHeadItem(), staged[1]);
+    assert.equal(conflict.selectEditorFile("clean").getSelectedCount(), 0);
+  });
+
   it("resolves the update promise through copies made before the promise existed", async () => {
     const original = buildSelection();
 
