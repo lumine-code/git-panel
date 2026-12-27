@@ -2,6 +2,7 @@ import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
 
+import CommitView from "../../lib/views/commit-view.js";
 import RecentCommitsView from "../../lib/views/recent-commits-view.js";
 import { flushViews } from "../helpers/etch.js";
 
@@ -43,6 +44,18 @@ describe("recent commit history interactions", () => {
     });
     globalThis.attachToDOM(view.element);
     await flushViews(async () => {});
+  });
+
+  it("hands keyboard focus to history and back across the commit controls", async () => {
+    const form = Object.create(CommitView.prototype);
+    form.state = { showCoAuthorInput: false };
+    const history = await form.advanceFocusFrom(CommitView.focus.EDITOR);
+    assert.equal(history, RecentCommitsView.firstFocus);
+    assert.equal(await view.retreatFocusFrom(history), CommitView.lastFocus);
+    form.state.showCoAuthorInput = true;
+    const coAuthor = await form.advanceFocusFrom(CommitView.focus.EDITOR);
+    assert.equal(coAuthor, CommitView.focus.COAUTHOR_INPUT);
+    assert.equal(await form.advanceFocusFrom(coAuthor), history);
   });
 
   afterEach(async () => {
