@@ -389,23 +389,35 @@ describe("mounted diff chunk refreshes", () => {
     expectReleasedViewport();
   });
 
+  it("releases a unified viewport without clearing a newer anchor", async () => {
+    await mount([hunk(0, 50), hunk(1, 50)]);
+    const element = editor().getElement();
+    const overlay = refPatchController.get().refView.get().fullWidthHeaders;
+    overlay.preserveViewport(element.getScrollTop(), element.getScrollLeft());
+    const pin = overlay.viewportRestoration.handle;
+    const replacement = element.holdScrollAnchor(element.captureScrollAnchor({ anchorTop: true }));
+    overlay.releaseViewport();
+    assert.equal(pin.isActive(), false);
+    assert.ok(replacement.isActive());
+    replacement.dispose();
+  });
+
   it("lets a wheel gesture replace a refresh viewport before the headers are measured", async () => {
     await mount([hunk(0, 50), hunk(1, 50)]);
     editor().update({ smoothScrolling: false });
     const scrollTop = await scrollTo(90);
     const element = editor().getElement();
-    const component = element.getComponent();
     const overlay = refPatchController.get().refView.get().fullWidthHeaders;
     overlay.preserveViewport(scrollTop, element.getScrollLeft());
-    const pin = overlay.viewportRestoration.anchor;
+    const pin = overlay.viewportRestoration.handle;
+    assert.ok(pin.isActive());
     const wheel = new WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true });
     element.dispatchEvent(wheel);
     assert.equal(wheel.defaultPrevented, true);
     const moved = element.getScrollTop();
     assert.ok(moved > scrollTop);
     assert.equal(overlay.viewportRestoration, null);
-    for (const key of ["pendingScrollAnchor", "settlingScrollAnchor", "pendingReflowScrollAnchor"])
-      assert.notEqual(component[key], pin);
+    assert.equal(pin.isActive(), false);
     await settle((painted) => {
       assert.ok(Math.abs(painted.renderedScrollTop - moved) <= 1);
     });

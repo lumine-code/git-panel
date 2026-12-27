@@ -252,6 +252,28 @@ describe("diff layout viewport anchors", () => {
     );
   });
 
+  it("does not clear another owner's anchor when retiring a layout or patch", async () => {
+    await mount(deepDiff());
+    await scrollTo([252, 0]);
+    await layout("side-by-side");
+    const element = editor(pair().activeSide).getElement();
+    const snapshot = element.captureScrollAnchor({ anchorTop: true });
+    assert.ok(pair().initialScrollAnchor);
+    const newer = element.holdScrollAnchor(snapshot);
+    pair().releaseInitialScrollAnchor();
+    assert.ok(newer.isActive());
+    newer.dispose();
+
+    pair().preservePatchViewport(pair().capturePatchViewport());
+    const previous = pair().patchViewportRestoration.anchors;
+    const replacement = element.holdScrollAnchor(snapshot);
+    assert.equal(pair().restorePatchViewport(), false);
+    assert.ok(replacement.isActive());
+    assert.equal(pair().patchViewportRestoration, null);
+    for (const { handle } of previous) assert.equal(handle.isActive(), false);
+    replacement.dispose();
+  });
+
   it("releases the inherited Before anchor when the After column receives a wheel gesture", async () => {
     await mount(deepDiff());
     await scrollTo([252, 0]);
