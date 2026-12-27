@@ -46,6 +46,89 @@ describe("native patch ownership", () => {
       ];
     });
 
+  function fragmented(version = "before", indices = [100]) {
+    const change = diff();
+    const count = 200;
+    const [hunk] = change.hunks;
+    hunk.oldLineCount = hunk.newLineCount = count * 2;
+    hunk.lines = Array.from({ length: count }, (_, i) => [
+      ` context ${i}`,
+      `-original value ${i}`,
+      `+updated value ${i} ${indices.includes(i) ? version : "before"}`,
+    ]).flat();
+    return own(buildFilePatch([change]));
+  }
+
+  it("preserves matching native layers and maps new descriptors after a local change", (t) => {
+    const prior = fragmented();
+    const next = fragmented("after");
+    const buffer = prior.getBuffer();
+    const cached = next.getBuffer();
+    const anchor = buffer.markRange([
+      [300, 1],
+      [300, 6],
+    ]);
+    const untouched = prior.getDeletionLayer().getMarkers();
+    const expected = ranges(next.getAdditionLayer());
+    const create = t.mock.method(prior.getDeletionLayer(), "markRange");
+    next.adoptBuffer(prior.getPatchBuffer());
+    assert.equal(next.getBuffer(), buffer);
+    assert.ok(cached.isDestroyed());
+    assert.equal(buffer.lineForRow(302), "updated value 100 after");
+    assert.deepEqual(ranges(next.getAdditionLayer()), expected);
+    assert.ok(anchor.isValid());
+    assert.deepEqual(anchor.getRange().serialize(), [
+      [300, 1],
+      [300, 6],
+    ]);
+    assert.equal(create.mock.callCount(), 0);
+    const deletions = next
+      .getHunkAt(0)
+      .getRegions()
+      .filter((region) => region.isDeletion());
+    assert.equal(deletions.length, untouched.length);
+    for (let i = 0; i < deletions.length; i++) assert.equal(deletions[i].getMarker(), untouched[i]);
+  });
+
+  it("replaces a layer if the incoming marker properties differ despite identical text", () => {
+    const prior = fragmented();
+    const next = fragmented();
+    const previous = prior.getDeletionLayer().getMarkers()[3];
+    next.getDeletionLayer().getMarkers()[3].setProperties({ revision: 2 });
+    next.adoptBuffer(prior.getPatchBuffer());
+    const current = next.getDeletionLayer().getMarkers()[3];
+    assert.ok(previous.isDestroyed());
+    assert.equal(current.getProperties().revision, 2);
+    assert.equal(next.getHunkAt(0).getRegions()[10].getMarker(), current);
+  });
+
+  it("clears the patch layers before dispersed edits while retaining editor anchors", () => {
+    const prior = fragmented();
+    const next = fragmented("after", [5, 180]);
+    const buffer = prior.getBuffer();
+    const patchLayer = prior.getDeletionLayer();
+    const anchor = buffer.markRange([
+      [300, 1],
+      [300, 6],
+    ]);
+    let rowsAtEdit;
+    leases.push(
+      buffer.onWillChange(() => {
+        rowsAtEdit = patchLayer.getMarkerCount();
+      }),
+    );
+    next.adoptBuffer(prior.getPatchBuffer());
+    assert.equal(rowsAtEdit, 0);
+    assert.equal(patchLayer.getMarkerCount(), 200);
+    assert.ok(anchor.isValid());
+    assert.deepEqual(anchor.getRange().serialize(), [
+      [300, 1],
+      [300, 6],
+    ]);
+    assert.equal(buffer.lineForRow(17), "updated value 5 after");
+    assert.equal(buffer.lineForRow(542), "updated value 180 after");
+  });
+
   it("releases the construction owner once while a consumer lease keeps a model valid", () => {
     const model = own(buildMultiFilePatch([diff()]));
     const buffer = model.getBuffer();

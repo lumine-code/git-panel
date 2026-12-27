@@ -4,6 +4,7 @@
   "main": "./lib/index",
   "files": [
     "benchmark",
+    "!benchmark/git-patch.test.js",
     "docs",
     "img",
     "keymaps",
