@@ -177,6 +177,45 @@ describe("full-width diff controls", () => {
     }
   }
 
+  it("moves unified headers with text while native scroll notifications are delayed", async (t) => {
+    container.classList.add("item-views");
+    await mount(t, "unified");
+    const [element] = editors();
+    const component = element.getComponent();
+    const port = component.refs.clientContainer;
+    assert.ok(component.nativeScroll);
+    const hunk = records().find(
+      (record) =>
+        record.element.querySelector(".git-panel-HunkHeaderView") &&
+        record.nativeSpacer?.isConnected,
+    );
+    const top = () => hunk.element.getBoundingClientRect().top;
+    const initial = top();
+    const hold = (event) => event.stopImmediatePropagation();
+    port.addEventListener("scrollend", hold, true);
+    port.scrollTop = 2;
+    port.dispatchEvent(new Event("scroll"));
+    port.addEventListener("scroll", hold, true);
+    try {
+      port.scrollTop = 80;
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      assert.equal(element.getScrollTop(), 1);
+      assert.ok(top() < initial - 10);
+      assert.ok(Math.abs(top() - hunk.nativeSpacer.getBoundingClientRect().top) < 1);
+    } finally {
+      port.removeEventListener("scroll", hold, true);
+      port.removeEventListener("scrollend", hold, true);
+    }
+    port.dispatchEvent(new Event("scroll"));
+    port.dispatchEvent(new Event("scrollend"));
+    await paint();
+    assertEdges();
+    element.getModel().update({ nativeScrolling: false });
+    await paint();
+    assertEdges();
+  });
+
   for (const mode of ["unified", "side-by-side"]) {
     it(`renders each ${mode} file and hunk control once over the gutters and keeps reserved heights`, async (t) => {
       await mount(t, mode);

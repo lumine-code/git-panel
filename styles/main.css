@@ -1846,9 +1846,14 @@ pre.git-panel-Message-description {
   position: absolute;
   top: 0;
   left: 0;
-  overflow: hidden;
+  overflow: clip;
   pointer-events: none;
   z-index: 1;
+}
+.git-panel-FullWidthBlockSurface {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100%;
 }
 .git-panel-FullWidthBlock {
   position: absolute;
