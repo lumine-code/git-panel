@@ -436,6 +436,39 @@ describe("side-by-side patch projection", () => {
     }
   });
 
+  it("joins short rows in blocks without copying long rows into document strings", (t) => {
+    const before = "A".repeat(32768) + "👋🏽";
+    const after = "B".repeat(65536) + "🧩";
+    const surrounding = Array.from({ length: 2048 }, (_, row) =>
+      row % 13 ? "context " + row + " ą" : "",
+    );
+    const patch = build(
+      [
+        diff("mixed.txt", [
+          hunk([
+            ...surrounding.map(context),
+            deleted(before),
+            added(after),
+            context("last"),
+            context(""),
+          ]),
+        ]),
+      ],
+      { largeDiffThreshold: Infinity },
+    );
+    const buffer = patch.getBuffer();
+    const snapshot = t.mock.method(buffer, "getTextSnapshotInRange");
+    const line = buffer.lineForRow.bind(buffer);
+    t.mock.method(buffer, "lineForRow", (row) => {
+      assert.ok(buffer.lineLengthForRow(row) < 32768);
+      return line(row);
+    });
+    const output = buildSideBySidePatch(patch);
+    assert.equal(output.oldText, [...surrounding, before, "last", ""].join("\n"));
+    assert.equal(output.newText, [...surrounding, after, "last", ""].join("\n"));
+    assert.ok(snapshot.mock.callCount() < 10);
+  });
+
   it("projects a large replacement without variadic argument limits", () => {
     const count = 100000;
     const lines = [];

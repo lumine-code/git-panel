@@ -2,6 +2,7 @@ import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
 
 import { isCloseTo } from "../helpers/is-close-to.js";
+import { projected } from "../helpers/projected.js";
 
 import fs from "fs";
 import os from "os";
@@ -263,25 +264,26 @@ describe("diff refreshes while the repository cache invalidates an in-flight pat
     assert.equal(editor.isSoftWrapped(), wrapped);
     if (!wrapped) assert.ok(left > 0);
     assert.equal(item.element.querySelectorAll(".git-panel-HunkHeaderView").length, 3);
+    const changedLines = (model) =>
+      ["added", "deleted"].flatMap((kind) =>
+        projected(model, "line", `git-panel-FilePatchView-line--${kind}`).map(
+          ({ marker }) => marker,
+        ),
+      );
     const originals = nativeEditors().map((model) => {
       const element = model.getElement();
-      const firstChangedDecoration = model
-        .getDecorations({ type: "line" })
-        .find((decoration) =>
-          /git-panel-FilePatchView-line--(?:added|deleted)/.test(decoration.getProperties().class),
-        );
       return {
         model,
         element,
         component: element.getComponent(),
         buffer: model.getBuffer(),
-        marker: pair ? firstChangedDecoration?.getMarker() : null,
+        marker: pair ? changedLines(model)[0] : null,
       };
     });
     if (pair) {
       assert.equal(originals.length, 2);
       assert.equal(
-        originals.every((entry) => entry.marker !== null),
+        originals.every((entry) => entry.marker && !entry.marker.isDestroyed()),
         true,
       );
       assert.ok(isCloseTo(originals[0].element.getScrollTop(), top, 0));
@@ -398,10 +400,8 @@ describe("diff refreshes while the repository cache invalidates an in-flight pat
       assert.ok(isCloseTo(current.getElement().getScrollLeft(), left, 0));
       assert.equal(current.isSoftWrapped(), wrapped);
       if (before.marker) {
-        const markers = current
-          .getDecorations({ type: "line" })
-          .map((decoration) => decoration.getMarker());
-        assert.ok(markers.includes(before.marker));
+        assert.equal(before.marker.isDestroyed(), false);
+        assert.ok(changedLines(current).includes(before.marker));
       }
       assert.equal(
         frames.every((paint) => paint.editors[index] === before.model),

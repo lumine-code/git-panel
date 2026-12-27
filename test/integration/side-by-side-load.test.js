@@ -6,6 +6,7 @@ import { Disposable, Emitter } from "lumine";
 import MultiFilePatchView from "../../lib/views/multi-file-patch-view.js";
 import Marker from "../../lib/lumine/marker.js";
 import { buildMultiFilePatch } from "../../lib/models/patch/index.js";
+import { projected } from "../helpers/projected.js";
 import { flushViews } from "../helpers/etch.js";
 
 function diff(name, count = 1) {
@@ -140,6 +141,9 @@ describe("loading initially collapsed side-by-side files", () => {
   }
 
   it("projects fragmented line and word decorations without mounting a component per marker", async (t) => {
+    const iconSetting = "git-panel.showDiffIconGutter";
+    lumine.config.set(iconSetting, true, { local: true });
+    t.after(() => lumine.config.unset(iconSetting, { local: true }));
     const change = diff("fragmented.txt");
     const count = 80;
     const [hunk] = change.hunks;
@@ -153,25 +157,44 @@ describe("loading initially collapsed side-by-side files", () => {
     const patch = await mount(build([change], { largeDiffThreshold: 3 * count }));
     assert.ok(components.mock.callCount() < count);
     const mounted = [];
+    const decorations = new Set();
     for (const side of ["old", "new"]) {
       const editor = pair().editors[side].get();
       const kind = side === "old" ? "deleted" : "added";
-      const lines = editor.getLineDecorations({ class: `git-panel-FilePatchView-line--${kind}` });
+      const lines = projected(editor, "line", `git-panel-FilePatchView-line--${kind}`);
       assert.equal(lines.length, count);
       assert.deepEqual(
-        lines.map((line) => line.getMarker().getBufferRange().start.row),
+        lines.map(({ marker }) => marker.getBufferRange().start.row),
         Array.from({ length: count }, (_, index) => 2 * index + 1),
       );
-      const words = editor.getHighlightDecorations({
-        class: `git-panel-FilePatchView-word--${kind}`,
-      });
+      const words = projected(editor, "highlight", `git-panel-FilePatchView-word--${kind}`);
       const layer = side === "old" ? patch.getWordDeletionLayer() : patch.getWordAdditionLayer();
       assert.equal(words.length, layer.getMarkerCount());
+      const lineLayers = new Set(lines.map(({ marker }) => marker.layer));
+      assert.equal(lineLayers.size, 1);
+      const wordLayers = new Set(words.map(({ marker }) => marker.layer));
+      assert.equal(wordLayers.size, Number(words.length > 0));
+      for (const displayed of [...lineLayers, ...wordLayers]) {
+        const shared = editor.decorationManager.layerDecorationsByMarkerLayer.get(displayed);
+        assert.equal(shared.size, lineLayers.has(displayed) ? 3 : 1);
+        for (const decoration of shared) decorations.add(decoration);
+      }
+      const gutters = projected(editor, "line-number", `git-panel-FilePatchView-line--${kind}`);
+      for (const name of [`${side}-line-numbers`, "diff-icons"]) {
+        const ids = gutters
+          .filter(({ properties }) => properties.gutterName === name)
+          .map(({ marker }) => marker.id);
+        assert.deepEqual(
+          ids,
+          lines.map(({ marker }) => marker.id),
+        );
+      }
       mounted.push(...lines, ...words);
     }
     await flushViews(() => view.changePatchRenderStatus(patch.getFilePatches()[0], false));
     await paint();
-    assert.ok(mounted.every((decoration) => decoration.isDestroyed()));
+    assert.ok(mounted.every(({ marker }) => marker.isDestroyed()));
+    assert.ok([...decorations].every((decoration) => decoration.isDestroyed()));
   });
 
   it("loads the first large file when a later file already has a hunk header", async () => {

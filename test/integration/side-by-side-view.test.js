@@ -7,6 +7,7 @@ import path from "path";
 import { Disposable, Emitter, Range } from "lumine";
 import MultiFilePatchView from "../../lib/views/multi-file-patch-view.js";
 import { buildMultiFilePatch } from "../../lib/models/patch/index.js";
+import { projected } from "../helpers/projected.js";
 import { flushViews } from "../helpers/etch.js";
 
 function hunk(lines, oldStartLine = 1, newStartLine = oldStartLine) {
@@ -370,11 +371,7 @@ describe("mounted side-by-side diff view", () => {
     const columns = t.mock.method(pair(), "renderSide");
     const anchor = t.mock.method(pair(), "preservePatchViewport");
     const selected = (side) =>
-      editor(side)
-        .getLineDecorations()
-        .filter((decoration) =>
-          decoration.getProperties().class.includes("git-panel-FilePatchView-line--selected"),
-        );
+      projected(editor(side), "line", "git-panel-FilePatchView-line--selected");
     for (const [side, other] of [
       ["old", "new"],
       ["new", "old"],
@@ -388,7 +385,7 @@ describe("mounted side-by-side diff view", () => {
       );
       await settleSelection();
       assert.equal(selected(side).length, 1);
-      assert.equal(selected(side)[0].getMarker().getBufferRange().start.row, 1);
+      assert.equal(selected(side)[0].marker.getBufferRange().start.row, 1);
       assert.equal(selected(other).length, 0);
     }
     assert.equal(columns.mock.callCount(), 0);
@@ -402,18 +399,22 @@ describe("mounted side-by-side diff view", () => {
       ["old", "deleted", "old"],
       ["new", "added", "new"],
     ]) {
-      const highlights = editor(side).getHighlightDecorations({
-        class: `git-panel-FilePatchView-word--${kind}`,
-      });
+      const highlights = projected(
+        editor(side),
+        "highlight",
+        `git-panel-FilePatchView-word--${kind}`,
+      );
       assert.ok(highlights.length > 0);
-      const words = highlights.map((decoration) =>
-        editor(side).getTextInBufferRange(decoration.getMarker().getBufferRange()),
+      const words = highlights.map(({ marker }) =>
+        editor(side).getTextInBufferRange(marker.getBufferRange()),
       );
       assert.ok(words.includes(word));
       assert.equal(
-        editor(side).getHighlightDecorations({
-          class: `git-panel-FilePatchView-word--${kind === "added" ? "deleted" : "added"}`,
-        }).length,
+        projected(
+          editor(side),
+          "highlight",
+          `git-panel-FilePatchView-word--${kind === "added" ? "deleted" : "added"}`,
+        ).length,
         0,
       );
     }
@@ -569,24 +570,19 @@ describe("mounted side-by-side diff view", () => {
   it("decorates an empty added final line and its aligned placeholder", async (t) => {
     await mount(t, diff([hunk(["-old", "+new", "+"])]));
     await layout("side-by-side");
-    const addition = editor("new")
-      .getLineDecorations()
-      .find(
-        (decoration) =>
-          decoration.getProperties().class.includes("git-panel-FilePatchView-line--added") &&
-          decoration.getMarker().getBufferRange().intersectsRow(1),
-      );
-    const placeholder = editor("old")
-      .getLineDecorations()
-      .find(
-        (decoration) =>
-          decoration.getProperties().class.includes("git-panel-SideBySidePatchView-placeholder") &&
-          decoration.getMarker().getBufferRange().intersectsRow(1),
-      );
+    const onEmptyLine = ({ marker }) => marker.getBufferRange().intersectsRow(1);
+    const addition = projected(editor("new"), "line", "git-panel-FilePatchView-line--added").find(
+      onEmptyLine,
+    );
+    const placeholder = projected(
+      editor("old"),
+      "line",
+      "git-panel-SideBySidePatchView-placeholder",
+    ).find(onEmptyLine);
     assert.notEqual(addition, undefined);
     assert.notEqual(placeholder, undefined);
-    assert.equal(addition.getProperties().omitEmptyLastRow, false);
-    assert.equal(placeholder.getProperties().omitEmptyLastRow, false);
+    assert.equal(addition.properties.omitEmptyLastRow, false);
+    assert.equal(placeholder.properties.omitEmptyLastRow, false);
   });
 
   it("uses one right scrollbar for both columns and synchronizes scrolling from either editor", async (t) => {

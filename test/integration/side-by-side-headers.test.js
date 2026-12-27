@@ -2,6 +2,7 @@ import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
 
 import { isCloseTo } from "../helpers/is-close-to.js";
+import { projected } from "../helpers/projected.js";
 
 import path from "path";
 import { Disposable, Emitter } from "lumine";
@@ -296,16 +297,9 @@ describe("shared side-by-side diff headers", () => {
     );
     assert.equal(neutralRows.length, 2);
     const paddingFor = (side, row) =>
-      pair.editors[side]
-        .get()
-        .getDecorations()
-        .filter(
-          (decoration) =>
-            decoration
-              .getProperties()
-              .class?.includes("git-panel-SideBySidePatchView-placeholder") &&
-            decoration.getMarker().getBufferRange().intersectsRow(row),
-        );
+      projected(pair.editors[side].get(), null, "git-panel-SideBySidePatchView-placeholder").filter(
+        ({ marker }) => marker.getBufferRange().intersectsRow(row),
+      );
     for (const side of ["old", "new"]) {
       for (const row of neutralRows) assert.equal(paddingFor(side, row).length, 0);
     }
