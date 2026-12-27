@@ -84,6 +84,9 @@ describe("git-panel lazy bootstrap", () => {
       assert.equal(typeof stagingCommands['git-panel:reveal-file'].didDispatch, 'function');
       assert.equal(commands['git-panel:reveal-file'], undefined);
       assert.equal(main.serialize, undefined);
+      const fromPackage = Module.createRequire(${JSON.stringify(path.join(root, "lib/index.js"))});
+      assert.equal(require.cache[fromPackage.resolve('./items/pane-item-host')], undefined);
+      assert.equal(require.cache[fromPackage.resolve('./items/dock-item-location')], undefined);
       assert.equal(commands['git-panel:toggle-commit-preview'].description.length > 0, true);
       lease.dispose();
       commands['git-panel:toggle-commit-preview'].didDispatch();
