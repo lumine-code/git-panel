@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import {
   consumeAutocompleteWatchEditor,
   addAutocompleteEditor,
-} from "../../lib/autocomplete-editors.js";
+} from "../../lib/editor-services.js";
 
 // The commit box is not a pane item, so autocomplete never watches it on its
 // own; this holder hands it over through the `autocomplete.watch-editor`
 // service. Editors and the service arrive in either order, and each side can
 // go away first.
-describe("lib/autocomplete-editors", () => {
+describe("commit editor completion", () => {
   let registrations;
   let serviceDisposable;
 

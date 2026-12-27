@@ -55,10 +55,10 @@ describe("Git Panel independent service edges", () => {
           editors.push(editor);
           if (service === "autocomplete.watch-editor")
             registrations.push(
-              requireCurrent("../../lib/autocomplete-editors").addAutocompleteEditor(editor),
+              requireCurrent("../../lib/editor-services").addAutocompleteEditor(editor),
             );
           else
-            registrations.push(requireCurrent("../../lib/linter-editors").addLinterEditor(editor));
+            registrations.push(requireCurrent("../../lib/editor-services").addLinterEditor(editor));
           assert.ok(expected.api.mock.callCount() > 0);
           assert.equal(expected.api.mock.calls.at(-1)?.arguments[0], editor);
           assert.equal(expected.disposed.mock.callCount(), 0);

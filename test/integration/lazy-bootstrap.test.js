@@ -40,7 +40,7 @@ describe("git-panel lazy bootstrap", () => {
         if(request === 'lumine') return api;
         if(request === './git-package') { runtimeLoads++; return Runtime; }
         if(request === '@lumine-code/etch') return {setScheduler() {}};
-        if(request === './diff-service') return {setDiffService(service) {connected = service;}};
+        if(request === './diff-service') throw new Error('Diff reader loaded before first use');
         return originalLoad.call(this, request, ...args);
       };
       let commands, stagingCommands, registrations = 0;
@@ -84,6 +84,10 @@ describe("git-panel lazy bootstrap", () => {
       assert.equal(typeof stagingCommands['git-panel:reveal-file'].didDispatch, 'function');
       assert.equal(commands['git-panel:reveal-file'], undefined);
       assert.equal(main.serialize, undefined);
+      const diff = main.provideDiff();
+      assert.equal(typeof diff.buildPatch, 'function');
+      assert.equal(typeof diff.buildPatchURI, 'function');
+      assert.equal(main.provideDiff(), diff);
       const fromPackage = Module.createRequire(${JSON.stringify(path.join(root, "lib/index.js"))});
       assert.equal(require.cache[fromPackage.resolve('./items/pane-item-host')], undefined);
       assert.equal(require.cache[fromPackage.resolve('./items/dock-item-location')], undefined);

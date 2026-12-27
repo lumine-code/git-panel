@@ -1,12 +1,12 @@
 import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { consumeLinterEditors, addLinterEditor } from "../../lib/linter-editors.js";
+import { consumeLinterEditors, addLinterEditor } from "../../lib/editor-services.js";
 
 // The commit box is not a pane item, so the linter never discovers it on its
 // own; this holder hands it over through the `linter.editors` service. Editors
 // and the service arrive in either order, and each side can go away first.
-describe("lib/linter-editors", () => {
+describe("commit editor linting", () => {
   let registrations;
   let serviceDisposable;
 
