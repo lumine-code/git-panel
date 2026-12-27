@@ -39,7 +39,7 @@ function fixture(version, sparse = false) {
   };
 }
 
-test("publish alternating changes in an open Git diff", { timeout: 120000 }, async () => {
+test("publish alternating changes in an open Git diff", { timeout: 120000 }, async (t) => {
   const checkout = path.resolve(import.meta.dirname, "..");
   await lumine.packages.activatePackage("language-text");
   if (lumine.packages.isPackageLoaded("git-panel"))
@@ -49,14 +49,14 @@ test("publish alternating changes in an open Git diff", { timeout: 120000 }, asy
   try {
     assert.equal(realpathSync(pack.path), realpathSync(checkout));
     await lumine.packages.activatePackage(pack.name);
-    result = await measure(checkout);
+    result = await measure(checkout, t);
   } finally {
     await lumine.packages.unloadPackage(pack.name);
   }
   console.log("LUMINE_PERF=" + JSON.stringify(result));
 });
 
-async function measure(checkout) {
+async function measure(checkout, t) {
   const Present = require("../lib/models/repository-states/present.js").default;
   const PatchContainer = require("../lib/containers/patch-container.js").default;
   const PatchDocument = require("../lib/models/patch-document.js").default;
@@ -125,12 +125,25 @@ async function measure(checkout) {
     assert.ok(top > 0);
     const metrics = { maxFrameGapMs: 0 };
     const runs = { sparse: [], dense: [] };
+    // Repository construction precedes publication. Measure just the live
+    // editor's text replacement within publication, excluding the new model.
+    const setTextViaDiff = buffer.setTextViaDiff;
+    let diff = 0;
+    const timed = t.mock.method(buffer, "setTextViaDiff", function (...args) {
+      const start = performance.now();
+      try {
+        return setTextViaDiff.apply(this, args);
+      } finally {
+        diff += performance.now() - start;
+      }
+    });
     let version = 0;
     for (let trial = 0; trial < samples; trial++) {
       for (const kind of ["sparse", "dense"]) {
         snapshot = fixture(++version, kind === "sparse");
         const previous = view.lastMultiFilePatch;
         await new Promise((resolve) => requestAnimationFrame(resolve));
+        diff = 0;
         const start = performance.now();
         let last = start,
           frame;
@@ -154,9 +167,10 @@ async function measure(checkout) {
           await updated;
           await new Promise((resolve) => requestAnimationFrame(resolve));
           const elapsed = performance.now() - start;
-          runs[kind].push({ publish, elapsed });
+          runs[kind].push({ model: ready - start, diff, publish, elapsed });
         } finally {
           cancelAnimationFrame(frame);
+          timed.mock.resetCalls();
         }
         assert.equal(editor.getBuffer(), buffer);
         assert.notEqual(view.lastMultiFilePatch, previous);
@@ -174,6 +188,8 @@ async function measure(checkout) {
       }
     }
     for (const [kind, rows] of Object.entries(runs)) {
+      metrics[kind + "ModelMs"] = median(rows.map((sample) => sample.model));
+      metrics[kind + "SetTextViaDiffMs"] = median(rows.map((sample) => sample.diff));
       metrics[kind + "PublishMs"] = median(rows.map((sample) => sample.publish));
       metrics[kind + "FrameMs"] = median(rows.map((sample) => sample.elapsed));
     }
@@ -181,7 +197,12 @@ async function measure(checkout) {
       assert.ok(Number.isFinite(value) && value >= 0);
       metrics[key] = Number(value.toFixed(3));
     }
-    return { scenario: "git-patch", metrics, parameters: { pairs, samples, layout: "unified" } };
+    return {
+      scenario: "git-patch",
+      metrics,
+      parameters: { pairs, samples, layout: "unified" },
+      runs,
+    };
   } finally {
     try {
       anchor?.destroy();
