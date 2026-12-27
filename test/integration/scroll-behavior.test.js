@@ -45,14 +45,14 @@ function buildPatchView(t, selectionMode) {
     selectedRows: new Set([7]),
     selectionMode,
   });
+  const releaseAnchor = t.mock.fn();
   const element = {
-    getComponent: () => component,
+    holdScrollAnchor: t.mock.fn(() => ({ dispose: releaseAnchor })),
     getScrollLeft: t.mock.fn(() => 25),
     getScrollTop: t.mock.fn(() => 125),
     setScrollLeft: t.mock.fn(),
     setScrollTop: t.mock.fn(),
   };
-  const component = { setScrollAnchor: t.mock.fn() };
   const editor = {
     getElement: () => element,
     scrollToBufferPosition: t.mock.fn(),
@@ -65,7 +65,7 @@ function buildPatchView(t, selectionMode) {
   view.refEditor.setter(editor);
   t.mock.method(view, "didChangeSelectedRows", () => {});
 
-  return { callbacks, editor, element, multiFilePatch, view };
+  return { callbacks, editor, element, multiFilePatch, releaseAnchor, view };
 }
 
 describe("scroll behavior", () => {
@@ -227,7 +227,7 @@ describe("scroll behavior", () => {
     });
 
     it("waits for refreshed patch props before synchronizing selected rows", (t) => {
-      const { callbacks, view } = buildPatchView(t, "line");
+      const { callbacks, element, releaseAnchor, view } = buildPatchView(t, "line");
       views.push(view);
       const previousProps = view.props;
       const nextPatch = {
@@ -254,6 +254,7 @@ describe("scroll behavior", () => {
       view.didUpdate(previousProps);
       assert.equal(view.didChangeSelectedRows.mock.callCount(), 0);
       assert.equal(view.nextSelectionMode, "line");
+      assert.equal(element.holdScrollAnchor.mock.callCount(), 0);
 
       view.props = { ...unrelatedProps, multiFilePatch: nextPatch };
       view.didUpdate(unrelatedProps);
@@ -261,6 +262,13 @@ describe("scroll behavior", () => {
       assert.equal(view.didChangeSelectedRows.mock.callCount(), 1);
       assert.equal(view.nextSelectionMode, null);
       assert.equal(view.pendingViewport, null);
+      assert.deepEqual(globalThis.callArgs(element.holdScrollAnchor), [
+        [{ type: "row", bufferPosition: [0, 0], offset: -125 }],
+      ]);
+      assert.equal(releaseAnchor.mock.callCount(), 0);
+      view.fullWidthHeaders.releaseViewport();
+      view.fullWidthHeaders.releaseViewport();
+      assert.equal(releaseAnchor.mock.callCount(), 1);
     });
 
     it("keeps an explicit zone scroll authoritative when jumping to a file", (t) => {
