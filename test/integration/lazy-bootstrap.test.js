@@ -6,9 +6,7 @@ const { spawnSync } = require("node:child_process");
 describe("git-panel lazy bootstrap", () => {
   it("publishes commands and connects services before loading its runtime", () => {
     const root = path.resolve(__dirname, "../..");
-    const eventKit = require.resolve("@lumine-code/event-kit", {
-      paths: [lumine.application.getResourcePath()],
-    });
+    const runtimeApi = path.join(lumine.application.getResourcePath(), "exports", "lumine.js");
     const result = spawnSync(
       process.execPath,
       [
@@ -16,15 +14,17 @@ describe("git-panel lazy bootstrap", () => {
         `
       const assert = require('node:assert/strict');
       const Module = require('node:module');
-      const api = require(${JSON.stringify(eventKit)});
+      const api = require(${JSON.stringify(runtimeApi)});
       let runtimeLoads = 0, activations = 0, invocations = 0, connected = null, retireOnConnect = false;
+      let busySelection;
       class Runtime {
         activate(context) {
           assert.equal(context.entryPointsRegistered, true);
+          busySelection = context.busySelection;
           this.activated = true;
           activations++;
         }
-        consumeBusySignal() { return new api.Disposable(); }
+        scheduleRerender() {}
         consumeGitPanel() { return new api.Disposable(); }
         consumeDiff(service) {
           connected = service;
@@ -92,11 +92,20 @@ describe("git-panel lazy bootstrap", () => {
       assert.equal(require.cache[fromPackage.resolve('./items/pane-item-host')], undefined);
       assert.equal(require.cache[fromPackage.resolve('./items/dock-item-location')], undefined);
       assert.equal(commands['git-panel:toggle-commit-preview'].description.length > 0, true);
-      lease.dispose();
+      const provider = main.busySignal;
+      assert.equal(provider.marker, true);
+      assert.equal(runtimeLoads, 0);
       commands['git-panel:toggle-commit-preview'].didDispatch();
       assert.equal(runtimeLoads, 1);
       assert.equal(activations, 1);
       assert.equal(invocations, 1);
+      assert.equal(busySelection.current, provider);
+      const replace = main.consumeBusySignal({ marker: "new" });
+      assert.equal(busySelection.current.marker, "new");
+      replace.dispose();
+      assert.equal(busySelection.current, provider);
+      lease.dispose();
+      assert.equal(busySelection.current, undefined);
       assert.equal(registrations, 2);
       
       (async () => {

@@ -19,6 +19,29 @@ describe("Git Panel independent service edges", () => {
     for (const editor of editors) editor.destroy();
     await lumine.packages.deactivatePackage("git-panel");
   });
+  it("uses the surviving busy provider while another consumer is retiring", () => {
+    const hub = new lumine.packages.serviceHub.constructor();
+    const previous = {};
+    const latest = {};
+    let observed;
+    try {
+      hub.consume(
+        "busy-signal",
+        "^1",
+        (service) =>
+          new Disposable(() => {
+            if (service === latest) observed = main.busySignal;
+          }),
+      );
+      hub.consume("busy-signal", "^1", main.consumeBusySignal.bind(main));
+      hub.provide("busy-signal", "1.0.0", previous);
+      hub.provide("busy-signal", "1.0.0", latest).dispose();
+      assert.equal(observed, previous);
+    } finally {
+      hub.clear();
+    }
+  });
+
   for (const service of ["autocomplete.watch-editor", "linter.editors", "busy-signal"]) {
     function offer(t) {
       const disposed = t.mock.fn();
