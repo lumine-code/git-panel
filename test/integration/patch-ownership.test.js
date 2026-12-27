@@ -46,9 +46,8 @@ describe("native patch ownership", () => {
       ];
     });
 
-  function fragmented(version = "before", indices = [100]) {
+  function fragmented(version = "before", indices = [100], count = 200) {
     const change = diff();
-    const count = 200;
     const [hunk] = change.hunks;
     hunk.oldLineCount = hunk.newLineCount = count * 2;
     hunk.lines = Array.from({ length: count }, (_, i) => [
@@ -90,12 +89,46 @@ describe("native patch ownership", () => {
     for (let i = 0; i < deletions.length; i++) assert.equal(deletions[i].getMarker(), untouched[i]);
   });
 
-  it("replaces a layer if the incoming marker properties differ despite identical text", () => {
+  for (const count of [63, 64]) {
+    it(`checks the layer size for a local edit in a patch with ${count} regions per side`, () => {
+      const prior = fragmented("before", [24], count);
+      const next = fragmented("after", [24], count);
+      const previous = prior.getDeletionLayer().getMarkers()[24];
+      const expected = ranges(next.getAdditionLayer());
+      next.adoptBuffer(prior.getPatchBuffer());
+      assert.equal(previous.isDestroyed(), count < 64);
+      assert.deepEqual(ranges(next.getAdditionLayer()), expected);
+      assert.equal(next.getBuffer().lineForRow(74), "updated value 24 after");
+      assert.equal(
+        next.getHunkAt(0).getRegions()[73].getMarker(),
+        next.getDeletionLayer().getMarkers()[24],
+      );
+    });
+  }
+
+  it("rebuilds custom-tracked layers before editing a smaller patch", (t) => {
+    const prior = fragmented("before", [24], 64);
+    const next = fragmented("after", [24], 64);
+    const additions = prior.getAdditionLayer();
+    const previous = additions.getMarkers()[24];
+    const track = t.mock.fn((ranges) => ranges);
+    additions.setRangeTracker(track);
+    const expected = ranges(next.getAdditionLayer());
+    next.adoptBuffer(prior.getPatchBuffer());
+    assert.ok(previous.isDestroyed());
+    assert.equal(track.mock.callCount(), 0);
+    assert.equal(additions.getRangeTracker(), track);
+    assert.deepEqual(ranges(additions), expected);
+  });
+
+  it("replaces a layer if the incoming marker properties differ despite identical text", (t) => {
     const prior = fragmented();
     const next = fragmented();
+    const align = t.mock.method(prior.getBuffer(), "setTextViaDiff");
     const previous = prior.getDeletionLayer().getMarkers()[3];
     next.getDeletionLayer().getMarkers()[3].setProperties({ revision: 2 });
     next.adoptBuffer(prior.getPatchBuffer());
+    assert.equal(align.mock.callCount(), 0);
     const current = next.getDeletionLayer().getMarkers()[3];
     assert.ok(previous.isDestroyed());
     assert.equal(current.getProperties().revision, 2);

@@ -33,13 +33,26 @@ test("appends adjacent regions in one edit while retaining each marker's extent"
   t.after(() => subscription.dispose());
   const contents = ["first\n🌍", "second", "", "third", "last"];
   const markers = [];
+  const layer = patch.getLayer("addition");
+  const updates = [];
+  const listener = layer.onDidUpdate(() => updates.push([layer.getMarkerCount(), markers.length]));
+  t.after(() => listener.dispose());
+  const options = Object.freeze({
+    invalidate: "never",
+    callback: (marker) => markers.push(marker),
+  });
   const appender = patch.createInserterAtEnd();
   for (const text of contents) {
-    appender.insertMarked(text, "addition", { callback: (marker) => markers.push(marker) });
+    appender.insertMarked(text, "addition", options);
     appender.insert("\n");
   }
   appender.apply();
   assert.equal(changed.mock.callCount(), 1);
+  assert.deepEqual(updates, [[contents.length, contents.length]]);
+  for (const marker of markers) {
+    assert.equal(marker.getInvalidationStrategy(), "never");
+    assert.equal(Object.hasOwn(marker.getProperties(), "callback"), false);
+  }
   assert.equal(buffer.getText(), contents.join("\n") + "\n");
   assert.deepEqual(
     markers.map((marker) => buffer.getTextInRange(marker.getRange())),
