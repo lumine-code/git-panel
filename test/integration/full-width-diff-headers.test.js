@@ -177,6 +177,39 @@ describe("full-width diff controls", () => {
     }
   }
 
+  it("keeps a native gesture on the editor as a unified header crosses the pointer", async (t) => {
+    container.classList.add("item-views");
+    await mount(t, "unified");
+    const [element] = editors();
+    element.getModel().update({ wheelScrollMultiplier: 0.5 });
+    await paint();
+    const component = element.getComponent();
+    const port = component.refs.clientContainer;
+    const target = records()[0].element;
+    const apply = t.mock.method(component, "applyWheelScroll");
+    const wheel = (deltaY, cancelable = true) => {
+      const event = new WheelEvent("wheel", { bubbles: true, deltaY, cancelable });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    port.scrollTop = 20;
+    port.dispatchEvent(new Event("scroll"));
+    assert.ok(component.nativeScroll.verticalActive);
+    assert.equal(wheel(80, false), false);
+    assert.equal(port.scrollTop, 20);
+    assert.equal(wheel(80), true);
+    assert.equal(port.scrollTop, 100);
+    port.dispatchEvent(new Event("scroll"));
+    assert.equal(element.getScrollTop(), 50);
+    assert.equal(wheel(-80), true);
+    port.dispatchEvent(new Event("scroll"));
+    assert.equal(element.getScrollTop(), 10);
+    assert.equal(apply.mock.callCount(), 0);
+    port.dispatchEvent(new Event("scrollend"));
+    await paint();
+    assertEdges();
+  });
+
   it("moves unified headers with text while native scroll notifications are delayed", async (t) => {
     container.classList.add("item-views");
     await mount(t, "unified");
