@@ -241,7 +241,13 @@ describe("image previews in mounted patch layouts", () => {
       const block = fileBlock(filePatch).element;
       assert.notEqual(block.querySelector(".git-panel-FilePatchView-header"), null);
       assert.equal(block.querySelector(".git-panel-ImagePatchView"), previews()[0]);
+      const captions = block.querySelectorAll(".git-panel-ImagePatchView-caption");
+      assert.deepEqual(
+        Array.from(captions, (node) => node.textContent),
+        ["Old Index · 160 × 260", "160 × 260 · Working Tree New"],
+      );
       if (layout === "side-by-side") {
+        assert.equal(previews()[0].querySelector("button"), null);
         const [oldSide, newSide] = previews()[0].querySelectorAll("figure");
         assert.deepEqual([oldSide.dataset.side, newSide.dataset.side], ["old", "new"]);
         assert.ok(oldSide.textContent.includes("Index"));
@@ -675,6 +681,38 @@ describe("image previews in mounted patch layouts", () => {
     );
     assert.equal(repository.readFileAtEndpoint.mock.callCount(), 2);
     assert.equal(view.props.toggleRows.mock.callCount(), 0);
+  });
+
+  it("shows each complete image from the mirrored unified captions without reloading", async (t) => {
+    repository.readFileAtEndpoint.mock.mockImplementation(async (_filePath, endpoint) =>
+      endpoint.type === "commit" ? imageBytes : shorterImageBytes,
+    );
+    await mount(t, build([imageDiff()]), "unified", {
+      document: PatchDocument.file(workingDirectory, "image.png", "staged"),
+      stagingStatus: "staged",
+    });
+    await loaded();
+    const preview = previews()[0];
+    const [old, current] = preview.querySelectorAll(".git-panel-ImagePatchView-caption");
+    assert.equal(old.textContent, "Old HEAD · 160 × 260");
+    assert.equal(current.textContent, "160 × 90 · Index New");
+    const slider = preview.querySelector('[role="slider"]');
+    const layer = preview.querySelector(".git-panel-ImagePatchView-oldLayer");
+    const initialURLs = urls();
+    for (const [button, position] of [
+      [old.firstElementChild, 100],
+      [current.lastElementChild, 0],
+    ]) {
+      assert.equal(button.tagName, "BUTTON");
+      assert.equal(button.type, "button");
+      await flushViews(() => button.click());
+      assert.equal(slider.getAttribute("aria-valuenow"), String(position));
+      assert.equal(slider.style.left, position + "%");
+      assert.ok(layer.style.clipPath.includes(100 - position + "%"));
+      assert.deepEqual(urls(), initialURLs);
+    }
+    assert.equal(repository.readFileAtEndpoint.mock.callCount(), 2);
+    assert.equal(view.props.toggleFile.mock.callCount(), 0);
   });
 
   it("drags the unified divider directly and retains accessible keyboard controls", async (t) => {

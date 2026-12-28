@@ -2002,21 +2002,52 @@ pre.git-panel-Message-description {
   border-radius: var(--ui-border-radius);
   overflow: hidden;
 }
-.git-panel-ImagePatchView-side figcaption {
+.git-panel-ImagePatchView-side figcaption,
+.git-panel-ImagePatchView-captions {
   display: flex;
-  white-space: nowrap;
-  overflow: hidden;
+  justify-content: space-between;
   align-items: baseline;
   gap: var(--ui-spacing);
   padding: var(--ui-spacing);
   color: var(--text-color-subtle);
   border-bottom: 1px solid var(--base-border-color);
 }
-.git-panel-ImagePatchView-side figcaption strong {
+.git-panel-ImagePatchView:not(.git-panel-ImagePatchView--unified)
+  .git-panel-ImagePatchView-side[data-side="new"]
+  figcaption {
+  justify-content: flex-end;
+}
+.git-panel-ImagePatchView-caption {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+  align-items: baseline;
+}
+.git-panel-ImagePatchView-caption strong,
+.git-panel-ImagePatchView-showVersion {
   color: var(--text-color);
 }
+.git-panel-ImagePatchView-showVersion {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+.git-panel-ImagePatchView-showVersion:hover {
+  text-decoration: underline;
+}
+.git-panel-ImagePatchView-showVersion:focus-visible {
+  outline: 2px solid var(--accent-indicator-color);
+  outline-offset: 2px;
+}
+.git-panel-ImagePatchView-caption > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .git-panel-ImagePatchView-dimensions {
-  margin-left: auto;
+  flex-shrink: 10;
 }
 .git-panel-ImagePatchView-preview,
 .git-panel-ImagePatchView-viewport {
@@ -2054,23 +2085,6 @@ pre.git-panel-Message-description {
 .git-panel-ImagePatchView--unified {
   display: flex;
   flex-direction: column;
-}
-.git-panel-ImagePatchView-captions {
-  display: flex;
-  justify-content: space-between;
-  white-space: nowrap;
-  gap: var(--ui-spacing);
-  padding: var(--ui-spacing);
-  color: var(--text-color-subtle);
-  border-bottom: 1px solid var(--base-border-color);
-}
-.git-panel-ImagePatchView-captions strong {
-  color: var(--text-color);
-}
-.git-panel-ImagePatchView-captions > span,
-.git-panel-ImagePatchView-side figcaption > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .git-panel-ImagePatchView-stage {
   position: relative;
