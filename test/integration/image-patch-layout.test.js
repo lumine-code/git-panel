@@ -246,6 +246,17 @@ describe("image previews in mounted patch layouts", () => {
         Array.from(captions, (node) => node.textContent),
         ["Old Index · 160 × 260", "160 × 260 · Working Tree New"],
       );
+      const [old, index] = captions[0].children;
+      const [, worktree, current] = captions[1].children;
+      const gap = index.getBoundingClientRect().left - old.getBoundingClientRect().right;
+      assert.ok(gap > 0);
+      assert.ok(
+        isCloseTo(
+          current.getBoundingClientRect().left - worktree.getBoundingClientRect().right,
+          gap,
+          1,
+        ),
+      );
       if (layout === "side-by-side") {
         assert.equal(previews()[0].querySelector("button"), null);
         const [oldSide, newSide] = previews()[0].querySelectorAll("figure");
