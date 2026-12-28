@@ -1633,7 +1633,7 @@ pre.git-panel-Message-description {
   font-weight: 400;
   color: var(--text-color-subtle);
 }
-.git-panel-ChangesView-counts span + span::before {
+.git-panel-ChangesView-counts > span:not(:first-child)::before {
   content: "·";
   margin-right: var(--ui-spacing);
 }

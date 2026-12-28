@@ -491,6 +491,9 @@ describe("pending patch pane item reuse", () => {
   });
 
   it("updates the file and side counts on refresh while the selection URI remains stable", async (t) => {
+    stylesheet = lumine.themes.requireStylesheet(
+      path.join(import.meta.dirname, "../..", "styles", "main.css"),
+    );
     const entries = [
       { relPath: "one.txt", stagingStatus: "unstaged" },
       { relPath: "two.txt", stagingStatus: "unstaged" },
@@ -506,6 +509,9 @@ describe("pending patch pane item reuse", () => {
       item.getElement().querySelector(".git-panel-ChangesView-counts").textContent;
     assert.equal(item.getTitle(), "Selected Changes (2)");
     assert.ok(counter().includes("1 Staged"));
+    const counts = item.getElement().querySelector(".git-panel-ChangesView-counts");
+    assert.equal(getComputedStyle(counts.firstElementChild, "::before").content, "none");
+    assert.equal(getComputedStyle(counts.lastElementChild, "::before").content, '"·"');
     const titles = t.mock.fn();
     item.onDidChangeTitle(titles);
     for (const remaining of [entries.slice(0, 2), entries.slice(0, 1), [], entries]) {
