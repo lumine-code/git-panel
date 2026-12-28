@@ -181,6 +181,9 @@ describe("full-width diff controls", () => {
     container.classList.add("item-views");
     await mount(t, "unified");
     const [element] = editors();
+    // Keep the logical offset distinct from the native scroll position.
+    element.getModel().update({ wheelScrollMultiplier: 0.5 });
+    await paint();
     const component = element.getComponent();
     const port = component.refs.clientContainer;
     assert.ok(component.nativeScroll);
