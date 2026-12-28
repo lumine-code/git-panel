@@ -152,7 +152,12 @@ describe("Patch measurement across presentation windows", () => {
     );
   });
 
-  it("rebinds image preview sizing to the destination document", async (t) => {
+  it("fits the image to the destination document after transfer", async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200;
+    canvas.height = 600;
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve));
+    const png = Buffer.from(await blob.arrayBuffer());
     patch = buildMultiFilePatch([
       {
         oldPath: "image.png",
@@ -167,17 +172,20 @@ describe("Patch measurement across presentation windows", () => {
     view = new ImagePatchView({
       filePatch: patch.getFilePatches()[0],
       document: { kind: "file", stagingStatus: "unstaged" },
-      repository: { readFileAtEndpoint: async () => null },
+      repository: { readFileAtEndpoint: async () => png },
     });
     const item = { element: view.element, getTitle: () => "Image patch" };
     await lumine.workspace.open(item);
-    await flushViews(() => {});
-    const observer = view.resizeObserver;
-    const disconnect = t.mock.method(observer, "disconnect");
+    await flushViews(() => view.loading);
+    const stage = view.element.querySelector(".git-panel-ImagePatchView-stage");
     await lumine.workspace.movePaneItem(item, {
       targetPane: extra.getEditorContainer().getActivePane(),
     });
-    assert.ok(disconnect.mock.callCount() > 0);
-    assert.equal(view.resizeObserver instanceof extra.getDOMWindow().ResizeObserver, true);
+    assert.equal(stage.ownerDocument, extra.getDOMWindow().document);
+    const viewport = stage.parentElement;
+    viewport.style.cssText = "flex: none; width: 240px; height: 200px; padding: 0;";
+    assert.equal(stage.getBoundingClientRect().height, 120);
+    viewport.style.height = "80px";
+    assert.equal(stage.getBoundingClientRect().width, 160);
   });
 });

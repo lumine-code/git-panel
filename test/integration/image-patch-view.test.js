@@ -1,5 +1,6 @@
 import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
+import path from "node:path";
 
 import { isCloseTo } from "../helpers/is-close-to.js";
 
@@ -72,7 +73,11 @@ describe("old and new image previews", () => {
       .map(([name, endpoint]) => [name, endpoint]);
   }
 
-  it("fits image heights in the same resize delivery as the preview width", async () => {
+  it("fits image heights in the same resize delivery as the preview width", async (t) => {
+    const stylesheet = lumine.themes.requireStylesheet(
+      path.join(import.meta.dirname, "../..", "styles", "main.css"),
+    );
+    t.after(() => stylesheet.dispose());
     const canvas = document.createElement("canvas");
     canvas.width = 1200;
     canvas.height = 300;
@@ -80,6 +85,7 @@ describe("old and new image previews", () => {
     const mockResult = Buffer.from(await blob.arrayBuffer());
     repository.readFileAtEndpoint.mock.mockImplementation(async () => mockResult);
     await mount();
+    view.element.style.height = "400px";
     const image = view.element.querySelector("img");
     const previews = view.element.querySelectorAll(".git-panel-ImagePatchView-preview");
     for (const width of [400, 200, 400]) {
@@ -87,14 +93,14 @@ describe("old and new image previews", () => {
       const height = await new Promise((resolve) => {
         const observer = new ResizeObserver(() => {
           observer.disconnect();
-          resolve(image.style.height);
+          resolve(image.getBoundingClientRect().height);
         });
         observer.observe(view.element);
         for (const preview of previews)
           preview.style.cssText = `width:${width}px; padding:0; border:0;`;
         view.element.style.width = 2 * width + "px";
       });
-      assert.ok(isCloseTo(parseFloat(height), width / 4, 1));
+      assert.ok(isCloseTo(height, width / 4, 1));
     }
   });
 
@@ -193,6 +199,34 @@ describe("old and new image previews", () => {
       Array.from(view.urls).some((url) => previousURLs.includes(url)),
       false,
     );
+  });
+
+  it("discards a partly decoded refresh without revoking the visible pair", async () => {
+    await mount();
+    const visible = Array.from(view.urls);
+    const pending = Promise.withResolvers();
+    repository.readFileAtEndpoint.mock.mockImplementation((_name, endpoint) =>
+      endpoint.type === "index" ? Promise.resolve(png) : pending.promise,
+    );
+    await flushViews(() => view.update({ ...view.props, filePatch: file() }));
+    const retired = view.loading;
+    const temporary = Array.from(view.urls).find((url) => !visible.includes(url));
+    assert.ok(temporary);
+    assert.equal(revokeURL.mock.callCount(), 0);
+
+    const latest = Promise.withResolvers();
+    repository.readFileAtEndpoint.mock.mockImplementation(() => latest.promise);
+    await flushViews(() => view.update({ ...view.props, filePatch: file() }));
+    globalThis.assertCalledWith(revokeURL, temporary);
+    pending.resolve(png);
+    await retired;
+    assert.deepEqual(Array.from(view.urls), visible);
+    assert.equal(revokeURL.mock.callCount(), 1);
+    latest.resolve(png);
+    await flushViews(() => view.loading);
+    for (const url of visible) globalThis.assertCalledWith(revokeURL, url);
+    assert.equal(view.urls.size, 2);
+    assert.equal(revokeURL.mock.callCount(), 3);
   });
 
   it("ignores late reads after a document and repository replacement", async (t) => {

@@ -1925,6 +1925,7 @@ pre.git-panel-Message-description {
 .git-panel-SideBySidePatchView-sharedHeaders {
   position: absolute;
   top: 0;
+  bottom: 0;
   left: 0;
   overflow: hidden;
   pointer-events: none;
@@ -1966,15 +1967,31 @@ pre.git-panel-Message-description {
   color: var(--text-color);
   background-color: var(--base-background-color);
 }
+/* Both header overlays match the editor viewport. Reserve its height before
+   Git returns any bytes, including in the native block spacers. */
+.git-panel-FilePatchView-controlBlock:has(.git-panel-ImagePatchView) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: min-content;
+}
 .git-panel-ImagePatchView {
+  flex: 1;
+  min-height: 8em;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--ui-spacing);
   margin: var(--ui-spacing);
   color: var(--text-color);
   background-color: var(--base-background-color);
 }
-.git-panel-ImagePatchView-side {
+.git-panel-ImagePatchView-side,
+.git-panel-ImagePatchView-comparison {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
   min-width: 0;
   margin: 0;
   border: 1px solid var(--base-border-color);
@@ -1983,7 +2000,8 @@ pre.git-panel-Message-description {
 }
 .git-panel-ImagePatchView-side figcaption {
   display: flex;
-  flex-wrap: wrap;
+  white-space: nowrap;
+  overflow: hidden;
   align-items: baseline;
   gap: var(--ui-spacing);
   padding: var(--ui-spacing);
@@ -1996,12 +2014,18 @@ pre.git-panel-Message-description {
 .git-panel-ImagePatchView-dimensions {
   margin-left: auto;
 }
-.git-panel-ImagePatchView-preview {
+.git-panel-ImagePatchView-preview,
+.git-panel-ImagePatchView-viewport {
+  container-type: size;
+  flex: 1;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 140px;
   padding: var(--ui-spacing);
+  overflow: hidden;
+}
+.git-panel-ImagePatchView-preview {
   background-color: var(--syntax-background-color);
   background-image: conic-gradient(
     color-mix(in srgb, var(--syntax-text-color) 8%, transparent) 25%,
@@ -2014,12 +2038,8 @@ pre.git-panel-Message-description {
 .git-panel-ImagePatchView-preview img {
   display: block;
   max-width: 100%;
-  width: auto;
   height: auto;
   object-fit: contain;
-}
-.git-panel-ImagePatchView-preview--ready {
-  min-height: 0;
 }
 .git-panel-ImagePatchView-preview p {
   margin: 0;
@@ -2028,17 +2048,13 @@ pre.git-panel-Message-description {
   text-align: center;
 }
 .git-panel-ImagePatchView--unified {
-  display: block;
-}
-.git-panel-ImagePatchView-comparison {
-  border: 1px solid var(--base-border-color);
-  border-radius: var(--ui-border-radius);
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 .git-panel-ImagePatchView-captions {
   display: flex;
   justify-content: space-between;
-  flex-wrap: wrap;
+  white-space: nowrap;
   gap: var(--ui-spacing);
   padding: var(--ui-spacing);
   color: var(--text-color-subtle);
@@ -2047,10 +2063,10 @@ pre.git-panel-Message-description {
 .git-panel-ImagePatchView-captions strong {
   color: var(--text-color);
 }
-.git-panel-ImagePatchView-viewport {
-  display: flex;
-  justify-content: center;
-  padding: var(--ui-spacing);
+.git-panel-ImagePatchView-captions > span,
+.git-panel-ImagePatchView-side figcaption > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .git-panel-ImagePatchView-stage {
   position: relative;

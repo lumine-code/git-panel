@@ -11,7 +11,7 @@ import { buildMultiFilePatch } from "../../lib/models/patch/index.js";
 import { COLLAPSED } from "../../lib/models/patch/patch.js";
 import { flushViews } from "../helpers/etch.js";
 
-// A valid 160 × 260 PNG makes intrinsic image sizing exceed the loading placeholder.
+// A 160 × 260 PNG fits without scaling in the default pane.
 const imageBytes = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAKAAAAEECAYAAACvNT9hAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAKqSURBVHhe7dIhAQAgAMAwwlKJmGQATwBuJmauP+baByrjDfCTAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZCUAUkZkJQBSRmQlAFJGZDUBZareAsRKPnKAAAAAElFTkSuQmCC",
   "base64",
@@ -354,8 +354,14 @@ describe("image previews in mounted patch layouts", () => {
       assert.equal(patch.getBuffer().isEmpty(), true);
     });
 
-    it(`remeasures image headers and spacers between text files after decoding in ${layout}`, async (t) => {
+    it(`reserves the image block between text files before either read in ${layout}`, async (t) => {
       const pending = [];
+      const decoded = Promise.withResolvers();
+      const decode = HTMLImageElement.prototype.decode;
+      t.mock.method(HTMLImageElement.prototype, "decode", async function () {
+        await decode.call(this);
+        decoded.resolve();
+      });
       repository.readFileAtEndpoint.mock.mockImplementation(
         () => new Promise((resolve) => pending.push(resolve)),
       );
@@ -367,19 +373,45 @@ describe("image previews in mounted patch layouts", () => {
       ]);
       await mount(t, patch, layout, { surfaceKind: "staged-all" });
       const [, imagePatch] = patch.getFilePatches();
-      const initialHeight = fileBlock(imagePatch).element.getBoundingClientRect().height;
+      const { element, spacers } = fileBlock(imagePatch);
+      const initialHeight = element.getBoundingClientRect().height;
+      const viewport = element.querySelector(
+        ".git-panel-ImagePatchView-viewport, .git-panel-ImagePatchView-preview",
+      );
+      const reserved = viewport.getBoundingClientRect().height;
+      assert.ok(reserved > 360);
+      assert.equal(viewport.getAttribute("aria-busy"), "true");
+      function assertStable() {
+        assert.equal(element.getBoundingClientRect().height, initialHeight);
+        assert.equal(viewport.isConnected, true);
+        assert.equal(viewport.getBoundingClientRect().height, reserved);
+        for (const spacer of spacers) {
+          assert.ok(isCloseTo(parseFloat(spacer.style.height), initialHeight, 0));
+        }
+      }
+      assertStable();
       assert.equal(pending.length, 2);
       assert.equal(previews().length, 1);
       assert.ok(patch.getBuffer().getText().includes("before\nafter"));
 
-      pending.forEach((resolve) => resolve(imageBytes));
+      const first = layout === "unified" ? 0 : 1;
+      pending[first](imageBytes);
+      await decoded.promise;
+      await paint();
+      assertStable();
+      assert.deepEqual(urls(), []);
+
+      pending[1 - first](largeImageBytes);
       await loaded();
-      const { element, spacers } = fileBlock(imagePatch);
-      assert.ok(element.getBoundingClientRect().height > initialHeight + 100);
-      for (const spacer of spacers)
-        assert.ok(
-          isCloseTo(parseFloat(spacer.style.height), element.getBoundingClientRect().height, 0),
-        );
+      assertStable();
+      assert.equal(viewport.getAttribute("aria-busy"), "false");
+      const scales = [];
+      for (const image of element.querySelectorAll("img")) {
+        const height = image.getBoundingClientRect().height;
+        assert.ok(height > 0 && height <= reserved);
+        scales.push(height / image.naturalHeight);
+      }
+      assert.ok(isCloseTo(scales[0], scales[1]));
       assert.equal(view.element.querySelectorAll(".git-panel-HunkHeaderView").length, 2);
       assert.deepEqual(
         view.getNavigationHeaders().map((header) => header.text),
@@ -427,9 +459,27 @@ describe("image previews in mounted patch layouts", () => {
       await mount(t, patch, layout);
       await loaded();
       const initialURLs = urls();
+      const originalImages = Array.from(previews()[0].querySelectorAll("img"));
+      const initialHeight = fileBlock(patch.getFilePatches()[0]).element.getBoundingClientRect()
+        .height;
+      const refresh = Promise.withResolvers();
+      repository.readFileAtEndpoint.mock.mockImplementation(() => refresh.promise);
       const snapshot = own(patch.clone());
       await flushViews(() => view.update({ ...view.props, multiFilePatch: snapshot }));
+      await paint();
+      assert.deepEqual(urls(), initialURLs);
+      assert.ok(originalImages.every((image) => image.isConnected));
+      const block = fileBlock(snapshot.getFilePatches()[0]);
+      assert.equal(block.element.getBoundingClientRect().height, initialHeight);
+      refresh.resolve(shorterImageBytes);
+      await globalThis.waitForFrames(
+        () => urls().length === 2 && urls().every((url) => !initialURLs.includes(url)),
+      );
       await loaded();
+      assert.equal(block.element.getBoundingClientRect().height, initialHeight);
+      assert.ok(
+        Array.from(previews()[0].querySelectorAll("img")).every((img) => img.naturalHeight === 90),
+      );
       assert.equal(previews().length, 1);
       assert.equal(repository.readFileAtEndpoint.mock.callCount(), 4);
       const refreshedURLs = urls();
@@ -719,6 +769,9 @@ describe("image previews in mounted patch layouts", () => {
     const originalURLs = urls();
     const snapshot = own(patch.clone());
     await flushViews(() => view.update({ ...view.props, multiFilePatch: snapshot }));
+    await globalThis.waitForFrames(
+      () => urls().length === 2 && urls().every((url) => !originalURLs.includes(url)),
+    );
     await loaded();
     assert.deepEqual(globalThis.callArgs(firstDivider.releasePointerCapture), [[9]]);
     assert.equal(firstDivider.hasPointerCapture(9), false);
