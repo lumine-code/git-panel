@@ -1967,12 +1967,16 @@ pre.git-panel-Message-description {
   color: var(--text-color);
   background-color: var(--base-background-color);
 }
-/* Both header overlays match the editor viewport. Reserve its height before
-   Git returns any bytes, including in the native block spacers. */
+/* Native scrolling stretches the inner surface to the full scroll extent,
+   which includes this block's own spacer. Size against the fixed overlay. */
+.git-panel-FullWidthBlockOverlay,
+.git-panel-SideBySidePatchView-sharedHeaders {
+  container-type: size;
+}
 .git-panel-FilePatchView-controlBlock:has(.git-panel-ImagePatchView) {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  height: 100cqh;
   min-height: min-content;
 }
 .git-panel-ImagePatchView {

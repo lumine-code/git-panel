@@ -544,6 +544,48 @@ describe("image previews in mounted patch layouts", () => {
     assert.deepEqual(reads(), [["new.png", { type: "worktree" }]]);
   });
 
+  it("keeps a staged image and its divider in the pane with native scrolling", async (t) => {
+    container.classList.add("item-views");
+    const patch = build([imageDiff()]);
+    const pending = Promise.withResolvers();
+    repository.readFileAtEndpoint.mock.mockImplementation(() => pending.promise);
+    await mount(t, patch, "unified", {
+      document: PatchDocument.file(workingDirectory, "image.png", "staged"),
+      stagingStatus: "staged",
+    });
+    const editor = view.element.querySelector("lumine-text-editor");
+    editor.getModel().update({ scrollPastEnd: true, wheelScrollMultiplier: 0.5 });
+    await paint();
+    const { element, spacers } = fileBlock(patch.getFilePatches()[0]);
+    const overlay = view.element.querySelector(".git-panel-FullWidthBlockOverlay");
+    const surface = view.element.querySelector(".git-panel-FullWidthBlockSurface");
+    function assertReservation() {
+      assert.ok(editor.getComponent().nativeScroll);
+      const height = overlay.getBoundingClientRect().height;
+      assert.ok(surface.getBoundingClientRect().height > height);
+      assert.equal(element.getBoundingClientRect().height, height);
+      assert.ok(isCloseTo(parseFloat(spacers[0].style.height), height, 0));
+    }
+    assertReservation();
+    pending.resolve(largeImageBytes);
+    await loaded();
+    const stage = element.querySelector(".git-panel-ImagePatchView-stage");
+    const divider = element.querySelector('[role="slider"]');
+    for (const height of [600, 400, 800]) {
+      container.style.height = height + "px";
+      await paint();
+      await paint();
+      assertReservation();
+      const pane = overlay.getBoundingClientRect();
+      for (const node of [stage, divider, ...stage.querySelectorAll("img")]) {
+        const bounds = node.getBoundingClientRect();
+        assert.ok(bounds.width > 0 && bounds.height > height / 2);
+        assert.ok(bounds.bottom <= pane.bottom && bounds.top >= pane.top);
+        assert.ok(bounds.left >= pane.left && bounds.right <= pane.right);
+      }
+    }
+  });
+
   it("fits large unequal unified images to the viewport at one scale capped at their natural size", async (t) => {
     repository.readFileAtEndpoint.mock.mockImplementation(async (_filePath, endpoint) =>
       endpoint.type === "index" ? largeImageBytes : shorterImageBytes,
