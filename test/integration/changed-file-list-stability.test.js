@@ -73,6 +73,27 @@ describe("changed file list stability", () => {
   }
 
   for (const { method, field } of lists.slice(0, 2)) {
+    it(`reuses the order of ${field} until paths or the sorting policy change`, async (t) => {
+      const { repository } = repositoryWithBundle(t);
+      const files = { "a.txt": "modified", "z.txt": "added" };
+      let bundle = { [field]: files };
+      repository.getStatusBundle.mock.mockImplementation(async () => bundle);
+      const reverse = t.mock.fn(async (paths) => paths.toSorted().reverse());
+      const read = () => repository[method](undefined, reverse);
+      const first = await read();
+      assert.equal(first[0].filePath, "z.txt");
+      assert.equal(await read(), first);
+      bundle = { [field]: { "z.txt": "added", "a.txt": "deleted" } };
+      const next = await read();
+      assert.equal(next[0], first[0]);
+      assert.equal(next[1].status, "deleted");
+      assert.equal(reverse.mock.callCount(), 1);
+      bundle = { [field]: { "b.txt": "added", "a.txt": "deleted" } };
+      assert.equal((await read())[0].filePath, "b.txt");
+      assert.equal(reverse.mock.callCount(), 2);
+      assert.equal((await repository[method]())[0].filePath, "a.txt");
+    });
+
     it(`replaces ${field} when an existing row changes status`, async (t) => {
       const fixture = repositoryWithBundle(t, { [field]: { "file.txt": "modified" } });
       const initial = await fixture.repository[method]();

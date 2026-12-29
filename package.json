@@ -80,6 +80,11 @@
     "gemoji": "8.1.0"
   },
   "consumedServices": {
+    "tree-view.sorting": {
+      "versions": {
+        "^1.0.0": "consumeTreeViewSorting"
+      }
+    },
     "tree-view.selection": {
       "versions": {
         "^1.0.0": "consumeTreeViewSelection"

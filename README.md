@@ -168,6 +168,7 @@ Override the package custom properties in your `styles.css` to adjust its accent
 - [`git-panel`](docs/git-panel.md): provided to navigate to the Git tab.
 - `git-center.repository-setup`: consumed to open initialization and cloning from the empty panel.
 - `tree-view.selection`: consumed to reveal staged and unstaged files in the project tree.
+- `tree-view.sorting`: consumed to order Unstaged and Staged separately like an expanded project tree. Without Tree View, each list sorts by full relative path.
 - [`git-panel.diff`](docs/git-panel.diff.md): provided to build patch snapshots and render shared native diff layouts.
 - `navigation.adapter`: provided to outline the current patch's files and hunks in Navigation Panel.
 - `scrollmap.widget`: consumed to mark file and hunk headers on the scrollbar.
