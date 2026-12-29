@@ -704,6 +704,93 @@ describe("mounted side-by-side diff view", () => {
     assert.equal(newElement.getMaxScrollTop(), oldElement.getMaxScrollTop());
   });
 
+  function wheelOver(target) {
+    const event = new WheelEvent("wheel", { deltaY: 10, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  it("lets a nested list or block handle its wheel before either patch column", async (t) => {
+    await mount(t, diff([hunk(["-old", "+new", ...Array(80).fill(" context")])]));
+    await layout("side-by-side");
+    const columns = ["old", "new"].map((side) => editor(side).getElement());
+    const ports = columns.map(() => {
+      const port = document.createElement("div");
+      port.style.cssText = "width: 120px; height: 32px; overflow: auto";
+      const child = document.createElement("div");
+      child.style.height = "160px";
+      port.append(child);
+      return port;
+    });
+    const [list, block] = ports;
+    columns[0].getComponent().refs.scrollContainer.append(list);
+    list.dataset.scrollWheel = "";
+    const controller = lumine.scrollbars.attach(list);
+    const marker = editor("new").markBufferPosition([1, 0]);
+    const decoration = editor("new").decorateMarker(marker, {
+      type: "block",
+      position: "after",
+      item: block,
+    });
+    block.addEventListener("wheel", (event) => {
+      block.scrollTop += event.deltaY;
+      event.preventDefault();
+    });
+    try {
+      await renderEditors();
+      const initial = columns.map((column) => column.getScrollTop());
+      const release = t.mock.method(pair(), "releaseInitialScrollAnchor");
+      const viewport = t.mock.method(pair(), "releasePatchViewport");
+      for (const port of ports) {
+        assert.ok(port.isConnected && port.scrollHeight > port.clientHeight);
+        assert.ok(wheelOver(port.firstElementChild).defaultPrevented);
+        assert.equal(release.mock.callCount(), 0);
+        assert.equal(viewport.mock.callCount(), 0);
+        assert.ok(columns.every((column) => !column.getComponent().scrollAnimator.isAnimating()));
+        if (port === list) await controller.wheelBinding.finished;
+        assert.ok(port.scrollTop > 0);
+        assert.deepEqual(
+          columns.map((column) => column.getScrollTop()),
+          initial,
+        );
+      }
+    } finally {
+      controller.dispose();
+      list.remove();
+      decoration.destroy();
+      marker.destroy();
+    }
+  });
+
+  it("scrolls both columns over text, gutters and unclaimed shared headers", async (t) => {
+    await mount(t, diff([hunk(["-old", "+new", ...Array(80).fill(" context")])]));
+    await layout("side-by-side");
+    for (const side of ["old", "new"]) editor(side).update({ smoothScrolling: false });
+    await renderEditors();
+    const columns = ["old", "new"].map((side) => editor(side).getElement());
+    const release = t.mock.method(pair(), "releaseInitialScrollAnchor");
+    for (const column of columns) {
+      for (const selector of [".line[data-screen-row] span", ".gutter .line-number"]) {
+        const before = column.getScrollTop();
+        const target = column.querySelector(selector);
+        assert.ok(target, selector);
+        assert.ok(wheelOver(target).defaultPrevented);
+        assert.ok(column.getScrollTop() > before);
+        assert.equal(columns[0].getScrollTop(), columns[1].getScrollTop());
+      }
+    }
+    const header = pair().refs.sharedHeaders.firstElementChild;
+    const before = columns[0].getScrollTop();
+    header.addEventListener("wheel", (event) => event.preventDefault(), { once: true });
+    assert.ok(wheelOver(header).defaultPrevented);
+    assert.equal(columns[0].getScrollTop(), before);
+    assert.equal(release.mock.callCount(), 4);
+    assert.ok(wheelOver(header).defaultPrevented);
+    assert.ok(columns[0].getScrollTop() > before);
+    assert.equal(columns[0].getScrollTop(), columns[1].getScrollTop());
+    assert.equal(release.mock.callCount(), 5);
+  });
+
   it("paints both columns in each smooth wheel frame when gestures reverse and cross the divider", async (t) => {
     const unchanged = Array.from(
       { length: 300 },
