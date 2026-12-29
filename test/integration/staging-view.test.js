@@ -123,6 +123,19 @@ describe("native staging list updates", () => {
     assert.deepEqual(view.getSelectedItemFilePaths(), [changes[0].filePath]);
   });
 
+  it("reveals the existing last selection on End after scrolling back to the start", async () => {
+    const changes = await createView(1001);
+    const list = view.listRefs.get("unstaged").get();
+    await flushViews(() => lumine.commands.dispatch(list, "core:move-to-bottom"));
+    list.scrollTop = 0;
+    list.dispatchEvent(new Event("scroll"));
+    assert.equal(list.querySelector(".is-selected"), null);
+    await flushViews(() => lumine.commands.dispatch(list, "core:move-to-bottom"));
+    assert.equal(view.state.selection.getHeadItem(), changes.at(-1));
+    assert.ok(list.scrollTop > 0);
+    assert.ok(list.querySelector(".is-selected"));
+  });
+
   it("reveals the newly selected row when crossing the former page boundary in either direction", async () => {
     const changes = await createView(2000);
     const list = view.listRefs.get("unstaged").get();

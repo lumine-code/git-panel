@@ -11,6 +11,30 @@ describe("changed-file selection across list refreshes", () => {
   const rows = (...names) => names.map((name) => ({ filePath: `${name}.txt` }));
   const selectedPaths = (selection) => Array.from(selection.getSelectedItems(), idForItem).sort();
 
+  it("uses known positions for keyboard navigation across long lists and conflict boundaries", (t) => {
+    const files = Array.from({ length: 30000 }, (_, i) => ({ filePath: "file-" + i }));
+    const conflicts = rows("conflict");
+    const selection = new CompositeListSelection({
+      listsByKey: [
+        ["unstaged", files],
+        ["staged", []],
+        ["conflicts", conflicts],
+      ],
+    });
+    const scan = t.mock.fn(Array.prototype.indexOf);
+    selection.rows.changes.indexOf = scan;
+    const last = selection.selectLastItem();
+    assert.equal(last.getHeadItem(), files.at(-1));
+    const extended = last.selectPreviousItem(true);
+    assert.equal(extended.getHeadItem(), files.at(-2));
+    assert.equal(extended.getSelectedCount(), 2);
+    const conflict = last.selectNextItem();
+    assert.equal(conflict.getHeadItem(), conflicts[0]);
+    assert.equal(conflict.selectPreviousItem().getHeadItem(), files.at(-1));
+    assert.equal(last.selectFirstItem().getHeadItem(), files[0]);
+    assert.equal(scan.mock.callCount(), 0);
+  });
+
   it("retains a reversed range and its Shift anchor when refreshed rows replace the originals", () => {
     const original = rows("a", "b", "c", "d", "e");
     const selection = new ListSelection({ items: original })

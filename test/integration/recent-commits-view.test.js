@@ -250,6 +250,20 @@ describe("recent commit history interactions", () => {
     assert.ok(messageFor("first"));
   });
 
+  it("returns to the selected first commit on Home after manually scrolling elsewhere", async () => {
+    view.element.style.cssText = "width:400px;height:120px;overflow:auto";
+    const history = Array.from({ length: 1000 }, (_, i) => makeCommit(String(i)));
+    await flushViews(() =>
+      view.update({ ...view.props, commits: history, selectedCommitSha: "0" }),
+    );
+    view.element.scrollTop = 5000;
+    view.element.dispatchEvent(new Event("scroll"));
+    assert.equal(messageFor("0"), null);
+    await flushViews(() => lumine.commands.dispatch(view.element, "core:move-to-top"));
+    assert.ok(messageFor("0")?.closest("li").classList.contains("is-selected"));
+    assert.ok(view.element.scrollTop < 50);
+  });
+
   it("rebinds replacement data at the same SHA without keeping the old click target", async () => {
     const replacement = { ...makeCommit("third"), getMessageSubject: () => "Updated" };
     const before = messageFor("third");
@@ -271,6 +285,12 @@ describe("recent commit history interactions", () => {
       await flushViews(() =>
         view.update({ ...view.props, hasMoreCommits: true, loadMoreCommits: loadMore }),
       );
+    });
+
+    it("does not mistake a hidden scrollport for the end of history", async () => {
+      view.element.style.display = "none";
+      await view.loadMoreCommitsAtScrollEnd({ currentTarget: view.element });
+      assert.equal(loadMore.mock.callCount(), 0);
     });
 
     it("releases a declined request so a later scroll can retry unchanged history", async () => {
