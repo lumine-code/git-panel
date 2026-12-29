@@ -130,6 +130,25 @@ describe("the commit view controls", () => {
     assert.equal(visibleControls.at(-1), bar.querySelector(".git-panel-CommitView-commit"));
   });
 
+  it("leaves the commit controls untouched while moving within a message line", async () => {
+    messageBuffer.setText("message");
+    await renderCommitView();
+    const editor = container.querySelector("lumine-text-editor").getModel();
+    const label = container.querySelector(".git-panel-CommitView-remaining-characters");
+    const commit = container.querySelector(".git-panel-CommitView-commit");
+    const observer = new MutationObserver(() => {});
+    try {
+      observer.observe(label, { childList: true, attributes: true });
+      observer.observe(commit, { attributes: true, attributeFilter: ["disabled"] });
+      for (let column = 1; column < 6; column++) editor.setCursorBufferPosition([0, column]);
+      assert.equal(observer.takeRecords().length, 0);
+      messageBuffer.append("!");
+      assert.equal(label.textContent, "64");
+    } finally {
+      observer.disconnect();
+    }
+  });
+
   it("shows the hard-wrap control when a message gains a body and hides it when cleared", async () => {
     await renderCommitView();
     const button = container.querySelector(".git-panel-CommitView-hardwrap");
