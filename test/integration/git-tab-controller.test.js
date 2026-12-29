@@ -105,7 +105,7 @@ describe("GitTabController identity editor state", () => {
 
       assert.equal(controller.closeIdentityEditor.mock.callCount(), 0);
       assert.deepEqual(globalThis.callArgs(controller.props.notificationManager.addError), [
-        ["Unable to save Git identity", { detail: "Permission denied", dismissable: true }],
+        ["Unable to save Git identity", { detail: "Permission denied", persistent: true }],
       ]);
 
       controller.props.repository.setConfig.mock.mockImplementation(async () => {});

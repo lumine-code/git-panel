@@ -797,7 +797,7 @@ describe("copying a diff from mounted chunk controls", () => {
         "Unable to copy diff",
         {
           detail: "Clipboard write rejected",
-          dismissable: true,
+          persistent: true,
         },
       ],
     ]);
@@ -826,7 +826,7 @@ describe("copying a diff from mounted chunk controls", () => {
         "Unable to copy diff",
         {
           detail: "Clipboard write rejected",
-          dismissable: true,
+          persistent: true,
         },
       ],
     ]);

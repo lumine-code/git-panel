@@ -86,7 +86,7 @@ describe("shared Git operation outcomes", () => {
             "Git push could not start",
             {
               detail: refusal.message,
-              dismissable: true,
+              persistent: true,
             },
           ],
         ]);

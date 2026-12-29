@@ -165,10 +165,7 @@ describe("GitPackage startup repository selection", () => {
       )(error),
     );
     assert.deepEqual(globalThis.callArgs(packageInstance.notificationManager.addWarning), [
-      [
-        "Unable to refresh the active Git repository.",
-        { detail: error.message, dismissable: true },
-      ],
+      ["Unable to refresh the active Git repository.", { detail: error.message, persistent: true }],
     ]);
     assert.equal(packageInstance.activeContextUpdatePromise, null);
   });

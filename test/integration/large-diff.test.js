@@ -144,7 +144,7 @@ describe("large Git diffs", () => {
           "Unable to display Git diff",
           {
             detail: error.message,
-            dismissable: true,
+            persistent: true,
           },
         ],
       ]);

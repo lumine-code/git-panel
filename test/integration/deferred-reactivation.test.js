@@ -187,7 +187,7 @@ describe("git-panel reactivation", () => {
         "Unable to load the Git tab.",
         {
           detail: "Git renderer failed",
-          dismissable: true,
+          persistent: true,
         },
       ],
     ]);
