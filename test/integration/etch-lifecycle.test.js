@@ -80,6 +80,36 @@ describe("git-panel native Etch lifecycle", () => {
     assert.equal(counter.element.textContent, "500");
   });
 
+  it("skips equal props in pure views while preserving children, state and queued callbacks", async (t) => {
+    const { PureView } = require("../../lib/etch/view");
+    const completed = t.mock.fn();
+    let renders = 0;
+    class Label extends PureView {
+      static defaultProps = { prefix: "A" };
+      render() {
+        renders++;
+        return h("div", null, this.props.prefix, this.state.value, this.props.children);
+      }
+    }
+    const view = own(new Label().initialize());
+    await view.update({ prefix: "A" }, []);
+    assert.equal(renders, 1);
+    const pending = view.updateState({ value: "B" }, completed);
+    await view.update({});
+    assert.equal(completed.mock.callCount(), 1);
+    await pending;
+    assert.equal(view.element.textContent, "AB");
+    await view.update({}, ["C"]);
+    assert.equal(view.element.textContent, "ABC");
+    await view.update({ prefix: "D" });
+    assert.equal(view.element.textContent, "DB");
+    await view.update({});
+    assert.equal(view.element.textContent, "AB");
+    const before = renders;
+    await view.invalidate();
+    assert.equal(renders, before + 1);
+  });
+
   it("discards queued writes, reads and callbacks and destroys children once", async (t) => {
     let child,
       childDestructions = 0,

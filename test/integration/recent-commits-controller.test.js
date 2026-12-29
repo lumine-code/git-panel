@@ -35,6 +35,26 @@ describe("recent commit selection and preview opening", () => {
 
   afterEach(() => controller.destroy());
 
+  it("navigates and opens a deep selection without scanning the loaded history", async (t) => {
+    const history = Array.from({ length: 5000 }, (_, i) => ({ getSha: () => String(i) }));
+    const read = t.mock.method(history[2000], "getSha");
+    await controller.update({ ...controller.props, commits: history });
+    await controller.selectCommit("4200");
+    read.mock.resetCalls();
+    await controller.selectNextCommit();
+    assert.equal(controller.state.selectedCommitSha, "4201");
+    await controller.selectPreviousCommit();
+    assert.equal(controller.getSelectedCommitIndex(), 4200);
+    await controller.openCommit({ sha: "4200", preserveFocus: false });
+    assert.equal(workspace.open.mock.callCount(), 1);
+    assert.equal(read.mock.callCount(), 0);
+
+    await controller.update({ ...controller.props, commits: history.slice(1) });
+    assert.equal(controller.getSelectedCommitIndex(), 4199);
+    await controller.update({ ...controller.props, commits: history.slice(0, 100) });
+    assert.equal(controller.getSelectedCommitIndex(), -1);
+  });
+
   it("selects the clicked commit before its pending preview finishes opening", async () => {
     const opening = Promise.withResolvers();
     const mockResult = opening.promise;

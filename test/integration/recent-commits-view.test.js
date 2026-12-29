@@ -4,7 +4,7 @@ import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import CommitView from "../../lib/views/commit-view.js";
-import RecentCommitsView from "../../lib/views/recent-commits-view.js";
+import RecentCommitsView, { RecentCommitView } from "../../lib/views/recent-commits-view.js";
 import { flushViews } from "../helpers/etch.js";
 
 function makeCommit(sha) {
@@ -195,6 +195,33 @@ describe("recent commit history interactions", () => {
     assert.deepEqual(globalThis.callArgs(selectCommit), [["third"]]);
     assert.equal(document.activeElement, view.element);
     assert.equal(openCommit.mock.callCount(), 0);
+  });
+
+  it("moves only the selection without registering commands or rerendering commit details", async (t) => {
+    const commands = {
+      add: t.mock.fn((...args) => lumine.commands.add(...args)),
+      invalidateAvailability: t.mock.fn(),
+    };
+    await flushViews(() => view.update({ ...view.props, commands }));
+    commands.add.mock.resetCalls();
+    const render = t.mock.method(RecentCommitView.prototype, "render");
+    await flushViews(() => selectCommit("first"));
+    const selected = () => view.element.querySelector(".is-selected")?.dataset.commitSha;
+    assert.equal(selected(), "first");
+    assert.equal(messageFor("second").closest("li").classList.contains("is-selected"), false);
+    assert.equal(render.mock.callCount(), 0);
+    assert.equal(commands.add.mock.callCount(), 0);
+    assert.ok(commands.invalidateAvailability.mock.callCount() > 0);
+    await flushViews(() =>
+      view.update({ ...view.props, commits: [makeCommit("new"), ...commits] }),
+    );
+    assert.equal(selected(), "first");
+    assert.equal(messageFor("first").closest("li").classList.contains("most-recent"), false);
+    await flushViews(() => view.update({ ...view.props, commands: null }));
+    assert.equal(lumine.commands.canDispatch(view.element, "git-panel:copy-commit-sha"), false);
+    await flushViews(() => view.update({ ...view.props, commands, selectedCommitSha: "third" }));
+    lumine.commands.dispatch(view.element, "git-panel:copy-commit-sha");
+    assert.deepEqual(globalThis.callArgs(clipboard.write), [["third"]]);
   });
 
   it("keeps Undo mouse interactions separate from row selection and opening", () => {

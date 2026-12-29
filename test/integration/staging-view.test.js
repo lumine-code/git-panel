@@ -136,6 +136,89 @@ describe("native staging list updates", () => {
     assert.ok(list.querySelector(".is-selected"));
   });
 
+  it("keeps a manually scrolled window through visible and hidden status insertions", async (t) => {
+    const style = document.createElement("style");
+    style.textContent =
+      ".git-panel-StagingView-unstaged > .git-panel-FilePatchListView-item {box-sizing:border-box;height:26px}";
+    document.head.append(style);
+    t.after(() => style.remove());
+    const changes = await createView(1001);
+    const list = view.listRefs.get("unstaged").get();
+    list.style.flex = "none";
+    await flushViews(() => view.selectLast());
+    assert.equal(list.clientHeight, 160);
+    list.scrollTop = 320 * 26 + 4;
+    list.dispatchEvent(new Event("scroll"));
+    const anchor = view.listElementsByItem.get(changes[320]);
+    const check = () => {
+      assert.ok(
+        view.listElementsByItem.get(changes[320]) === anchor,
+        "retained first visible file",
+      );
+      assert.ok(
+        Math.abs(anchor.getBoundingClientRect().top - list.getBoundingClientRect().top + 4) <= 1,
+        "first visible file retained its offset",
+      );
+      assert.deepEqual(view.getSelectedItemFilePaths(), [changes.at(-1).filePath]);
+    };
+    check();
+    for (const hidden of [false, true]) {
+      if (hidden) list.style.display = "none";
+      const unstagedChanges = [
+        { filePath: `prefix-${hidden}.txt`, status: "added" },
+        ...view.props.unstagedChanges,
+      ];
+      await flushViews(() => view.update({ ...view.props, unstagedChanges }));
+      if (hidden) {
+        list.style.display = "";
+        await globalThis.conditionPromise(
+          () => Math.abs(list.scrollTop - (322 * 26 + 4)) <= 1,
+          "restored list",
+        );
+      }
+      check();
+    }
+    await flushViews(() => view.selectLast());
+    assert.ok(list.querySelector(".is-selected"));
+    await flushViews(() =>
+      view.update({ ...view.props, workingDirectoryPath: import.meta.dirname }),
+    );
+    assert.equal(list.scrollTop, 0);
+  });
+
+  it("follows a visible selection across a change in sort order", async () => {
+    const changes = await createView(1000);
+    await flushViews(() => view.selectFirst());
+    const list = view.listRefs.get("unstaged").get();
+    assert.equal(list.scrollTop, 0);
+    await flushViews(() => view.update({ ...view.props, unstagedChanges: changes.toReversed() }));
+    assert.ok(list.scrollTop > 0);
+    assert.ok(list.querySelector(".is-selected").textContent.includes(changes[0].filePath));
+  });
+
+  it("skips unchanged snapshots and rebinds only the affected file on status changes", async (t) => {
+    const commands = { add: t.mock.fn((...args) => lumine.commands.add(...args)) };
+    const changes = await createView(1000, { commands });
+    const list = view.lists.get("unstaged");
+    const props = t.mock.method(list, "propsFor");
+    const render = t.mock.method(view, "render");
+    commands.add.mock.resetCalls();
+    await flushViews(() => view.update({ ...view.props }));
+    assert.equal(render.mock.callCount(), 0);
+    await flushViews(() => view.selectFirst());
+    const unstagedChanges = changes.with(1, { ...changes[1], status: "deleted" });
+    await flushViews(() => view.update({ ...view.props, unstagedChanges }));
+    assert.equal(props.mock.callCount(), 1);
+    assert.ok(props.mock.calls[0].arguments[0] === unstagedChanges[1], "rebound changed row");
+    assert.ok(list.viewport.elementAt(0).classList.contains("is-selected"));
+    assert.equal(commands.add.mock.callCount(), 0);
+    await flushViews(() => view.update({ ...view.props, commands: null }));
+    assert.equal(lumine.commands.canDispatch(list.element, "git-panel:show-diff-view"), false);
+    await flushViews(() => view.update({ ...view.props, commands }));
+    assert.ok(commands.add.mock.callCount() > 0);
+    assert.equal(lumine.commands.canDispatch(list.element, "git-panel:show-diff-view"), true);
+  });
+
   it("reveals the newly selected row when crossing the former page boundary in either direction", async () => {
     const changes = await createView(2000);
     const list = view.listRefs.get("unstaged").get();
