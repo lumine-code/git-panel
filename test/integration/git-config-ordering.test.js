@@ -122,7 +122,7 @@ describe("Git configuration operation ordering", () => {
     core.getConfigValueAsync.mock.mockImplementation(
       async (key) =>
         ({
-          "commit.template": __filename,
+          "commit.template": import.meta.filename,
           "core.commentChar": "#",
           "commit.cleanup": "strip",
         })[key],

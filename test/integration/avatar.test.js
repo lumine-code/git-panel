@@ -27,6 +27,8 @@ describe("Git author avatars", () => {
   let views, containers;
 
   beforeEach(() => {
+    // These specs construct the view directly, outside normal package bootstrap.
+    lumine.packages.loadPackage("git-panel");
     views = [];
     containers = [];
   });
@@ -46,6 +48,7 @@ describe("Git author avatars", () => {
   it("decodes the bundled avatar when an author has no image URL", async () => {
     const view = avatar();
     await untilLoaded(view.element, FALLBACK_AVATAR);
+    assert.equal(view.element.src, "lumine://git-panel/img/avatar.svg");
     assert.equal(view.element.getAttribute("alt"), "Author's avatar");
   });
 
