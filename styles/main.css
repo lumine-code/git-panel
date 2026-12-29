@@ -1079,12 +1079,6 @@ lumine-dock.right .git-panel-CommitDetailView-moreText {
   display: none;
 }
 
-/* lumine-text-editor.css */
-.git-panel-LumineTextEditor-container {
-  width: 100%;
-  height: 100%;
-}
-
 /* message.css */
 /* Usage: ---------------------------------------------
 
@@ -2288,9 +2282,9 @@ pre.git-panel-Message-description {
 .git-panel-FilePatchView lumine-text-editor[readonly] .cursors {
   display: none;
 }
-.git-panel-FilePatchView .gutter.old .line-number.git-panel-FilePatchView-line--selected,
-.git-panel-FilePatchView .gutter.new .line-number.git-panel-FilePatchView-line--selected,
-.git-panel-FilePatchView .gutter.icons .line-number.git-panel-FilePatchView-line--selected,
+.git-panel-FilePatchView .gutter.old .git-panel-FilePatchView-line--selected.line-number,
+.git-panel-FilePatchView .gutter.new .git-panel-FilePatchView-line--selected.line-number,
+.git-panel-FilePatchView .gutter.icons .git-panel-FilePatchView-line--selected.line-number,
 .git-panel-FilePatchView
   .gutter[gutter-name="git-panel-comment-icon"]
   .git-panel-editorCommentGutterIcon.git-panel-FilePatchView-line--selected {
@@ -2299,13 +2293,13 @@ pre.git-panel-Message-description {
 }
 .git-panel-FilePatchView
   .gutter.old
-  .line-number.git-panel-FilePatchView-line--selected.git-panel-editorCommentGutterIcon.empty,
+  .git-panel-FilePatchView-line--selected.line-number.git-panel-editorCommentGutterIcon.empty,
 .git-panel-FilePatchView
   .gutter.new
-  .line-number.git-panel-FilePatchView-line--selected.git-panel-editorCommentGutterIcon.empty,
+  .git-panel-FilePatchView-line--selected.line-number.git-panel-editorCommentGutterIcon.empty,
 .git-panel-FilePatchView
   .gutter.icons
-  .line-number.git-panel-FilePatchView-line--selected.git-panel-editorCommentGutterIcon.empty,
+  .git-panel-FilePatchView-line--selected.line-number.git-panel-editorCommentGutterIcon.empty,
 .git-panel-FilePatchView
   .gutter[gutter-name="git-panel-comment-icon"]
   .git-panel-editorCommentGutterIcon.git-panel-FilePatchView-line--selected.git-panel-editorCommentGutterIcon.empty {
@@ -2316,13 +2310,13 @@ pre.git-panel-Message-description {
 }
 .git-panel-FilePatchView:focus-within
   .gutter.old
-  .line-number.git-panel-FilePatchView-line--selected,
+  .git-panel-FilePatchView-line--selected.line-number,
 .git-panel-FilePatchView:focus-within
   .gutter.new
-  .line-number.git-panel-FilePatchView-line--selected,
+  .git-panel-FilePatchView-line--selected.line-number,
 .git-panel-FilePatchView:focus-within
   .gutter.icons
-  .line-number.git-panel-FilePatchView-line--selected,
+  .git-panel-FilePatchView-line--selected.line-number,
 .git-panel-FilePatchView:focus-within
   .gutter[gutter-name="git-panel-comment-icon"]
   .git-panel-editorCommentGutterIcon.git-panel-FilePatchView-line--selected {
@@ -2331,13 +2325,13 @@ pre.git-panel-Message-description {
 }
 .git-panel-FilePatchView:focus-within
   .gutter.old
-  .line-number.git-panel-FilePatchView-line--selected.git-panel-editorCommentGutterIcon.empty,
+  .git-panel-FilePatchView-line--selected.line-number.git-panel-editorCommentGutterIcon.empty,
 .git-panel-FilePatchView:focus-within
   .gutter.new
-  .line-number.git-panel-FilePatchView-line--selected.git-panel-editorCommentGutterIcon.empty,
+  .git-panel-FilePatchView-line--selected.line-number.git-panel-editorCommentGutterIcon.empty,
 .git-panel-FilePatchView:focus-within
   .gutter.icons
-  .line-number.git-panel-FilePatchView-line--selected.git-panel-editorCommentGutterIcon.empty,
+  .git-panel-FilePatchView-line--selected.line-number.git-panel-editorCommentGutterIcon.empty,
 .git-panel-FilePatchView:focus-within
   .gutter[gutter-name="git-panel-comment-icon"]
   .git-panel-editorCommentGutterIcon.git-panel-FilePatchView-line--selected.git-panel-editorCommentGutterIcon.empty {
