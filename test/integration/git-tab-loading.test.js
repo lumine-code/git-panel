@@ -183,11 +183,11 @@ describe("Git tab initial repository loading", () => {
     return source;
   }
 
-  it("keeps the previous rows mounted until Git confirms images being replaced", async (t) => {
+  it("keeps the previous rows mounted until Git confirms files being replaced", async (t) => {
     const report = { path: "report.tex", kind: "untracked", submodule: {} };
     const clean = { counts: { total: 1 }, files: [report] };
-    const removed = { path: "plot.png", worktreeStatus: "D", submodule: {} };
-    const modified = { path: "other.jpg", worktreeStatus: "M", submodule: {} };
+    const removed = { path: "Makefile", worktreeStatus: "D", submodule: {} };
+    const modified = { path: "other.csv", worktreeStatus: "M", submodule: {} };
     let status = clean;
     const check = Promise.withResolvers();
     const refreshStatusSnapshot = t.mock.fn(() => check.promise);
@@ -217,7 +217,7 @@ describe("Git tab initial repository loading", () => {
     assert.equal(refreshStatusSnapshot.mock.callCount(), 2);
     assert.deepEqual(
       rows().map((row) => row.textContent),
-      ["plot.png", "report.tex"],
+      ["Makefile", "report.tex"],
     );
   });
 

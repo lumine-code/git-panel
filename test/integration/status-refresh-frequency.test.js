@@ -8,6 +8,8 @@ import path from "path";
 import { Disposable, GitRepository } from "lumine";
 
 import GitPackage from "../../lib/git-package.js";
+import GitTabContainer from "../../lib/containers/git-tab-container.js";
+import { createViewModel } from "../helpers/etch.js";
 import GitShellOutStrategy from "../../lib/git-shell-out-strategy.js";
 import Repository from "../../lib/models/repository.js";
 import WorkdirContext, { createRepoSym } from "../../lib/models/workdir-context.js";
@@ -282,6 +284,55 @@ describe("status refresh frequency", () => {
 });
 
 describe("shared project worktree updates", () => {
+  it("confirms rewritten text, binary and extensionless files in one Git read", async (t) => {
+    const directory = await globalThis.createTempDirectory("git-panel-rewrite-");
+    const core = await lumine.repositories.initialize(directory, { initialBranch: "main" });
+    const model = new Repository(directory);
+    t.after(async () => {
+      model.destroy();
+      await lumine.repositories.forget(core);
+    });
+    await model.getLoadPromise();
+    const originals = {
+      Makefile: "all: build\n",
+      "data.bin": Buffer.from([0, 1, 2, 255]),
+      "report.tex": "original text\n",
+    };
+    const write = (name, contents) => fs.writeFileSync(path.join(directory, name), contents);
+    for (const [name, contents] of Object.entries(originals)) write(name, contents);
+    await model.stageFiles(Object.keys(originals));
+    const tab = createViewModel(GitTabContainer, { repository: model });
+    const read = () => tab.fetchSnapshot(model);
+    const initial = await read();
+    assert.deepEqual(initial.unstagedChanges, []);
+
+    fs.unlinkSync(path.join(directory, "Makefile"));
+    write("data.bin", Buffer.from([0]));
+    write("report.tex", "");
+    const refresh = core.refreshStatusSnapshot.bind(core);
+    assert.equal((await refresh()).counts.unstaged, 3);
+    for (const [name, contents] of Object.entries(originals)) write(name, contents);
+    const checks = t.mock.method(core, "refreshStatusSnapshot");
+    const restored = await read();
+    assert.deepEqual(restored.unstagedChanges, []);
+    assert.deepEqual(restored.stagedChanges, initial.stagedChanges);
+    assert.equal(checks.mock.callCount(), 1);
+
+    write("report.tex", "revised text\n");
+    await refresh();
+    assert.deepEqual((await read()).unstagedChanges, [
+      { filePath: "report.tex", status: "modified" },
+    ]);
+    assert.equal(checks.mock.callCount(), 2);
+    write("extra.txt", "untracked");
+    await refresh();
+    assert.deepEqual((await read()).unstagedChanges, [
+      { filePath: "extra.txt", status: "added" },
+      { filePath: "report.tex", status: "modified" },
+    ]);
+    assert.equal(checks.mock.callCount(), 2);
+  });
+
   async function removeFixture(directory, temporary) {
     const resolved = fs.realpathSync.native(directory);
     if (
