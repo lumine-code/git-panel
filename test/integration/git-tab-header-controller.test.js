@@ -1,9 +1,10 @@
 import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { createViewModel } from "../helpers/etch.js";
+import { createViewModel, flushViews } from "../helpers/etch.js";
 
 import GitTabHeaderController from "../../lib/controllers/git-tab-header-controller.js";
+import GitTabHeaderView from "../../lib/views/git-tab-header-view.js";
 import Author, { nullAuthor } from "../../lib/models/author.js";
 
 function repositoryUnavailable() {
@@ -14,6 +15,65 @@ function repositoryUnavailable() {
   return error;
 }
 
+describe("repository selection during background updates", () => {
+  function mountHeader(t) {
+    const header = new GitTabHeaderView({
+      workdir: "first",
+      workdirs: ["first", "second", "third"],
+      committer: nullAuthor,
+      handleWorkDirSelect: t.mock.fn(),
+    });
+    t.after(() => header.destroy());
+    globalThis.attachToDOM(header.element);
+    return header;
+  }
+
+  it("preserves the highlighted option in an open repository menu", async (t) => {
+    const header = mountHeader(t);
+    const select = header.selectRef.controller;
+    await select.open();
+    const menu = document.getElementById(select.element.getAttribute("aria-controls"));
+    menu.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    const active = document.getElementById(menu.getAttribute("aria-activedescendant"));
+    assert.equal(active.textContent, "second");
+    const original = select.element.querySelector(".select-box-label").firstChild;
+    await flushViews(() =>
+      header.update({
+        ...header.props,
+        workdirs: [...header.props.workdirs],
+        contextLocked: true,
+      }),
+    );
+    assert.ok(
+      original === select.element.querySelector(".select-box-label").firstChild,
+      "Label was replaced",
+    );
+    assert.ok(active.isConnected, "An unchanged popup should retain its rows");
+    assert.equal(menu.getAttribute("aria-activedescendant"), active.id);
+  });
+
+  it("preserves a wheel preview through a refresh and retires it on an explicit choice", async (t) => {
+    const header = mountHeader(t);
+    const select = header.selectRef.controller;
+    select.element.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, bubbles: true }));
+    assert.equal(select.value, "second");
+    await flushViews(() => header.update({ ...header.props, contextLocked: true }));
+    assert.equal(select.value, "second");
+    select.setValue("third", { emit: true });
+    assert.equal(header.wheelCommitTimeout, null);
+    assert.deepEqual(globalThis.callArgs(header.props.handleWorkDirSelect), [["third"]]);
+  });
+
+  it("restores the active repository if a previewed folder disappears", async (t) => {
+    const header = mountHeader(t);
+    header.handleWheel({ deltaY: 100, preventDefault() {} });
+    await flushViews(() => header.update({ ...header.props, workdirs: ["first", "third"] }));
+    assert.equal(header.selectRef.value, "first");
+    assert.equal(header.wheelCommitTimeout, null);
+    assert.equal(header.props.handleWorkDirSelect.mock.callCount(), 0);
+  });
+});
+
 describe("GitTabHeaderController committer refresh", () => {
   let controller;
   let previousAuthor;
@@ -21,7 +81,7 @@ describe("GitTabHeaderController committer refresh", () => {
   beforeEach((t) => {
     previousAuthor = new Author("previous@example.com", "Previous Author");
     controller = createViewModel(GitTabHeaderController, {
-      getCommitter: () => Promise.resolve(null),
+      repository: { isDestroyed: () => false, getCommitter: () => Promise.resolve(null) },
     });
     controller._isMounted = true;
     controller.state.committer = previousAuthor;
@@ -34,7 +94,7 @@ describe("GitTabHeaderController committer refresh", () => {
   afterEach(() => controller.willDestroy());
 
   it("clears the avatar and handles a working directory disappearing during a refresh", async () => {
-    controller.props.getCommitter = () => Promise.reject(repositoryUnavailable());
+    controller.props.repository.getCommitter = () => Promise.reject(repositoryUnavailable());
 
     await controller.updateCommitter();
 
@@ -46,7 +106,7 @@ describe("GitTabHeaderController committer refresh", () => {
     const error = new Error("The Git operation was aborted");
     error.name = "AbortError";
     error.code = "ABORT_ERR";
-    controller.props.getCommitter = () => Promise.reject(error);
+    controller.props.repository.getCommitter = () => Promise.reject(error);
 
     await controller.updateCommitter();
 
@@ -57,10 +117,10 @@ describe("GitTabHeaderController committer refresh", () => {
   it("ignores an old repository read that completes after the replacement repository", async () => {
     const previous = Promise.withResolvers();
     const currentAuthor = new Author("current@example.com", "Current Author");
-    controller.props.getCommitter = () => previous.promise;
+    controller.props.repository.getCommitter = () => previous.promise;
     const previousRefresh = controller.updateCommitter();
 
-    controller.props.getCommitter = () => Promise.resolve(currentAuthor);
+    controller.props.repository.getCommitter = () => Promise.resolve(currentAuthor);
     await controller.updateCommitter();
     previous.resolve(previousAuthor);
     await previousRefresh;
@@ -72,10 +132,10 @@ describe("GitTabHeaderController committer refresh", () => {
   it("does not clear a replacement avatar when the old repository read fails", async () => {
     const previous = Promise.withResolvers();
     const currentAuthor = new Author("current@example.com", "Current Author");
-    controller.props.getCommitter = () => previous.promise;
+    controller.props.repository.getCommitter = () => previous.promise;
     const previousRefresh = controller.updateCommitter();
 
-    controller.props.getCommitter = () => Promise.resolve(currentAuthor);
+    controller.props.repository.getCommitter = () => Promise.resolve(currentAuthor);
     await controller.updateCommitter();
     previous.reject(repositoryUnavailable());
     await previousRefresh;
@@ -87,7 +147,7 @@ describe("GitTabHeaderController committer refresh", () => {
 
   it("reports an unexpected current error without rejecting its background refresh", async () => {
     const error = new Error("Git configuration could not be read");
-    controller.props.getCommitter = () => {
+    controller.props.repository.getCommitter = () => {
       throw error;
     };
 
@@ -99,7 +159,7 @@ describe("GitTabHeaderController committer refresh", () => {
 
   it("does not update or report errors after unmounting", async () => {
     const read = Promise.withResolvers();
-    controller.props.getCommitter = () => read.promise;
+    controller.props.repository.getCommitter = () => read.promise;
     const refresh = controller.updateCommitter();
     controller.willDestroy();
     read.reject(new Error("Old repository failed"));

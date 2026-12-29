@@ -11,7 +11,7 @@ import GitTabView from "../../lib/views/git-tab-view.js";
 import GitTabContainer from "../../lib/containers/git-tab-container.js";
 import RefHolder from "../../lib/models/ref-holder.js";
 import { nullAuthor } from "../../lib/models/author.js";
-import { nullBranch } from "../../lib/models/branch.js";
+import Branch, { nullBranch } from "../../lib/models/branch.js";
 import { nullCommit } from "../../lib/models/commit.js";
 import { nullOperationStates } from "../../lib/models/operation-states.js";
 import ResolutionProgress from "../../lib/models/conflicts/resolution-progress.js";
@@ -89,6 +89,56 @@ describe("Git tab initial repository loading", () => {
     );
     return props;
   }
+
+  it("keeps unchanged controls and command registrations across status updates", async (t) => {
+    const files = [{ filePath: "current.txt", status: "modified" }];
+    const source = nextRepository(t, "same", async () => files);
+    const { model } = source;
+    const empty = [];
+    model.getStagedChanges = model.getMergeConflicts = async () => empty;
+    let branch = "first";
+    model.getCurrentBranch = async () => new Branch(branch);
+    const authors = t.mock.method(model, "getAuthors");
+    const controllerRef = new RefHolder();
+    view = new GitTabContainer({ ...containerProps(), repository: model, controllerRef });
+    globalThis.attachToDOM(view.element);
+    await flushViews(async () => {});
+    const tab = controllerRef.get().refView.get();
+    const history = tab.refRecentCommitsController.get();
+    const commit = tab.refCommitController.get().refCommitView.get();
+    const readAuthor = t.mock.method(model, "getCommitter");
+    const subscribe = t.mock.method(model, "onDidUpdate");
+    const header = t.mock.method(tab.refHeaderController.get(), "getWorkDirs");
+    const renderHistory = t.mock.method(history, "render");
+    const renderCommit = t.mock.method(commit, "render");
+    const add = t.mock.method(lumine.commands, "add");
+    await flushViews(source.refresh);
+    assert.equal(readAuthor.mock.callCount(), 1);
+    assert.equal(authors.mock.callCount(), 0);
+    assert.equal(subscribe.mock.callCount(), 0);
+    assert.equal(header.mock.callCount(), 0);
+    assert.equal(renderHistory.mock.callCount(), 0);
+    assert.equal(renderCommit.mock.callCount(), 0);
+    assert.equal(
+      add.mock.calls.filter(
+        ({ arguments: [, name] }) => typeof name === "string" && name.startsWith("git-panel:"),
+      ).length,
+      0,
+    );
+
+    branch = "second";
+    await flushViews(source.refresh);
+    assert.equal(
+      view.element.querySelector(".git-panel-CommitView-commit").textContent,
+      "Commit to second",
+    );
+    const toggle = view.element.querySelector(".git-panel-CommitView-coAuthorToggle");
+    await flushViews(() => toggle.click());
+    assert.deepEqual(globalThis.callArgs(authors), [[{ max: 5000 }]]);
+    await flushViews(() => toggle.click());
+    await flushViews(source.refresh);
+    assert.equal(authors.mock.callCount(), 1);
+  });
 
   it("retains a disabled staging list across discovery and publishes the next complete status in place", async (t) => {
     const props = await mountReady();
@@ -182,6 +232,54 @@ describe("Git tab initial repository loading", () => {
       source.model[key] = repo[key].bind(repo);
     return source;
   }
+
+  it("keeps the accepted file row through a failed status read and resumes updates", async (t) => {
+    const snapshot = (name) => ({
+      counts: { total: 1 },
+      files: [{ path: name, kind: "untracked", submodule: {} }],
+    });
+    const ensureStatusSnapshot = t.mock.fn(async () => snapshot("current.txt"));
+    const source = statusSource(t, { ensureStatusSnapshot });
+    view = new GitTabContainer({ ...containerProps(), repository: source.model });
+    globalThis.attachToDOM(view.element);
+    await flushViews(async () => {});
+    const row = () => view.element.querySelector(".git-panel-FilePatchListView-path");
+    const initial = row();
+    assert.equal(initial.textContent, "current.txt");
+
+    const failure = new Error("Status read interrupted");
+    const logged = t.mock.method(console, "error", () => {});
+    ensureStatusSnapshot.mock.mockImplementation(globalThis.mockResult.reject(failure));
+    await flushViews(() => source.refresh());
+    assert.ok(logged.mock.calls.some((call) => call.arguments.includes(failure)));
+    assert.ok(row() === initial, "The last accepted row should remain mounted");
+    assert.equal(view.element.querySelector(".text-error, .dock-loading"), null);
+
+    ensureStatusSnapshot.mock.mockImplementation(async () => snapshot("recovered.txt"));
+    await flushViews(() => source.refresh());
+    assert.equal(row().textContent, "recovered.txt");
+  });
+
+  it("shows a first status failure instead of a clean repository and retries", async (t) => {
+    const failure = new Error("Initial status unavailable");
+    const logged = t.mock.method(console, "error", () => {});
+    const ensureStatusSnapshot = t.mock.fn(globalThis.mockResult.reject(failure));
+    const source = statusSource(t, { ensureStatusSnapshot });
+    view = new GitTabContainer({ ...containerProps(), repository: source.model });
+    globalThis.attachToDOM(view.element);
+    await flushViews(async () => {});
+    assert.ok(logged.mock.calls.some((call) => call.arguments.includes(failure)));
+    assert.equal(view.element.querySelector(".git-panel-StagingView"), null);
+    assert.equal(
+      view.element.querySelector("[role=status]").textContent,
+      "Unable to load repository.",
+    );
+
+    ensureStatusSnapshot.mock.mockImplementation(async () => ({ counts: { total: 0 }, files: [] }));
+    await flushViews(() => source.refresh());
+    assert.ok(view.element.querySelector(".git-panel-StagingView"));
+    assert.equal(view.element.querySelector(".text-error"), null);
+  });
 
   it("keeps the previous rows mounted until Git confirms files being replaced", async (t) => {
     const report = { path: "report.tex", kind: "untracked", submodule: {} };
