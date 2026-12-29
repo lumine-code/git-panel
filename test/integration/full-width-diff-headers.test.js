@@ -2,6 +2,7 @@ import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
 
 import { isCloseTo } from "../helpers/is-close-to.js";
+import { enableScrollMotion } from "../helpers/scroll-motion.js";
 
 import path from "path";
 import { Disposable } from "lumine";
@@ -178,6 +179,7 @@ describe("full-width diff controls", () => {
   }
 
   it("keeps a native gesture on the editor as a unified header crosses the pointer", async (t) => {
+    enableScrollMotion(t);
     container.classList.add("item-views");
     await mount(t, "unified");
     const [element] = editors();
@@ -211,6 +213,7 @@ describe("full-width diff controls", () => {
   });
 
   it("moves unified headers with text while native scroll notifications are delayed", async (t) => {
+    enableScrollMotion(t);
     container.classList.add("item-views");
     await mount(t, "unified");
     const [element] = editors();

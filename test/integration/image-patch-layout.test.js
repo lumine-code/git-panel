@@ -2,6 +2,7 @@ import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
 
 import { isCloseTo } from "../helpers/is-close-to.js";
+import { enableScrollMotion } from "../helpers/scroll-motion.js";
 
 import path from "node:path";
 import { Disposable } from "lumine";
@@ -562,6 +563,7 @@ describe("image previews in mounted patch layouts", () => {
   });
 
   it("keeps a staged image and its divider in the pane with native scrolling", async (t) => {
+    enableScrollMotion(t);
     container.classList.add("item-views");
     const patch = build([imageDiff()]);
     const pending = Promise.withResolvers();
