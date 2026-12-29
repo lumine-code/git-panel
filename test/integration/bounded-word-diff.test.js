@@ -140,6 +140,63 @@ describe("bounded detailed word highlighting", () => {
     assert.deepEqual([newRange.start.row, newRange.start.column, newRange.end.column], [1, 3, 6]);
   });
 
+  it("keeps the entire changed word with its own UTF-16 columns on each side", () => {
+    useDeterministicWordDiffClock();
+    for (const [prefix, oldWord, newWord, suffix] of [
+      ["const item_33 = ", "old_33", "new_33_10", ";"],
+      ["prefix = ", "count", "counter", " + count;"],
+      ["shared\tname.", "read_value", "read", "(value)"],
+      ["prefix.name = $", "width", "w", " + 1;"],
+      ["Greek_π = ", "tło", "światło", ";"],
+      ["😀 const tag = ", "old_name", "new_name", ";"],
+      ["object.value = ", "a", "ab", ""],
+    ]) {
+      for (const reverse of [false, true]) {
+        const pair = reverse ? [newWord, oldWord] : [oldWord, newWord];
+        const model = build(replacement([prefix + pair[0] + suffix], [prefix + pair[1] + suffix]));
+        assert.equal(model.getWordDiffStats().detailedPairs, 1);
+        for (const [row, layer] of [
+          model.getWordDeletionLayer(),
+          model.getWordAdditionLayer(),
+        ].entries()) {
+          const markers = layer.getMarkers();
+          assert.equal(markers.length, 1);
+          const word = pair[row];
+          assert.deepEqual(markers[0].getRange().serialize(), [
+            [row, prefix.length],
+            [row, prefix.length + word.length],
+          ]);
+          assert.equal(model.getBuffer().getTextInRange(markers[0].getRange()), word);
+        }
+      }
+    }
+  });
+
+  it("omits a word replacement when the surrounding code is too short to identify a pair", () => {
+    useDeterministicWordDiffClock();
+    for (const prefix of ["tag = ", "😀 tag = "]) {
+      const model = build(replacement([prefix + "old_name;"], [prefix + "new_name;"]));
+      assert.equal(model.getWordDiffStats().reasons.unrelated, 1);
+      assert.equal(model.getWordDeletionLayer().getMarkerCount(), 0);
+      assert.equal(model.getWordAdditionLayer().getMarkerCount(), 0);
+    }
+  });
+
+  it("still enforces the edit limit for a single identifier replacement", () => {
+    const model = build(replacement(["const value = abc;"], ["const value = xyz;"]));
+    const populate = (maxEditLength) =>
+      withDiffDateClock(() =>
+        populateBoundedWordDiffs(model.getPatchBuffer(), model.getFilePatches()[0].getHunks(), {
+          maxEditLength,
+          clock: () => 0,
+        }),
+      );
+    assert.equal(populate(1).reasons.editOrTimeLimit, 1);
+    assert.equal(model.getWordDeletionLayer().getMarkerCount(), 0);
+    assert.equal(model.getWordAdditionLayer().getMarkerCount(), 0);
+    assert.equal(populate(2).detailedPairs, 1);
+  });
+
   it("omits inline markers on unrelated headings even when the call syntax matches", () => {
     useDeterministicWordDiffClock();
     const model = build(
