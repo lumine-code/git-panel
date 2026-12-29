@@ -256,6 +256,34 @@ describe("full-width diff controls", () => {
   });
 
   for (const mode of ["unified", "side-by-side"]) {
+    it(`keeps ${mode} spacer heights and scroll positions when switching tabs`, async (t) => {
+      await mount(t, mode);
+      const active = editors().at(-1);
+      active.setScrollTop(1200);
+      await paint();
+      const top = active.getScrollTop();
+      const heights = records().map((record) => record.height);
+      assert.ok(heights.every((height) => height > 0));
+      const read = t.mock.method(records()[0].element, "getBoundingClientRect");
+      container.style.display = "none";
+      await globalThis.waitForFrames(() => !active.isVisible());
+      if (mode === "unified") view.fullWidthHeaders.measure();
+      else view.refSideBySide.get().measureSharedHeaders();
+      assert.deepEqual(
+        records().map((record) => record.height),
+        heights,
+      );
+      assert.equal(read.mock.callCount(), 0);
+      container.style.display = "flex";
+      await paint();
+      assert.deepEqual(
+        records().map((record) => record.height),
+        heights,
+      );
+      assert.equal(active.getScrollTop(), top);
+      assertEdges();
+    });
+
     it(`renders each ${mode} file and hunk control once over the gutters and keeps reserved heights`, async (t) => {
       await mount(t, mode);
       assert.equal(view.element.querySelectorAll(".git-panel-FilePatchView-header").length, 2);
