@@ -1,5 +1,6 @@
 import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
+import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import CommitView from "../../lib/views/commit-view.js";
@@ -21,6 +22,12 @@ describe("recent commit history interactions", () => {
   let view, commits, clipboard, checkout, openCommit, selectCommit, undoLastCommit;
 
   beforeEach(async (t) => {
+    // Load the avatar route and its row geometry before the list measures a commit.
+    lumine.packages.loadPackage("git-panel");
+    const sheet = lumine.themes.requireStylesheet(
+      path.join(import.meta.dirname, "../..", "styles", "main.css"),
+    );
+    t.after(() => sheet.dispose());
     commits = ["first", "second", "third"].map(makeCommit);
     clipboard = { write: t.mock.fn() };
     checkout = t.mock.fn();
@@ -228,6 +235,7 @@ describe("recent commit history interactions", () => {
     await flushViews(() => view.update({ ...view.props, selectedCommitSha: "900" }));
     const selected = messageFor("900").closest("li");
     assert.ok(selected.classList.contains("is-selected"));
+    await selected.querySelector(".git-panel-RecentCommit-avatar img").decode();
     assert.ok(view.element.scrollTop > 0);
     assert.equal(first.isConnected, false);
     const previousTop = view.element.scrollTop;
