@@ -208,6 +208,48 @@ describe("mounted side-by-side diff view", () => {
   });
 
   for (const mode of ["unified", "side-by-side"]) {
+    it(
+      "keeps a " + mode + " selection until the primary release reaches a nested control",
+      async (t) => {
+        await mount(t, diff([hunk(["+one", "+two", "+three", "+four", "+five"])]));
+        await layout(mode);
+        const event = (type, bufferRow) => ({
+          bufferRow,
+          domEvent: new MouseEvent(type, { button: 0, buttons: 1 }),
+        });
+        const press = () =>
+          mode === "unified"
+            ? view.didMouseDownOnLineNumber(event("mousedown", 2))
+            : pair().didMouseDownOnLineNumber("new", event("mousedown", 2));
+        const move = async (row) => {
+          if (mode === "unified") view.didMouseMoveOnLineNumber(event("mousemove", row));
+          else pair().didMouseMoveOnLineNumber("new", event("mousemove", row));
+          await settleSelection();
+        };
+        press();
+        await settleSelection();
+        window.dispatchEvent(new MouseEvent("mouseup", { button: 2, buttons: 1 }));
+        await move(4);
+        assert.deepEqual([...view.props.selectedRows], [2, 3, 4]);
+        const target = document.createElement("button");
+        globalThis.attachToDOM(target);
+        target.addEventListener("mouseup", (event) => event.stopPropagation(), { once: true });
+        target.dispatchEvent(new MouseEvent("mouseup", { button: 0, bubbles: true }));
+        await move(0);
+        assert.deepEqual([...view.props.selectedRows], [2, 3, 4]);
+        press();
+        await move(3);
+        window.dispatchEvent(new FocusEvent("blur"));
+        await move(0);
+        assert.deepEqual([...view.props.selectedRows], [2, 3]);
+        press();
+        await move(4);
+        window.dispatchEvent(new MouseEvent("mousemove", { buttons: 0 }));
+        await move(1);
+        assert.deepEqual([...view.props.selectedRows], [2, 3, 4]);
+      },
+    );
+
     it(`shrinks and reverses a ${mode} gutter drag around the pressed row`, async (t) => {
       await mount(t, diff([hunk(["+one", "+two", "+three", "+four", "+five"])]));
       await layout(mode);
