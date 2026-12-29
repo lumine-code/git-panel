@@ -170,21 +170,64 @@ describe("Git tab initial repository loading", () => {
     assert.equal(file(), "final.txt");
   });
 
-  it("replaces stale actions with the path limit and recovers when the repository fits", async (t) => {
-    const source = nextRepository(t, "limit");
+  function statusSource(t, core) {
+    const source = nextRepository(t, "status");
     const strategy = Object.create(GitShellOutStrategy.prototype);
-    const snapshot = {
-      counts: { total: 50000 },
-      files: [{ path: "current.txt", kind: "untracked", submodule: {} }],
-    };
-    let status = snapshot;
-    strategy.getCoreRepository = async () => ({ ensureStatusSnapshot: async () => status });
+    strategy.getCoreRepository = async () => core;
     const repo = Object.create(Repository.prototype);
     repo.state = Object.create(Present.prototype);
     repo.state.git = () => strategy;
     repo.state.repository = source.model;
     for (const key of ["getUnstagedChanges", "getStagedChanges", "getMergeConflicts"])
       source.model[key] = repo[key].bind(repo);
+    return source;
+  }
+
+  it("keeps the previous rows mounted until Git confirms images being replaced", async (t) => {
+    const report = { path: "report.tex", kind: "untracked", submodule: {} };
+    const clean = { counts: { total: 1 }, files: [report] };
+    const removed = { path: "plot.png", worktreeStatus: "D", submodule: {} };
+    const modified = { path: "other.jpg", worktreeStatus: "M", submodule: {} };
+    let status = clean;
+    const check = Promise.withResolvers();
+    const refreshStatusSnapshot = t.mock.fn(() => check.promise);
+    const source = statusSource(t, {
+      ensureStatusSnapshot: async () => status,
+      refreshStatusSnapshot,
+    });
+    view = new GitTabContainer({ ...containerProps(), repository: source.model });
+    globalThis.attachToDOM(view.element);
+    await flushViews(async () => {});
+    const rows = () => [...view.element.querySelectorAll(".git-panel-FilePatchListView-path")];
+    const [initial] = rows();
+    assert.equal(initial.textContent, "report.tex");
+    assert.equal(refreshStatusSnapshot.mock.callCount(), 0);
+
+    status = { counts: { total: 3 }, files: [report, removed, modified] };
+    await flushViews(() => source.refresh());
+    assert.equal(refreshStatusSnapshot.mock.callCount(), 1);
+    assert.deepEqual(rows(), [initial]);
+    status = clean;
+    await flushViews(() => check.resolve(status));
+    assert.deepEqual(rows(), [initial]);
+
+    status = { counts: { total: 2 }, files: [report, removed] };
+    refreshStatusSnapshot.mock.mockImplementation(async () => status);
+    await flushViews(() => source.refresh());
+    assert.equal(refreshStatusSnapshot.mock.callCount(), 2);
+    assert.deepEqual(
+      rows().map((row) => row.textContent),
+      ["plot.png", "report.tex"],
+    );
+  });
+
+  it("replaces stale actions with the path limit and recovers when the repository fits", async (t) => {
+    const snapshot = {
+      counts: { total: 50000 },
+      files: [{ path: "current.txt", kind: "untracked", submodule: {} }],
+    };
+    let status = snapshot;
+    const source = statusSource(t, { ensureStatusSnapshot: async () => status });
     const get = lumine.config.get.bind(lumine.config);
     t.mock.method(lumine.config, "get", (key, ...args) =>
       key === "git-panel.warnLargeRepo" ? true : get(key, ...args),

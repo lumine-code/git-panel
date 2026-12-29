@@ -6,6 +6,8 @@ import os from "node:os";
 import path from "node:path";
 
 import GitShellOutStrategy from "../../lib/git-shell-out-strategy.js";
+import GitTabContainer from "../../lib/containers/git-tab-container.js";
+import { createViewModel } from "../helpers/etch.js";
 import Repository from "../../lib/models/repository.js";
 import { buildFilePatch, buildMultiFilePatch } from "../../lib/models/patch/index.js";
 import { COLLAPSED } from "../../lib/models/patch/patch.js";
@@ -112,6 +114,44 @@ describe("binary file endpoint reads through the panel repository", () => {
       await fs.rm(resolved, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     }
     scratch = scratchRoot = coreRepository = repository = null;
+  });
+
+  it("checks a partially rewritten image before publishing the unstaged list", async (t) => {
+    const filePath = "plot 2.PNG";
+    const absolute = path.join(scratch, filePath);
+    await fs.writeFile(absolute, committed);
+    await repository.stageFiles([filePath]);
+    await fs.writeFile(path.join(scratch, "report.tex"), "draft");
+    const refresh = coreRepository.refreshStatusSnapshot.bind(coreRepository);
+    await refresh();
+    const tab = createViewModel(GitTabContainer, { repository });
+    const read = () => tab.fetchSnapshot(repository);
+    const initial = await read();
+    assert.deepEqual(initial.unstagedChanges, [{ filePath: "report.tex", status: "added" }]);
+
+    // Let Git see the incomplete file. Finish the write before the next
+    // watcher notification so the published snapshot still reports M.
+    await fs.writeFile(absolute, committed.subarray(0, 4));
+    assert.equal(
+      (await refresh()).files.find((file) => file.path === filePath).worktreeStatus,
+      "M",
+    );
+    await fs.writeFile(absolute, committed);
+    const checks = t.mock.method(coreRepository, "refreshStatusSnapshot");
+    const restored = await read();
+    assert.deepEqual(restored.unstagedChanges, initial.unstagedChanges);
+    assert.deepEqual(restored.stagedChanges, [{ filePath, status: "added" }]);
+    assert.equal(checks.mock.callCount(), 1);
+
+    await fs.writeFile(absolute, working);
+    await refresh();
+    const edited = await read();
+    assert.deepEqual(edited.unstagedChanges, [
+      { filePath, status: "modified" },
+      ...initial.unstagedChanges,
+    ]);
+    assert.equal((await read()).unstagedChanges, edited.unstagedChanges);
+    assert.equal(checks.mock.callCount(), 2);
   });
 
   it("reads independent commit, index and worktree bytes without decoding or stale caching", async () => {
