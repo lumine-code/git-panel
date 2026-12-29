@@ -29,9 +29,13 @@ it("reorders both change lists in place when sorting connects, changes and disco
   });
   const staged = ["index.txt", path.join("src", "i10"), path.join("src", "i2")];
   const unstaged = ["other.txt", path.join("src", "u10"), path.join("src", "u2")];
+  // A fresh Git profile shows the identity form instead of the change lists.
+  const operations = repository.getOperations();
+  await operations.setConfig("user.name", "Git Panel Specs");
+  await operations.setConfig("user.email", "changes@lumine.invalid");
   await fs.mkdir(path.join(root, "src"));
   for (const file of [...staged, ...unstaged]) await fs.writeFile(path.join(root, file), "new\n");
-  await repository.getOperations().stageFiles(staged);
+  await operations.stageFiles(staged);
   lumine.project.setPaths([root]);
   lumine.repositories.setActiveRepository(repository);
   editor = await lumine.workspace.open(path.join(root, unstaged[0]));
