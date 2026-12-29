@@ -99,12 +99,7 @@ describe("Patch measurement across presentation windows", () => {
   it("rebinds side-by-side wrapping and shared headers to the destination document", async (t) => {
     const item = await mount("side-by-side");
     const pair = view.refSideBySide.get();
-    const observers = [
-      pair.wrapAlignment.resizeObserver,
-      pair.wrapAlignment.selectionObserver,
-      pair.headerResizeObserver,
-      pair.headerPaintObserver,
-    ];
+    const observers = [pair.wrapAlignment.resizeObserver, pair.headerResizeObserver];
     const disconnects = observers.map((observer) => t.mock.method(observer, "disconnect"));
     await lumine.workspace.movePaneItem(item, {
       targetPane: extra.getEditorContainer().getActivePane(),

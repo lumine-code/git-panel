@@ -215,7 +215,16 @@ describe("full-width diff controls", () => {
   it("moves unified headers with text while native scroll notifications are delayed", async (t) => {
     enableScrollMotion(t);
     container.classList.add("item-views");
-    await mount(t, "unified");
+    const diff = file("reserve.txt");
+    diff.hunks = Array.from({ length: 30 }, (_, index) => ({
+      oldStartLine: 10 * index + 1,
+      newStartLine: 10 * index + 1,
+      oldLineCount: 1,
+      newLineCount: 1,
+      heading: `section ${index}`,
+      lines: [`-old ${index}`, `+new ${index}`],
+    }));
+    await mount(t, "unified", { diffs: [diff] });
     const [element] = editors();
     // Keep the logical offset distinct from the native scroll position.
     element.getModel().update({ wheelScrollMultiplier: 0.5 });
@@ -230,18 +239,30 @@ describe("full-width diff controls", () => {
     );
     const top = () => hunk.element.getBoundingClientRect().top;
     const initial = top();
+    const bottom = element.getBoundingClientRect().bottom;
+    const below = records().find(
+      (record) =>
+        record.nativeSpacer?.isConnected &&
+        record.nativeSpacer.getBoundingClientRect().top > bottom,
+    );
+    assert.ok(below, "A reserved header starts below the viewport");
+    const travel = Math.ceil(below.nativeSpacer.getBoundingClientRect().top - bottom) + 32;
     const hold = (event) => event.stopImmediatePropagation();
     port.addEventListener("scrollend", hold, true);
     port.scrollTop = 2;
     port.dispatchEvent(new Event("scroll"));
     port.addEventListener("scroll", hold, true);
     try {
-      port.scrollTop = 80;
+      port.scrollTop = travel * 2;
       await new Promise(requestAnimationFrame);
       await new Promise(requestAnimationFrame);
       assert.equal(element.getScrollTop(), 1);
       assert.ok(top() < initial - 10);
       assert.ok(Math.abs(top() - hunk.nativeSpacer.getBoundingClientRect().top) < 1);
+      assert.equal(below.element.style.visibility, "visible");
+      const revealed = below.element.getBoundingClientRect().top;
+      assert.ok(revealed < bottom);
+      assert.ok(Math.abs(revealed - below.nativeSpacer.getBoundingClientRect().top) < 1);
     } finally {
       port.removeEventListener("scroll", hold, true);
       port.removeEventListener("scrollend", hold, true);
@@ -256,6 +277,28 @@ describe("full-width diff controls", () => {
   });
 
   for (const mode of ["unified", "side-by-side"]) {
+    it(`tracks ${mode} headers on retained tiles without remeasuring spacers`, async (t) => {
+      await mount(t, mode);
+      const elements = editors();
+      for (const element of elements) element.setUpdatedSynchronously(false);
+      await paint();
+      const first = records()[0];
+      const rect = first.nativeSpacer.getBoundingClientRect.bind(first.nativeSpacer);
+      const read = t.mock.method(first.nativeSpacer, "getBoundingClientRect");
+      const components = elements.map((element) => element.getComponent());
+      const initialTop = first.element.getBoundingClientRect().top;
+      for (const [index, top] of [2, 7, 3, 0].entries()) {
+        const leader = components[index % components.length];
+        leader.setScrollTop(top);
+        leader.updateScrollAnimationFrame({ vertical: true, horizontal: false });
+        await globalThis.flushMicrotasks();
+        assert.ok(isCloseTo(first.element.getBoundingClientRect().top, rect().top, 0));
+        assert.ok(isCloseTo(initialTop - first.element.getBoundingClientRect().top, top, 0));
+        assert.equal(first.element.style.visibility, "visible");
+      }
+      assert.equal(read.mock.callCount(), 0);
+    });
+
     it(`keeps ${mode} spacer heights and scroll positions when switching tabs`, async (t) => {
       await mount(t, mode);
       const active = editors().at(-1);

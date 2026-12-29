@@ -147,6 +147,30 @@ describe("mounted diff chunk refreshes", () => {
     button.click();
   }
 
+  for (const layout of ["unified", "side-by-side"]) {
+    it(`keeps ${layout} decorations on a cache hit and updates changed file actions`, async (t) => {
+      await mount([hunk(0, 3), hunk(1, 3)], { initialDiffView: layout });
+      const patchView = refPatchController.get().refView.get();
+      assert.equal(patchView.state.diffView, layout);
+      const render = t.mock.method(patchView, "render");
+      const before = repository.getFilePatchForPath.mock.callCount();
+      const header = view.element.querySelector(".git-panel-HunkHeaderView");
+      assert.ok(header);
+      await flushViews(() => emitter.emit("did-update"));
+      assert.equal(repository.getFilePatchForPath.mock.callCount(), before + 1);
+      assert.equal(render.mock.callCount(), 0);
+      assert.ok(
+        header === view.element.querySelector(".git-panel-HunkHeaderView"),
+        "Keep the hunk header",
+      );
+      const undo = () => view.element.querySelector('[aria-label="Undo Discard"]');
+      assert.ok(!undo());
+      repository.hasDiscardHistory = () => true;
+      await flushViews(() => emitter.emit("did-update"));
+      assert.ok(undo());
+    });
+  }
+
   for (const [layout, direction, expected] of [
     ["unified", "down", 2],
     ["side-by-side", "up", 0],

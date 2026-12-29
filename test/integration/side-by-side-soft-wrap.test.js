@@ -325,6 +325,33 @@ describe("side-by-side soft wrapping", () => {
     );
   });
 
+  it("mirrors only mounted padding when selecting rows and restores the tint on reveal", async (t) => {
+    await mount(t, [hunk(Array.from({ length: 60 }, () => [`-${longOld}`, "+short"]).flat())]);
+    const current = editor("new");
+    const alignment = pair().wrapAlignment;
+    const distant = alignment.padding[1].get(48);
+    assert.ok(distant && !distant.element.isConnected);
+    const tint = t.mock.method(alignment, "syncGutterSelection");
+    current.setSelectedBufferRange(
+      [
+        [0, 0],
+        [52, Infinity],
+      ],
+      { autoscroll: false },
+    );
+    await render();
+    assert.ok(!tint.mock.calls.some(({ arguments: [block] }) => block === distant));
+    const element = current.getElement();
+    element.setScrollTop(element.pixelPositionForBufferPosition([48, 0]).top);
+    await render();
+    assert.ok(distant.element.isConnected && distant.gutterFill.isConnected);
+    assert.equal(distant.element.hasAttribute("data-block-decoration-selected"), true);
+    assert.equal(distant.gutterFill.hasAttribute("data-block-decoration-selected"), true);
+    current.setCursorBufferPosition([48, 0], { autoscroll: false });
+    await render();
+    assert.equal(distant.gutterFill.hasAttribute("data-block-decoration-selected"), false);
+  });
+
   it("aligns both columns on the first paint after shrinking and growing", async (t) => {
     await mount(t, [hunk([`-${"word ".repeat(29)}`, "+short", " after"])]);
     for (const side of ["old", "new"]) editor(side).getElement().setUpdatedSynchronously(false);
