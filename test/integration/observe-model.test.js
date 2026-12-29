@@ -9,6 +9,26 @@ describe("ObserveModel publication", () => {
   let view;
   afterEach(() => view?.destroy());
 
+  it("starts just one read when the model and its parameters change together", async (t) => {
+    const first = { onDidUpdate: () => new Disposable() };
+    const second = { onDidUpdate: () => new Disposable() };
+    const fetchData = t.mock.fn(async (_model, value) => value);
+    const props = {
+      model: first,
+      fetchParams: ["first"],
+      fetchData,
+      children: (value) => h("span", {}, value),
+    };
+    view = new ObserveModel(props);
+    await flushViews(() => view.update({ ...props, model: second, fetchParams: ["second"] }));
+    await flushViews(async () => {});
+    assert.deepEqual(globalThis.callArgs(fetchData), [
+      [first, "first"],
+      [second, "second"],
+    ]);
+    assert.equal(view.element.textContent, "second");
+  });
+
   it("publishes the prepared model and matching DOM in one synchronous update", (t) => {
     const order = [];
     const data = { value: 42 };

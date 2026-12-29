@@ -51,6 +51,18 @@ describe("GitRootController conflict recounting", () => {
     );
   });
 
+  it("does not publish a retired conflict read or report cancellation as an error", async (t) => {
+    const controller = buildRecountController(t);
+    const filePath = path.join(import.meta.dirname, "git-root-controller.test.js");
+    const scan = new AbortController();
+    const pending = controller.refreshResolutionProgress(filePath, scan.signal);
+    scan.abort();
+    assert.equal(await pending, null);
+    assert.equal(controller.resolutionProgressRefreshes.size, 0);
+    assert.equal(controller.props.resolutionProgress.reportDiskMarkerCount.mock.callCount(), 0);
+    assert.equal(controller.props.notificationManager.addError.mock.callCount(), 0);
+  });
+
   it("settles safely when a formerly conflicted file has disappeared", async (t) => {
     const controller = buildRecountController(t);
     const filePath = path.join(import.meta.dirname, "missing-conflict-file.txt");

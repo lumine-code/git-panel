@@ -97,6 +97,28 @@ describe("RepositoryConflictController", () => {
     await controller.destroy();
   });
 
+  it("keeps live conflict controls through a transient status failure", async (t) => {
+    const directory = path.resolve("interrupted");
+    const repository = makeRepository(t, directory);
+    const editor = openEditor(directory);
+    const addLayer = t.mock.method(editor, "addMarkerLayer");
+    const error = new Error("Status unavailable");
+    const log = t.mock.method(console, "error", () => {});
+    await select(repository);
+    const layer = addLayer.mock.calls.at(-1).result;
+    repository.getMergeConflicts.mock.mockImplementation(async (options) => {
+      if (options?.reportErrors) throw error;
+      return [];
+    });
+    await flushViews(repository.didUpdate);
+    globalThis.assertCalledWith(log, "Git panel model data refresh failed", error);
+    assert.equal(layer.isDestroyed(), false);
+    assert.ok(layer.getMarkerCount() > 0);
+    repository.getMergeConflicts.mock.mockImplementation(async () => []);
+    await flushViews(repository.didUpdate);
+    assert.equal(layer.isDestroyed(), true);
+  });
+
   it("refreshes only affected paths and retires the original conflict after a rename", async (t) => {
     const directory = path.resolve("repository-a");
     const repository = makeRepository(t, directory);

@@ -7,6 +7,38 @@ import path from "path";
 
 import GitTabController, { pathsForStageAll } from "../../lib/controllers/git-tab-controller.js";
 
+it("bounds conflict reads, skips local rerenders and drops a retired queue", async (t) => {
+  const pending = Promise.withResolvers();
+  const read = t.mock.fn(() => pending.promise);
+  const controller = createViewModel(GitTabController, {
+    repository: null,
+    config: lumine.config,
+    workingDirectoryPath: path.resolve("merge"),
+    mergeConflicts: Array.from({ length: 100 }, (_, i) => ({ filePath: String(i) })),
+    repositorySnapshot: {},
+    resolutionProgress: { retainPaths() {} },
+    refreshResolutionProgress: read,
+  });
+  t.after(() => controller.destroy());
+  const first = controller.refreshResolutionProgress();
+  const batch = read.mock.callCount();
+  assert.ok(batch > 0 && batch <= 16);
+  const signal = read.mock.calls[0].arguments[1];
+  controller.didUpdate(controller.props);
+  assert.equal(read.mock.callCount(), batch);
+  const previous = controller.props;
+  controller.props = { ...previous, repositorySnapshot: {} };
+  controller.didUpdate(previous);
+  assert.equal(signal.aborted, true);
+  assert.equal(read.mock.callCount(), batch * 2);
+  const replacement = read.mock.calls.at(-1).arguments[1];
+  await controller.destroy();
+  assert.equal(replacement.aborted, true);
+  pending.resolve();
+  await first;
+  assert.equal(read.mock.callCount(), batch * 2);
+});
+
 describe("GitTabController identity editor state", () => {
   const repository = {
     isPresent: () => true,

@@ -214,6 +214,15 @@ describe("GitTabContainer history pagination", () => {
     ]);
     const result = container.getRecentCommitProps(data);
     assert.deepEqual(result.recentCommits, data.recentCommits.concat(commits.slice(0, 15)));
+    assert.ok(
+      container.getRecentCommitProps({ ...data }).recentCommits === result.recentCommits,
+      "An unrelated render should reuse all displayed pages",
+    );
+    const updated = { ...data, recentCommits: [...data.recentCommits] };
+    updated.recentCommits[2] = commit("replaced");
+    const refreshed = container.getRecentCommitProps(updated).recentCommits;
+    assert.equal(refreshed[2].getSha(), "replaced");
+    assert.equal(refreshed.length, 30);
     assert.equal(result.hasMoreRecentCommits, true);
     assert.equal(container.state.recentCommitsLoading, false);
   });
