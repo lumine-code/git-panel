@@ -328,6 +328,74 @@ describe("native patch ownership", () => {
     ]);
   });
 
+  function denseRefresh(ending, change = () => {}) {
+    const current = new PatchBuffer();
+    const next = new PatchBuffer();
+    buffers.push(current, next);
+    const lines = (version) =>
+      Array.from({ length: 80 }, (_, file) => [
+        "context",
+        ...Array.from({ length: 8 }, (_, row) => `file ${file} row ${row} ${version}`),
+      ]).flat();
+    const before = lines("old");
+    const after = lines("new value");
+    change(before, after);
+    const buffer = current.getBuffer();
+    buffer.setText(before.join(ending));
+    next.getBuffer().setText(after.join(ending));
+    return { current, next, buffer };
+  }
+
+  for (const ending of ["\n", "\r\n"]) {
+    it(`batches dense rewrites around unchanged ${ending.length === 1 ? "LF" : "CRLF"} context`, (t) => {
+      const { current, next, buffer } = denseRefresh(ending);
+      const before = buffer.getText();
+      const anchor = buffer.markRange(
+        [
+          [360, 1],
+          [360, 5],
+        ],
+        { reversed: true },
+      );
+      const batch = t.mock.method(buffer, "setTextInIndependentRanges");
+      const published = [];
+      leases.push(buffer.onDidChangeText(() => published.push(buffer.getText())));
+      current.adopt(next);
+      assert.equal(batch.mock.callCount(), 1);
+      assert.equal(batch.mock.calls[0].arguments[0].length, 80);
+      assert.deepEqual(published, [next.getBuffer().getText()]);
+      assert.deepEqual(anchor.getRange().serialize(), [
+        [360, 1],
+        [360, 5],
+      ]);
+      assert.ok(anchor.isValid() && anchor.isReversed());
+      buffer.undo();
+      assert.equal(buffer.getText(), before);
+      buffer.redo();
+      assert.equal(buffer.getText(), next.getBuffer().getText());
+    });
+  }
+
+  it("falls back to normal alignment for moved lines and changed context endings", (t) => {
+    for (const change of [
+      (before, after) => {
+        after[400] = before[55];
+      },
+      (_before, after) => {
+        after[360] += "\r";
+      },
+      (_before, after) => {
+        after[359] += "\r";
+      },
+    ]) {
+      const { current, next, buffer } = denseRefresh("\n", change);
+      const align = t.mock.method(buffer, "setTextViaDiff");
+      current.adopt(next);
+      assert.equal(align.mock.callCount(), 1);
+      assert.equal(buffer.getText(), next.getBuffer().getText());
+    }
+  });
+
   it("updates only changed text while preserving markers on untouched rows", () => {
     const originalDiff = diff();
     originalDiff.hunks[0].lines = [" prefix line", "-before token", "+after token", " suffix line"];
