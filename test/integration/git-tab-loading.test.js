@@ -110,21 +110,14 @@ describe("Git tab initial repository loading", () => {
       staging.querySelector(".git-panel-FilePatchListView-path").textContent,
       "current.txt",
     );
-    const progress = root.querySelector(".dock-loading");
-    const delay = progress
-      .getAnimations()
-      .find((animation) => animation.animationName === "lumine-loading-delay");
-    assert.ok(delay);
-    delay.pause();
-    delay.currentTime = 100;
-    assert.equal(getComputedStyle(progress).opacity, "0");
-    delay.finish();
-    assert.equal(getComputedStyle(progress).opacity, "1");
+    const progress = root.querySelector(":scope > .dock-refresh-progress");
+    assert.equal(progress.getAttribute("aria-hidden"), "true");
+    assert.equal(root.querySelector(".dock-loading"), null);
     loading = false;
     await flushViews(() => next.refresh());
     assert.equal(root.inert, false);
     assert.equal(root.getAttribute("aria-busy"), "false");
-    assert.equal(root.querySelector(".dock-loading"), null);
+    assert.equal(root.querySelector(".dock-refresh-progress"), progress);
     assert.equal(root.querySelector(".git-panel-StagingView"), staging);
     assert.equal(
       staging.querySelector(".git-panel-FilePatchListView-path").textContent,
@@ -295,6 +288,7 @@ describe("Git tab initial repository loading", () => {
     assert.equal(loader.getAttribute("role"), "status");
     assert.equal(loader.textContent, "Loading repository…");
     assert.notEqual(loader.querySelector(".dock-loading-icon"), null);
+    assert.equal(view.element.querySelector(".dock-refresh-progress"), null);
     assert.equal(view.element.getAttribute("aria-busy"), "true");
     assert.equal(view.element.querySelector(".git-panel-StagingView"), null);
     assert.equal(view.element.querySelector(".git-panel-CommitView"), null);

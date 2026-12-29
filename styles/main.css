@@ -1010,6 +1010,7 @@ lumine-dock.right .git-panel-CommitDetailView-moreText {
   display: flex;
 }
 .git-panel-Git {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -1024,14 +1025,7 @@ lumine-dock.right .git-panel-CommitDetailView-moreText {
   color: var(--text-color-subtle);
 }
 .git-panel-Git.is-switching-repository {
-  position: relative;
   pointer-events: none;
-}
-.git-panel-Git-switch-progress > .dock-loading {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background-color: var(--tool-panel-background-color, var(--base-background-color));
 }
 .git-panel-Git.no-repository,
 .git-panel-Git.untrusted-repository,
@@ -1080,16 +1074,6 @@ lumine-dock.right .git-panel-CommitDetailView-moreText {
   inset: 0;
   pointer-events: none;
   overflow-wrap: anywhere;
-}
-/* Make the old diff inert at once, but keep its pixels through the shared
-   dock indicator's delay. Fade the entire editor including decorations. */
-.git-panel-PaneItemHost-git-patch > [inert] .git-panel-ChangesView {
-  animation: git-panel-retire-preview 140ms ease-in 200ms forwards;
-}
-@keyframes git-panel-retire-preview {
-  to {
-    opacity: 0;
-  }
 }
 .git-panel-PaneItemHost-git-patch:not([data-active-pane-item]) > .dock-loading {
   display: none;

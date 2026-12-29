@@ -1179,17 +1179,44 @@ describe("pending patch pane item reuse", () => {
     const gate = deferRead("fast.txt");
     const opening = open(uriFor("fast.txt"));
     await waitForRead("fast.txt");
-    const loading = item.getElement().querySelector(".dock-loading");
-    assert.equal(getComputedStyle(loading).opacity, "0");
+    const progress = item.getElement().querySelector(".dock-refresh-progress");
+    assert.equal(getComputedStyle(progress).opacity, "0");
     assert.ok(editor.getElement().closest("[inert]"));
     assert.equal(editor.getText(), original);
     assert.ok(editor.getElement().checkVisibility({ opacityProperty: true }));
     gate.resolve(patchFor("fast.txt"));
     assert.equal(await opening, item);
-    assert.equal(loading.isConnected, false);
+    assert.equal(item.getElement().getAttribute("aria-busy"), "false");
+    assert.equal(getComputedStyle(progress).opacity, "0");
     assert.equal(editor.getElement().closest("[inert]"), null);
     assert.equal(item.getHydratedView().refEditor.get(), editor);
     assert.ok(editor.getText().includes("fast.txt"));
+  });
+
+  it("keeps the diff readable when returning to its tab during a replacement", async () => {
+    stylesheet = lumine.themes.requireStylesheet(
+      path.join(import.meta.dirname, "../..", "styles", "main.css"),
+    );
+    const other = await lumine.workspace.open();
+    const item = await initialItem();
+    const root = item.getElement();
+    const editor = item.getHydratedView().refEditor.get();
+    const gate = deferRead("waiting.txt");
+    const opening = open(uriFor("waiting.txt"));
+    await waitForRead("waiting.txt");
+    const progress = root.querySelector(".dock-refresh-progress");
+    pane.activateItem(other);
+    assert.equal(progress.checkVisibility(), false);
+    pane.activateItem(item);
+    assert.equal(root.getAttribute("aria-busy"), "true");
+    assert.equal(root.querySelector(".dock-loading"), null);
+    assert.ok(editor.getElement().checkVisibility({ opacityProperty: true }));
+    assert.ok(editor.getText().includes("one.txt"));
+    gate.resolve(patchFor("waiting.txt"));
+    assert.equal(await opening, item);
+    assert.ok(editor.getText().includes("waiting.txt"));
+    assert.equal(root.getAttribute("aria-busy"), "false");
+    assert.equal(editor.getElement().closest("[inert]"), null);
   });
 
   it("keeps a later keyboard selection when a pending preview activates", async () => {
@@ -1280,7 +1307,7 @@ describe("pending patch pane item reuse", () => {
     assert.equal(globalThis.callArgs(readPatch).filter(([file]) => file === "two.txt").length, 2);
   });
 
-  it("shows loading over the reused patch and lets the newest selection win", async () => {
+  it("keeps the previous patch visible during a slow refresh and lets the newest selection win", async () => {
     stylesheet = lumine.themes.requireStylesheet(
       path.join(import.meta.dirname, "../..", "styles", "main.css"),
     );
@@ -1305,30 +1332,18 @@ describe("pending patch pane item reuse", () => {
     const oldCursor = editor.getCursorBufferPosition();
     view.goToDiffLine(oldCursor.row === 0 ? 2 : 1);
     assert.deepEqual(editor.getCursorBufferPosition(), oldCursor);
-    const loading = item.getElement().querySelector(".dock-loading");
-    assert.ok(loading.textContent.includes("two.txt"));
+    const root = item.getElement();
+    const progress = root.querySelector(":scope > .dock-refresh-progress");
+    assert.equal(progress.getAttribute("aria-hidden"), "true");
+    assert.equal(root.getAttribute("aria-busy"), "true");
+    assert.equal(root.querySelector(".dock-loading"), null);
     assert.ok(editor.getElement().closest("[inert]"));
-    const changes = item.getElement().querySelector(".git-panel-ChangesView");
-    const animations = [
-      loading
-        .getAnimations()
-        .find((animation) => animation.animationName === "lumine-loading-delay"),
-      changes
-        .getAnimations()
-        .find((animation) => animation.animationName === "git-panel-retire-preview"),
-    ];
-    for (const animation of animations) {
-      assert.ok(animation);
-      animation.pause();
-      animation.currentTime = 100;
-    }
+    const changes = root.querySelector(".git-panel-ChangesView");
+    assert.equal(getComputedStyle(changes).animationName, "none");
+    for (const transition of progress.getAnimations()) transition.finish();
+    assert.ok(visible(progress));
     assert.ok(visible(header));
     assert.ok(visible(editor.getElement()));
-    assert.equal(visible(loading), false);
-    for (const animation of animations) animation.finish();
-    assert.equal(visible(header), false);
-    assert.equal(visible(editor.getElement()), false);
-    assert.ok(visible(item.getElement().querySelector(".dock-loading")));
     assert.equal(item.getTitle(), "Unstaged Changes: two.txt");
     assert.deepEqual(outline, { headers: [], loading: true });
 
@@ -1339,9 +1354,9 @@ describe("pending patch pane item reuse", () => {
 
     const latestOpen = open(uriFor("three.txt"));
     await waitForRead("three.txt");
-    assert.equal(item.getElement().querySelectorAll(".dock-loading").length, 1);
-    assert.equal(item.getElement().querySelector(".dock-loading"), loading);
-    assert.ok(item.getElement().querySelector(".dock-loading").textContent.includes("three.txt"));
+    assert.equal(root.querySelectorAll(".dock-refresh-progress").length, 1);
+    assert.equal(root.querySelector(".dock-refresh-progress"), progress);
+    assert.ok(visible(progress));
     assert.equal(item.getTitle(), "Unstaged Changes: three.txt");
     assert.deepEqual(outline, { headers: [], loading: true });
     latest.resolve(patchFor("three.txt"));
@@ -1350,7 +1365,8 @@ describe("pending patch pane item reuse", () => {
     assert.equal(await previousOpen, undefined);
     await flushViews(() => {});
 
-    assert.equal(item.getElement().querySelector(".dock-loading"), null);
+    assert.equal(root.getAttribute("aria-busy"), "false");
+    assert.equal(root.querySelector(".dock-refresh-progress"), progress);
     assert.equal(editor.getElement().closest("[inert]"), null);
     assert.ok(visible(editor.getElement()));
     assert.equal(outline.headers[0].text, "three.txt");
@@ -1508,7 +1524,7 @@ describe("pending patch pane item reuse", () => {
     assert.equal(item.getTitle(), "Unstaged Changes: one.txt");
     assert.equal(outline[0].text, "one.txt");
     subscription.dispose();
-    assert.equal(item.getElement().querySelector(".dock-loading"), null);
+    assert.equal(item.getElement().getAttribute("aria-busy"), "false");
     assert.equal(editor.getElement().closest("[inert]"), null);
     assert.equal(factory.mock.callCount(), 1);
   });
