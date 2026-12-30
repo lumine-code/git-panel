@@ -265,6 +265,88 @@ describe("staging selection across asynchronous refreshes", () => {
     }
   });
 
+  it("keeps background selections current and reveals only the final editor before paint", async (t) => {
+    const workspace = lumine.workspace;
+    const host = workspace.getElement();
+    host.style.cssText = "position:fixed;left:0;top:0;width:900px;height:680px";
+    globalThis.attachToDOM(host);
+    const panel = (id) => {
+      const item = document.createElement("div");
+      item.getURI = () => "staging-sample://" + id;
+      item.getDefaultLocation = () => "right";
+      item.getAllowedLocations = () => ["right"];
+      item.copy = () => panel(id);
+      return item;
+    };
+    const dockItem = panel("git");
+    const other = panel("other");
+    workspace.showDockItem(dockItem);
+    const pane = workspace.paneForItem(dockItem);
+    const files = Array.from({ length: 1000 }, (_, i) => `row-${i}.txt`);
+    view = new StagingView({
+      workspace,
+      dockItem,
+      commands: lumine.commands,
+      workingDirectoryPath,
+      unstagedChanges: changesFor(...files),
+      stagedChanges: [],
+    });
+    dockItem.appendChild(view.element);
+    const { viewport, element: list } = view.lists.get("unstaged");
+    list.style.cssText = "height:150px;flex:none;width:240px;overflow:auto";
+    await flushViews(async () => {});
+    assert.equal(list.clientHeight, 150);
+    const follow = (index) => view.followEditor(path.join(workingDirectoryPath, files[index]));
+    const reveal = t.mock.method(viewport, "reveal");
+    const mount = t.mock.method(viewport, "mount");
+    const check = (index) => {
+      assert.deepEqual(selectedPaths(), [files[index]]);
+      const rect = viewport.elementAt(index).getBoundingClientRect();
+      const bounds = list.getBoundingClientRect();
+      assert.ok(
+        rect.height > 0 && rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1,
+        "Current editor row must already be visible",
+      );
+    };
+
+    pane.activateItem(other);
+    follow(350);
+    follow(900);
+    assert.deepEqual(view.getSelectedItemFilePaths(), [files[900]]);
+    assert.equal(reveal.mock.callCount(), 0);
+    assert.equal(mount.mock.callCount(), 0);
+    pane.activateItem(dockItem);
+    follow(650);
+    check(650);
+    await Promise.resolve();
+    check(650);
+    assert.deepEqual(globalThis.callArgs(reveal), [[650]]);
+
+    const dock = workspace.getRightDock();
+    dock.hide();
+    follow(800);
+    follow(250);
+    dock.show();
+    await Promise.resolve();
+    check(250);
+    await new Promise(requestAnimationFrame);
+    check(250);
+    assert.deepEqual(globalThis.callArgs(reveal), [[650], [250]]);
+
+    list.scrollTop = 0;
+    list.dispatchEvent(new Event("scroll"));
+    pane.activateItem(other);
+    pane.activateItem(dockItem);
+    await Promise.resolve();
+    assert.equal(list.scrollTop, 0, "A dock toggle must respect manual scrolling");
+    assert.deepEqual(globalThis.callArgs(reveal), [[650], [250]]);
+    pane.activateItem(other);
+    follow(900);
+    pane.activateItem(dockItem);
+    await view.destroy();
+    assert.equal(reveal.mock.callCount(), 2, "Unloading cancels pending reveals");
+  });
+
   it("keeps a manual range when a different editor becomes active", async (t) => {
     const changes = await createView(t);
     await click(changes[1]);

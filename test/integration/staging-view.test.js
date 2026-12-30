@@ -334,25 +334,50 @@ describe("native staging list updates", () => {
     ]);
   });
 
-  it("keeps every row's DOM identity and renders only changed selections", async (t) => {
+  it("keeps every row's DOM identity and moves selection without rendering row contents", async (t) => {
     await createView();
     const before = Array.from(view.element.querySelectorAll(".git-panel-FilePatchListView-item"));
     const render = t.mock.method(FilePatchListItemView.prototype, "render");
     const renderList = t.mock.method(view, "render");
     await flushViews(() => view.selectNext());
-    assert.ok(render.mock.callCount() <= 2);
-    assert.deepEqual(
-      Array.from(view.element.querySelectorAll(".git-panel-FilePatchListView-item")),
-      before,
+    assert.equal(render.mock.callCount(), 0);
+    const after = Array.from(view.element.querySelectorAll(".git-panel-FilePatchListView-item"));
+    assert.equal(after.length, before.length);
+    assert.ok(
+      after.every((row, i) => row === before[i]),
+      "The visible rows must stay mounted",
     );
     assert.equal(
       view.element.querySelectorAll(".git-panel-FilePatchListView-item.is-selected").length,
       1,
     );
     assert.equal(renderList.mock.callCount(), 0);
-    render.mock.resetCalls();
+    const first = view.element.querySelector(".is-selected");
     await flushViews(() => view.selectNext());
-    assert.equal(render.mock.callCount(), 2);
+    assert.equal(render.mock.callCount(), 0);
+    assert.equal(first.classList.contains("is-selected"), false);
+    assert.ok(first.nextElementSibling.classList.contains("is-selected"));
+  });
+
+  it("refreshes saved list targets locally and workspace commands on status changes", async (t) => {
+    const invalidateAvailability = t.mock.fn();
+    const commands = { add: (...args) => lumine.commands.add(...args), invalidateAvailability };
+    await createView(3, { commands });
+    const target = view.element.querySelector(".git-panel-FilePatchListView-path");
+    const outside = document.createElement("input");
+    globalThis.attachToDOM(outside);
+    outside.focus();
+    invalidateAvailability.mock.resetCalls();
+    await flushViews(() => view.selectNext());
+    const calls = globalThis.callArgs(invalidateAvailability);
+    assert.equal(calls.length, 1);
+    const scope = calls[0][0].target;
+    assert.ok(scope.contains(target) && !scope.contains(outside), "Only staging targets changed");
+    assert.ok(document.activeElement === outside, "The saved target should stay unfocused");
+
+    invalidateAvailability.mock.resetCalls();
+    await flushViews(() => view.update({ ...view.props, unstagedChanges: [] }));
+    assert.deepEqual(globalThis.callArgs(invalidateAvailability), [[]]);
   });
 
   it("leaves file rows and summary text alone when only preview state changes", async (t) => {
