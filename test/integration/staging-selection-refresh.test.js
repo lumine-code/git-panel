@@ -310,6 +310,13 @@ describe("staging selection across asynchronous refreshes", () => {
     };
 
     pane.activateItem(other);
+    const revealBar = t.mock.method(lumine.scrollbars, "reveal");
+    follow(0);
+    view.selectFirst();
+    follow(999);
+    view.selectLast();
+    assert.equal(revealBar.mock.callCount(), 0);
+    revealBar.mock.restore();
     follow(350);
     follow(900);
     assert.deepEqual(view.getSelectedItemFilePaths(), [files[900]]);
