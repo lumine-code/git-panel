@@ -23,6 +23,55 @@ describe("Repository state lifecycle", () => {
     assert.equal(repository.transition.mock.callCount(), 0);
   });
 
+  it("reports failed discovery and retries only on new demand for the directory", async (t) => {
+    const { createRepoSym } = requireCurrent("../../lib/models/workdir-context.js");
+    const Pool = requireCurrent("../../lib/models/workdir-context-pool.js").default;
+    const failure = new Error("Cannot read repository metadata");
+    const directory = "/unavailable-repository";
+    const destroy = t.mock.fn();
+    let attempts = 0;
+    const pool = new Pool({
+      [createRepoSym]: () =>
+        new Repository(directory, {
+          resolveDotGitDir: async () => {
+            if (++attempts === 1) throw failure;
+            return null;
+          },
+          destroy,
+        }),
+    });
+    t.after(() => pool.clear());
+    const first = pool.add(directory).getRepository();
+    const load = first.getLoadPromise();
+    assert.ok(pool.add(directory).getRepository() === first, "share the pending discovery");
+    await assert.rejects(load, (error) => error === failure);
+    await assert.rejects(first.getLoadPromise(), (error) => error === failure);
+    assert.equal(attempts, 1);
+    const handle = pool.retain(directory);
+    t.after(() => handle.dispose());
+    await handle.ready;
+    const replacement = handle.context.getRepository();
+    assert.ok(replacement !== first, "a new repository owns the retry");
+    assert.ok(replacement.isEmpty());
+    assert.ok(first.isDestroyed());
+    assert.equal(destroy.mock.callCount(), 1);
+    assert.equal(attempts, 2);
+  });
+
+  it("settles a load failure for every observer, including a late history reader", async (t) => {
+    const failure = new Error("Cannot read history");
+    const repository = new Repository("/history", {
+      resolveDotGitDir: async () => "/history/.git",
+      getConfig: async () => {
+        throw failure;
+      },
+    });
+    t.after(() => repository.destroy());
+    const load = repository.getLoadPromise();
+    await assert.rejects(load, (error) => error === failure);
+    await assert.rejects(repository.getLoadPromise(), (error) => error === failure);
+  });
+
   it("does not resume a loading transition after the repository was destroyed", async (t) => {
     let finishDiscovery;
     const discovery = new Promise((resolve) => (finishDiscovery = resolve));

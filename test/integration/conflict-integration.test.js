@@ -2,6 +2,7 @@
 /** @jsx h */
 import { describe, beforeEach, afterEach, it } from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 
 import fs from "fs";
 import os from "os";
@@ -13,7 +14,8 @@ import GitTabController from "../../lib/controllers/git-tab-controller.js";
 import GitShellOutStrategy from "../../lib/git-shell-out-strategy.js";
 import Conflict from "../../lib/models/conflicts/conflict.js";
 import ResolutionProgress from "../../lib/models/conflicts/resolution-progress.js";
-import Repository from "../../lib/models/repository.js";
+
+const requireCurrent = createRequire(import.meta.url);
 
 async function nextTurn() {
   await new Promise((resolve) => setImmediate(resolve));
@@ -46,6 +48,9 @@ describe("conflict resolution against a real Git repository", () => {
       initialBranch: "main",
     });
     strategy = new GitShellOutStrategy(workingDirectory);
+    // A previous suite can reload the package. Repository and its lazy
+    // state constructors must share the same registration map.
+    const Repository = requireCurrent("../../lib/models/repository.js").default;
     panelRepository = new Repository(workingDirectory);
     await panelRepository.getLoadPromise();
     await strategy.setConfig("user.name", "Git Panel Conflict Specs");
