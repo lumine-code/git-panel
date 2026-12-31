@@ -285,6 +285,67 @@ describe("recent commit history interactions", () => {
     assert.ok(messageFor("first"));
   });
 
+  for (const loading of [false, true]) {
+    it(`starts a repository switched behind a dock tab at its latest commit${loading ? " after loading" : ""}`, async (t) => {
+      const port = view.element;
+      port.style.cssText = "width:400px;height:120px;overflow:auto";
+      const history = (prefix, length) => Array.from({ length }, (_, i) => makeCommit(prefix + i));
+      const publish = (next) => flushViews(() => view.update({ ...view.props, ...next }));
+      await publish({ commits: history("a", 60), selectedCommitSha: "a0" });
+      port.scrollTop = 850;
+      port.dispatchEvent(new Event("scroll"));
+      assert.equal(port.scrollTop, 850);
+      port.style.display = "none";
+      assert.equal(port.clientHeight, 0);
+      const repository = {};
+      if (loading) await publish({ repository, commits: [], selectedCommitSha: null });
+      const loadMore = t.mock.fn(async () => false);
+      await publish({
+        repository,
+        commits: history("b", 15),
+        selectedCommitSha: "b0",
+        hasMoreCommits: true,
+        loadMoreCommits: loadMore,
+      });
+      port.style.removeProperty("display");
+      if (loading) port.dispatchEvent(new Event("scroll"));
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      assert.equal(port.scrollTop, 0);
+      assert.equal(loadMore.mock.callCount(), 0, "ignore the old repository's scroll");
+      assert.ok(messageFor("b0")?.closest("li").classList.contains("is-selected"));
+      assert.ok(!port.querySelector('[data-commit-sha^="a"]'));
+      port.scrollTop = 115;
+      port.dispatchEvent(new Event("scroll"));
+      await new Promise(requestAnimationFrame);
+      assert.equal(port.scrollTop, 115);
+      port.scrollTop = port.scrollHeight;
+      port.dispatchEvent(new Event("scroll"));
+      assert.equal(loadMore.mock.callCount(), 1);
+    });
+  }
+
+  it("respects a new scroll made before the first resize of the replacement history", async () => {
+    const port = view.element;
+    port.style.cssText = "width:400px;height:120px;overflow:auto";
+    const history = Array.from({ length: 60 }, (_, i) => makeCommit(String(i)));
+    await flushViews(() =>
+      view.update({ ...view.props, commits: history, selectedCommitSha: "0" }),
+    );
+    port.scrollTop = 850;
+    port.dispatchEvent(new Event("scroll"));
+    port.style.display = "none";
+    assert.equal(port.clientHeight, 0);
+    await flushViews(() => view.update({ ...view.props, repository: {} }));
+    port.style.removeProperty("display");
+    port.dispatchEvent(new PointerEvent("pointerdown", { buttons: 1 }));
+    assert.equal(port.scrollTop, 0);
+    port.scrollTop = 115;
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    assert.equal(port.scrollTop, 115);
+  });
+
   it("returns to the selected first commit on Home after manually scrolling elsewhere", async () => {
     view.element.style.cssText = "width:400px;height:120px;overflow:auto";
     const history = Array.from({ length: 1000 }, (_, i) => makeCommit(String(i)));
