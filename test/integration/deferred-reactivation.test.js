@@ -126,6 +126,35 @@ describe("git-panel reactivation", () => {
     assert.equal(lumine.workspace.paneForURI(uri).itemForURI(uri), item);
   });
 
+  it("can open diagnostics before mounting the Git tab and rebind the tab after reload", async () => {
+    invokeGitController.mock.restore();
+    const workspace = lumine.workspace;
+    const workspaceElement = workspace.getElement();
+    const cacheUri = "lumine-git://debug/cache";
+    await lumine.commands.dispatch(workspaceElement, COMMAND_NAME);
+    await globalThis.waitForFrames(() => workspace.getPaneItemForURI(cacheUri)?.isHydrated(), {
+      description: "the cache report to open on its own",
+    });
+    const report = workspace.getPaneItemForURI(cacheUri);
+    assert.ok(!workspace.getPaneItemForURI(GIT_TAB_URI));
+    const show = async () => {
+      await lumine.commands.dispatch(workspaceElement, "git-panel:toggle-focus");
+      await globalThis.waitForFrames(() => workspace.getPaneItemForURI(GIT_TAB_URI)?.isHydrated(), {
+        description: "the requested Git tab to finish loading",
+      });
+      const tab = workspace.getPaneItemForURI(GIT_TAB_URI);
+      assert.ok(workspace.getActivePaneItem() === tab, "Git is the active tab");
+      return tab;
+    };
+    const first = await show();
+    assert.ok(workspace.getPaneItemForURI(cacheUri) === report, "the report stays open");
+    await lumine.packages.unloadPackage(PACKAGE_NAME, { serialize: false });
+    assert.ok(first.isDestroyed() && report.isDestroyed());
+    await lumine.packages.startPackage(PACKAGE_PATH);
+    const second = await show();
+    assert.ok(first !== second, "a new package owns the new Git tab");
+  });
+
   it("reveals the loading host before starting and hydrates that same item", async (t) => {
     let paint;
     t.mock.method(lumine.views, "afterNextPaint", (callback) => {
