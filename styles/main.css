@@ -1245,10 +1245,18 @@ pre.git-panel-Message-description {
 .git-panel-RecentCommit-authors {
   position: absolute;
   display: flex;
+  /* Lay out the expanded stack once. Only the visible avatars accept
+     hover until the pointer enters, then cover the gaps between them. */
+  pointer-events: none;
+}
+.git-panel-RecentCommit-authors:hover {
+  pointer-events: auto;
 }
 .git-panel-RecentCommit-avatar {
   position: relative;
-  margin-right: -13px;
+  pointer-events: auto;
+  flex: none;
+  margin-right: 1px;
   width: 16px;
   height: 16px;
   border-radius: var(--ui-border-radius);
@@ -1256,7 +1264,7 @@ pre.git-panel-Message-description {
   background-color: color-mix(in srgb, var(--text-color) 15%, var(--base-background-color));
   box-shadow: 1px 0 var(--base-background-color);
   overflow: hidden;
-  transition: margin 0.12s cubic-bezier(0.5, 0.1, 0, 1);
+  transition: translate 0.12s cubic-bezier(0.5, 0.1, 0, 1);
 }
 .git-panel-RecentCommit-avatar > img {
   display: block;
@@ -1268,10 +1276,12 @@ pre.git-panel-Message-description {
 }
 .git-panel-RecentCommit-avatar:nth-child(2) {
   z-index: 2;
+  translate: -14px;
   opacity: 0.7;
 }
 .git-panel-RecentCommit-avatar:nth-child(3) {
   z-index: 1;
+  translate: -28px;
   opacity: 0.4;
 }
 .git-panel-RecentCommit-avatar:nth-child(n + 4) {
@@ -1282,9 +1292,11 @@ pre.git-panel-Message-description {
   box-shadow: none;
 }
 .git-panel-RecentCommit-authors:hover .git-panel-RecentCommit-avatar {
-  display: inline-block;
-  margin-right: 1px;
+  translate: none;
   opacity: 1;
+}
+.git-panel-RecentCommit-authors:hover .git-panel-RecentCommit-avatar:nth-child(n + 4) {
+  display: block;
 }
 .git-panel-RecentCommit-message {
   flex: 1;

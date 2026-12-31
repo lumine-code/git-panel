@@ -21,6 +21,30 @@ describe("git panel theme roles", () => {
     stylesheet.dispose();
   });
 
+  it("stacks recent authors without contracting their flex layout", () => {
+    container.style.cssText = "position:fixed;left:-500px;width:300px";
+    const authors = document.createElement("span");
+    authors.className = "git-panel-RecentCommit-authors";
+    for (let i = 0; i < 4; i++) {
+      const avatar = document.createElement("span");
+      avatar.className = "git-panel-RecentCommit-avatar";
+      authors.append(avatar);
+    }
+    container.append(authors);
+    const [first, second, third, fourth] = authors.children;
+    const start = first.getBoundingClientRect().left;
+    assert.equal(first.offsetWidth, 16);
+    assert.equal(second.offsetLeft - first.offsetLeft, 17);
+    assert.equal(third.offsetLeft - first.offsetLeft, 34);
+    assert.equal(second.getBoundingClientRect().left - start, 3);
+    assert.equal(third.getBoundingClientRect().left - start, 6);
+    assert.equal(fourth.offsetWidth, 0);
+    assert.equal(getComputedStyle(authors).pointerEvents, "none");
+    assert.equal(getComputedStyle(second).pointerEvents, "auto");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    assert.equal(getComputedStyle(second).transitionProperty, reduced ? "none" : "translate");
+  });
+
   it("keeps patch controls on UI surfaces and preview text on its syntax surface", () => {
     container.style.cssText +=
       "; --text-color: rgb(220,230,240); --text-color-highlight: rgb(230,240,250); --base-background-color: rgb(10,20,30); --panel-heading-background-color: rgb(20,30,40); --syntax-background-color: rgb(240,240,240); --syntax-text-color: rgb(30,30,30);";
