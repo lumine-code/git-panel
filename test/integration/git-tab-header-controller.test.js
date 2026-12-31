@@ -66,11 +66,82 @@ describe("repository selection during background updates", () => {
 
   it("restores the active repository if a previewed folder disappears", async (t) => {
     const header = mountHeader(t);
-    header.handleWheel({ deltaY: 100, preventDefault() {} });
+    header.handleWheel(new WheelEvent("wheel", { deltaY: 100, cancelable: true }));
     await flushViews(() => header.update({ ...header.props, workdirs: ["first", "third"] }));
     assert.equal(header.selectRef.value, "first");
     assert.equal(header.wheelCommitTimeout, null);
     assert.equal(header.props.handleWorkDirSelect.mock.callCount(), 0);
+  });
+
+  it("does not override a newer active repository when a wheel preview expires", async (t) => {
+    const header = mountHeader(t);
+    const select = header.selectRef.controller;
+    select.element.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, bubbles: true }));
+    assert.equal(select.value, "second");
+    await flushViews(() => header.update({ ...header.props, workdir: "third" }));
+    assert.equal(select.value, "third");
+    assert.equal(header.wheelCommitTimeout, null);
+    assert.equal(header.props.handleWorkDirSelect.mock.callCount(), 0);
+  });
+
+  it("drops the preview if the repository starts changing before the next render", async (t) => {
+    const header = mountHeader(t);
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    header.handleWheel(new WheelEvent("wheel", { deltaY: 120, cancelable: true }));
+    const update = header.update({ ...header.props, changingWorkDir: true });
+    t.mock.timers.tick(200);
+    assert.equal(header.props.handleWorkDirSelect.mock.callCount(), 0);
+    t.mock.timers.reset();
+    await update;
+    assert.equal(header.selectRef.value, "first");
+  });
+
+  it("expires partial steps and commits only the latest continuous preview", (t) => {
+    const header = mountHeader(t);
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const step = (deltaY) =>
+      header.handleWheel(new WheelEvent("wheel", { deltaY, cancelable: true }));
+    step(40);
+    t.mock.timers.tick(200);
+    step(30);
+    assert.equal(header.selectRef.value, "first");
+    step(30);
+    assert.equal(header.selectRef.value, "second");
+    t.mock.timers.tick(150);
+    step(120);
+    assert.equal(header.selectRef.value, "third");
+    t.mock.timers.tick(150);
+    step(-1);
+    t.mock.timers.tick(199);
+    assert.equal(header.props.handleWorkDirSelect.mock.callCount(), 0);
+    t.mock.timers.tick(1);
+    assert.deepEqual(globalThis.callArgs(header.props.handleWorkDirSelect), [["third"]]);
+    assert.equal(header.wheelCommitTimeout, null);
+  });
+
+  it("uses only unclaimed vertical input and normalizes line and page steps", (t) => {
+    const header = mountHeader(t);
+    const select = header.selectRef.controller;
+    const parent = t.mock.fn();
+    header.element.addEventListener("wheel", parent);
+    const send = (options, claimed = false) => {
+      const event = new WheelEvent("wheel", { cancelable: true, bubbles: true, ...options });
+      if (claimed) event.preventDefault();
+      select.element.dispatchEvent(event);
+      return event;
+    };
+    assert.equal(send({ deltaX: 120 }).defaultPrevented, false);
+    send({ deltaY: 120 }, true);
+    assert.equal(header.wheelCommitTimeout, null);
+    assert.equal(parent.mock.callCount(), 2);
+    assert.equal(send({ deltaMode: WheelEvent.DOM_DELTA_LINE, deltaY: 3 }).defaultPrevented, true);
+    assert.equal(select.value, "first");
+    send({ deltaY: 12 });
+    assert.equal(select.value, "second");
+    send({ deltaY: 8 });
+    send({ deltaMode: WheelEvent.DOM_DELTA_PAGE, deltaY: -1 });
+    assert.equal(select.value, "first");
+    assert.equal(parent.mock.callCount(), 2);
   });
 });
 

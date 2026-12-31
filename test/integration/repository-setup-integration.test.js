@@ -67,6 +67,11 @@ describe("Git Panel repository setup service integration", () => {
     const form = document.querySelector(".git-center-repository-dialog");
     assert.equal(form.getModel().getValues().destinationPath, directory);
     await lumine.commands.dispatch(form, "core:confirm");
+    // On failure the dialog stays open for a retry. Surface its error
+    // instead of waiting indefinitely for a user to resolve the form.
+    const error = () => form.querySelector(".git-center-repository-dialog-status.text-error");
+    await conditionPromise(() => !form.isConnected || error(), "repository setup to finish");
+    assert.ok(!error(), error()?.textContent);
     const repository = await initialize.mock.calls.at(-1).result;
     assert.equal(path.normalize(repository.getWorkingDirectory()), path.normalize(directory));
     assert.ok(invalidate.mock.callCount() > 0);
