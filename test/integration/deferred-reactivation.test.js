@@ -247,6 +247,31 @@ describe("git-panel reactivation", () => {
     assert.equal(await item.whenHydrated(), null);
   });
 
+  it("retires a closed tab between loads and starts only the replacement", async (t) => {
+    let paint;
+    t.mock.method(lumine.views, "afterNextPaint", (callback) => {
+      paint = callback;
+      return new Disposable();
+    });
+    const target = lumine.workspace.getElement();
+    await lumine.commands.dispatch(target, "git-panel:toggle-git-tab");
+    const pane = lumine.workspace.paneForURI(GIT_TAB_URI);
+    const first = pane.itemForURI(GIT_TAB_URI);
+    const start = paint();
+    assert.equal(activateRuntime.mock.callCount(), 0);
+    await pane.destroyItem(first, true);
+    await start;
+    assert.ok((await first.whenHydrated()) === null, "never mounts the retired view");
+    assert.equal(activateRuntime.mock.callCount(), 0);
+
+    await lumine.commands.dispatch(target, "git-panel:toggle-focus");
+    const second = lumine.workspace.getPaneItemForURI(GIT_TAB_URI);
+    assert.ok(second && second !== first, "opens a new Git tab");
+    await paint();
+    assert.ok(await second.whenHydrated());
+    assert.equal(activateRuntime.mock.callCount(), 1);
+  });
+
   it("keeps the configured startup tab in its dock without taking focus", async (t) => {
     await lumine.packages.deactivatePackage(PACKAGE_NAME);
     const startupSetting = "git-panel.openGitTabOnStart";
