@@ -24,7 +24,7 @@ For a scrolling check, run `lumine --test test/integration/full-width-diff-heade
 
 ### Rapid reversals
 
-Side by Side uses the editor's scroll link when available. During a wheel takeover the active column can keep its physical scrollport stationary until the animation ends. Compare the rendered rows, gutters and shared header positions during motion. Check the physical offsets separately after settling, accounting for the wheel multiplier. The header overlays have no scrollbars of their own, so moving them can skip scrollbar discovery across all file and hunk controls.
+Side by Side uses the editor's scroll link when available. If a gesture crosses between matching columns during a wheel glide, the same animator handles the next vertical impulse. Compare the rendered rows, gutters and shared header positions during motion. Check the physical offsets separately after settling, accounting for the wheel multiplier. The header overlays have no scrollbars of their own, so moving them can skip scrollbar discovery across all file and hunk controls.
 
 For a stress check, open a wrapped comparison with multiple files and enough short hunks for headers to pass under the pointer. Start at 1,600 px with unit wheel gain and at least 12,000 px of scroll range. Send 96 vertical wheel inputs of 105 px at 7 ms intervals. Both columns should finish at 11,680 px. Repeat from the same start, moving to the opposite column after 48 inputs and changing the remaining deltas to −83 px. A reversal cancels unfinished easing, so check the turn position and the direction of the next update. An older frame must never cancel the new gesture.
 
