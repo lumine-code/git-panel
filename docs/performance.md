@@ -21,3 +21,11 @@ Run `lumine --test benchmark/status-refresh.test.js` from the package directory.
 Each notification should read status once. The existing controls should keep their command registrations, repository subscriptions, selected option and visible rows. Opening the co-author input starts the author query. Closing it releases the observer. The history and staging lists follow keyboard navigation while preserving a manual scroll position during unrelated updates.
 
 For a scrolling check, run `lumine --test test/integration/full-width-diff-headers.test.js test/integration/side-by-side-soft-wrap.test.js`. The diff overlays measure spacers after the editor projects a new set of block decorations. While the editor reuses the same blocks, the overlays follow the rendered scroll offset or the native scroll timeline. The native test checks a header entering the viewport before delivery of the scroll event.
+
+### Rapid reversals
+
+Side by Side uses the editor's scroll link when available. During a wheel takeover the active column can keep its physical scrollport stationary until the animation ends. Compare the rendered rows, gutters and shared header positions during motion. Check the physical offsets separately after settling, accounting for the wheel multiplier. The header overlays have no scrollbars of their own, so moving them can skip scrollbar discovery across all file and hunk controls.
+
+For a stress check, open a wrapped comparison with multiple files and enough short hunks for headers to pass under the pointer. Start at 1,600 px with unit wheel gain and at least 12,000 px of scroll range. Send 96 vertical wheel inputs of 105 px at 7 ms intervals. Both columns should finish at 11,680 px. Repeat from the same start, moving to the opposite column after 48 inputs and changing the remaining deltas to −83 px. A reversal cancels unfinished easing, so check the turn position and the direction of the next update. An older frame must never cancel the new gesture.
+
+Record input queue delay and Chromium presentation intervals separately. Measure the idle refresh interval in the same window and count missed animation callbacks against it. Repeat the run with geometry checks enabled to detect missing or shifted headers without forcing layout in the timing run.

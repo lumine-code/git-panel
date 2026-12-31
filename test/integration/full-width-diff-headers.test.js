@@ -270,11 +270,30 @@ describe("full-width diff controls", () => {
     component.scrollAnimator.finish();
     assert.equal(before.getScrollTop(), 100);
     assert.equal(after.getScrollTop(), 100);
+    // The pointer crosses to After while Before owns a glide. A shared
+    // header then takes the next impulse before either pane paints.
+    assert.equal(wheel(200), true);
+    component.scrollAnimator.advance(16);
+    const turn = before.getScrollTop();
+    assert.ok(turn > 100 && turn < 200);
+    const otherPort = after.getComponent().nativeScroll.port;
+    otherPort.addEventListener("wheel", (event) => event.stopPropagation(), { once: true });
+    otherPort.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 10 }));
+    assert.equal(wheel(-80), true);
+    component.scrollAnimator.finish();
+    assert.ok(before.getScrollTop() < turn);
+    assert.equal(before.getScrollTop(), after.getScrollTop());
     await paint();
     assertEdges();
   });
 
   for (const mode of ["unified", "side-by-side"]) {
+    it(`excludes the moving ${mode} header surface from scrollbar discovery`, async (t) => {
+      await mount(t, mode);
+      const surface = records()[0].element.closest(".git-panel-FullWidthBlockSurface");
+      assert.equal(surface.parentElement.dataset.scrollbar, "none");
+    });
+
     it(`moves ${mode} headers with text while native scroll notifications are delayed`, async (t) => {
       enableScrollMotion(t);
       container.classList.add("item-views");
