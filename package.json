@@ -73,7 +73,7 @@
     }
   },
   "dependencies": {
-    "@lumine-code/etch": "github:lumine-code/etch#fe98a8fde74ce6a0e4b2f18705d45210f9cdaec3",
+    "@lumine-code/etch": "github:lumine-code/etch#38dc2a4768634998d04632a3c6ce2022fd244902",
     "classnames": "2.5.1",
     "dayjs": "^1.11.23",
     "diff": "^10.0.1",
