@@ -212,71 +212,144 @@ describe("full-width diff controls", () => {
     assertEdges();
   });
 
-  it("moves unified headers with text while native scroll notifications are delayed", async (t) => {
+  it("continues a wheel sequence across a shared header after an immediate scrollend", async (t) => {
     enableScrollMotion(t);
     container.classList.add("item-views");
-    const diff = file("reserve.txt");
-    diff.hunks = Array.from({ length: 30 }, (_, index) => ({
-      oldStartLine: 10 * index + 1,
-      newStartLine: 10 * index + 1,
-      oldLineCount: 1,
-      newLineCount: 1,
-      heading: `section ${index}`,
-      lines: [`-old ${index}`, `+new ${index}`],
-    }));
-    await mount(t, "unified", { diffs: [diff] });
-    const [element] = editors();
-    // Keep the logical offset distinct from the native scroll position.
-    element.getModel().update({ wheelScrollMultiplier: 0.5 });
-    await paint();
-    const component = element.getComponent();
-    const port = component.refs.clientContainer;
-    assert.ok(component.nativeScroll);
-    const hunk = records().find(
-      (record) =>
-        record.element.querySelector(".git-panel-HunkHeaderView") &&
-        record.nativeSpacer?.isConnected,
-    );
-    const top = () => hunk.element.getBoundingClientRect().top;
-    const initial = top();
-    const bottom = element.getBoundingClientRect().bottom;
-    const below = records().find(
-      (record) =>
-        record.nativeSpacer?.isConnected &&
-        record.nativeSpacer.getBoundingClientRect().top > bottom,
-    );
-    assert.ok(below, "A reserved header starts below the viewport");
-    const travel = Math.ceil(below.nativeSpacer.getBoundingClientRect().top - bottom) + 32;
-    const hold = (event) => event.stopImmediatePropagation();
-    port.addEventListener("scrollend", hold, true);
-    port.scrollTop = 2;
-    port.dispatchEvent(new Event("scroll"));
-    port.addEventListener("scroll", hold, true);
-    try {
-      port.scrollTop = travel * 2;
-      await new Promise(requestAnimationFrame);
-      await new Promise(requestAnimationFrame);
-      assert.equal(element.getScrollTop(), 1);
-      assert.ok(top() < initial - 10);
-      assert.ok(Math.abs(top() - hunk.nativeSpacer.getBoundingClientRect().top) < 1);
-      assert.equal(below.element.style.visibility, "visible");
-      const revealed = below.element.getBoundingClientRect().top;
-      assert.ok(revealed < bottom);
-      assert.ok(Math.abs(revealed - below.nativeSpacer.getBoundingClientRect().top) < 1);
-    } finally {
-      port.removeEventListener("scroll", hold, true);
-      port.removeEventListener("scrollend", hold, true);
+    await mount(t, "side-by-side");
+    const [before, after] = editors();
+    if (!before.linkScroll) {
+      assert.ok(editors().every((element) => !element.getComponent().nativeScroll));
+      return;
     }
+    for (const element of editors()) element.getModel().update({ wheelScrollMultiplier: 0.5 });
+    await paint();
+    const port = before.getComponent().nativeScroll.port;
+    const target = records()[0].element;
+    // Let the patch see the source column, then simulate Chromium's
+    // default action without invoking the editor's synthetic wheel fallback.
+    port.addEventListener("wheel", (event) => event.stopPropagation(), { once: true });
+    port.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 20 }));
+    port.scrollTop = 20;
     port.dispatchEvent(new Event("scroll"));
     port.dispatchEvent(new Event("scrollend"));
-    await paint();
-    assertEdges();
-    element.getModel().update({ nativeScrolling: false });
+    assert.equal(after.getScrollTop(), 10);
+    const wheel = (deltaY, cancelable = true) => {
+      const event = new WheelEvent("wheel", { bubbles: true, deltaY, cancelable });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    assert.equal(wheel(80, false), false);
+    assert.equal(port.scrollTop, 20);
+    for (const [delta, top] of [
+      [80, 100],
+      [-60, 40],
+    ]) {
+      assert.equal(wheel(delta), true);
+      assert.equal(port.scrollTop, top);
+      port.dispatchEvent(new Event("scroll"));
+      port.dispatchEvent(new Event("scrollend"));
+      assert.equal(before.getScrollTop(), top / 2);
+      assert.equal(after.getScrollTop(), top / 2);
+    }
+    // Two header pulses can take the viewport past a completed native step.
+    const component = before.getComponent();
+    component.nativeScroll.rememberWheel(0, 2, false);
+    port.scrollTop = 42;
+    port.dispatchEvent(new Event("scroll"));
+    port.dispatchEvent(new Event("scrollend"));
+    for (const top of [50, 60]) {
+      assert.equal(wheel(top - port.scrollTop), true);
+      assert.equal(port.scrollTop, top);
+      port.dispatchEvent(new Event("scroll"));
+      port.dispatchEvent(new Event("scrollend"));
+    }
+    // Keep an unpainted step when Chromium is still behind the target.
+    component.nativeScroll.rememberWheel(0, 100, false);
+    assert.equal(wheel(40), true);
+    assert.equal(component.scrollAnimator.targetScrollTop, 100);
+    component.scrollAnimator.finish();
+    assert.equal(before.getScrollTop(), 100);
+    assert.equal(after.getScrollTop(), 100);
     await paint();
     assertEdges();
   });
 
   for (const mode of ["unified", "side-by-side"]) {
+    it(`moves ${mode} headers with text while native scroll notifications are delayed`, async (t) => {
+      enableScrollMotion(t);
+      container.classList.add("item-views");
+      const diff = file("reserve.txt");
+      diff.hunks = Array.from({ length: 30 }, (_, index) => ({
+        oldStartLine: 10 * index + 1,
+        newStartLine: 10 * index + 1,
+        oldLineCount: 1,
+        newLineCount: 1,
+        heading: `section ${index}`,
+        lines: [`-old ${index}`, `+new ${index}`],
+      }));
+      await mount(t, mode, { diffs: [diff] });
+      const element = editors().at(-1);
+      if (mode === "side-by-side" && !element.linkScroll) {
+        element.setScrollTop(48);
+        await paint();
+        assert.equal(editors()[0].getScrollTop(), 48);
+        assertEdges();
+        return;
+      }
+      // Keep the logical offset distinct from the native scroll position.
+      for (const editor of editors()) editor.getModel().update({ wheelScrollMultiplier: 0.5 });
+      await paint();
+      const component = element.getComponent();
+      const port = component.refs.clientContainer;
+      assert.ok(component.nativeScroll);
+      const hunk = records().find(
+        (record) =>
+          record.element.querySelector(".git-panel-HunkHeaderView") &&
+          record.nativeSpacer?.isConnected,
+      );
+      const top = () => hunk.element.getBoundingClientRect().top;
+      const initial = top();
+      const bottom = element.getBoundingClientRect().bottom;
+      const below = records().find(
+        (record) =>
+          record.nativeSpacer?.isConnected &&
+          record.nativeSpacer.getBoundingClientRect().top > bottom,
+      );
+      assert.ok(below, "A reserved header starts below the viewport");
+      const travel = Math.ceil(below.nativeSpacer.getBoundingClientRect().top - bottom) + 32;
+      const hold = (event) => event.stopImmediatePropagation();
+      port.addEventListener("scrollend", hold, true);
+      port.scrollTop = 2;
+      port.dispatchEvent(new Event("scroll"));
+      port.addEventListener("scroll", hold, true);
+      try {
+        port.scrollTop = travel * 2;
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        assert.equal(element.getScrollTop(), 1);
+        assert.ok(top() < initial - 10);
+        assert.ok(Math.abs(top() - hunk.nativeSpacer.getBoundingClientRect().top) < 1);
+        if (mode === "side-by-side") {
+          assert.ok(Math.abs(top() - hunk.spacers.new.getBoundingClientRect().top) < 1);
+          assert.equal(editors()[0].getScrollTop(), 1);
+        }
+        assert.equal(below.element.style.visibility, "visible");
+        const revealed = below.element.getBoundingClientRect().top;
+        assert.ok(revealed < bottom);
+        assert.ok(Math.abs(revealed - below.nativeSpacer.getBoundingClientRect().top) < 1);
+      } finally {
+        port.removeEventListener("scroll", hold, true);
+        port.removeEventListener("scrollend", hold, true);
+      }
+      port.dispatchEvent(new Event("scroll"));
+      port.dispatchEvent(new Event("scrollend"));
+      await paint();
+      assertEdges();
+      for (const editor of editors()) editor.getModel().update({ nativeScrolling: false });
+      await paint();
+      assertEdges();
+    });
+
     it(`tracks ${mode} headers on retained tiles without remeasuring spacers`, async (t) => {
       await mount(t, mode);
       const elements = editors();

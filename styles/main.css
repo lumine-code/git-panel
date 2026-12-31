@@ -1905,7 +1905,7 @@ pre.git-panel-Message-description {
   top: 0;
   bottom: 0;
   left: 0;
-  overflow: hidden;
+  overflow: clip;
   pointer-events: none;
   z-index: 1;
 }
@@ -2226,16 +2226,18 @@ pre.git-panel-Message-description {
 .git-panel-FilePatchView lumine-text-editor .highlight.git-panel-FilePatchView-word--deleted,
 .git-panel-FilePatchView lumine-text-editor .highlight.git-panel-FilePatchView-word--added {
   /* Keep word colors above selection fills regardless of marker creation order.
-     The editor's highlights container keeps both layers behind the text. */
+     Grouped SVG highlights have an inline default stacking level. */
   position: relative;
-  z-index: 1;
+  z-index: 1 !important;
 }
 .git-panel-FilePatchView-word--deleted .region {
   background-color: var(--git-panel-diff-deleted-highlight);
+  fill: var(--git-panel-diff-deleted-highlight);
   border-radius: 2px;
 }
 .git-panel-FilePatchView-word--added .region {
   background-color: var(--git-panel-diff-added-highlight);
+  fill: var(--git-panel-diff-added-highlight);
   border-radius: 2px;
 }
 .git-panel-FilePatchView .gutter .icon-right {
