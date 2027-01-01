@@ -55,7 +55,7 @@ describe("selection in mounted patch views", () => {
     await globalThis.flushMicrotasks();
   }
 
-  async function mount(t, layout) {
+  async function mount(t, layout, readOnly = false) {
     patch = buildMultiFilePatch([
       {
         oldPath: "example.txt",
@@ -80,7 +80,7 @@ describe("selection in mounted patch views", () => {
       multiFilePatch: patch,
       stagingStatus: "unstaged",
       surfaceKind: "file",
-      readOnly: false,
+      readOnly,
       initialDiffView: layout,
       clipboard: { write: t.mock.fn(async () => {}) },
       repository: { getWorkingDirectoryPath: () => path.dirname(import.meta.filename) },
@@ -96,6 +96,54 @@ describe("selection in mounted patch views", () => {
     await paint();
     await paint();
   }
+
+  it("refreshes a read-only service view without a second marker copy or retained undo entries", async (t) => {
+    await mount(t, "unified", true);
+    const sourceText = patch.getBuffer().getText();
+    const displayed = view.ownedPatch.getBuffer();
+    assert.ok(displayed !== patch.getBuffer());
+    const prototype = Object.getPrototypeOf(view.ownedPatch.getPatchBuffer());
+    const clone = t.mock.method(prototype, "adopt");
+    const replacement = buildMultiFilePatch([
+      {
+        oldPath: "example.txt",
+        newPath: "example.txt",
+        oldMode: "100644",
+        newMode: "100644",
+        status: "modified",
+        hunks: [
+          {
+            oldStartLine: 1,
+            oldLineCount: 1,
+            newStartLine: 1,
+            newLineCount: 1,
+            heading: "",
+            lines: ["-old value", "+changed value"],
+          },
+        ],
+      },
+    ]);
+    try {
+      const expected = replacement.getBuffer().getText();
+      const before = clone.mock.callCount();
+      await flushViews(() => view.update({ ...view.props, multiFilePatch: replacement }));
+      await paint();
+      assert.equal(
+        clone.mock.callCount() - before,
+        1,
+        "only the final displayed buffer needs the incoming markers",
+      );
+      assert.ok(view.ownedPatch.getBuffer() === displayed);
+      assert.equal(displayed.getText(), expected);
+      assert.equal(displayed.getHistory().undoStack.length, 0);
+      assert.equal(displayed.getHistory().redoStack.length, 0);
+      assert.equal(patch.getBuffer().getText(), sourceText);
+      assert.equal(replacement.getBuffer().getText(), expected);
+      assert.ok(view.ownedPatch.getAdditionLayer().getMarkerCount() > 0);
+    } finally {
+      replacement.dispose();
+    }
+  });
 
   async function clickHeader(multiple = false) {
     await flushViews(() => {

@@ -220,6 +220,33 @@ describe("repository snapshot cache ownership", () => {
     assert.equal(buffer.isDestroyed(), true);
   });
 
+  it("keeps a displayed commit separate from the history of editable model copies", () => {
+    const source = new Commit({ sha: "abc123", patch: [raw()] });
+    models.push(source);
+    const deferred = source.clone({ forDisplay: true });
+    models.push(deferred);
+    assert.ok(!deferred.multiFileDiff, "metadata-only clones must stay lazy");
+    const original = source.getMultiFileDiff().getBuffer();
+    const item = source.clone({ forDisplay: true });
+    const independent = source.clone();
+    models.push(item, independent);
+    const copy = independent.getMultiFileDiff().getBuffer();
+    const displayed = item.getMultiFileDiff().getBuffer();
+    const text = original.getText();
+    assert.ok(text.includes("after"));
+    assert.ok(displayed !== original && copy !== original && displayed !== copy);
+    copy.append("independent");
+    assert.ok(copy.undo());
+    assert.equal(copy.getText(), text);
+    assert.equal(original.getText(), text);
+    assert.equal(displayed.getText(), text);
+    assert.equal(displayed.getHistory().undoStack.length, 0);
+    const lazy = deferred.getMultiFileDiff().getBuffer();
+    assert.equal(lazy.getText(), text);
+    assert.equal(lazy.getHistory().undoStack.length, 0);
+    assert.equal(lazy.getHistory().redoStack.length, 0);
+  });
+
   it("keeps two mounted cache consumers independent through collapse and refresh", async () => {
     let currentRaw = raw();
     const repository = createState({ getDiffsForFilePath: () => Promise.resolve([currentRaw]) });
@@ -263,6 +290,11 @@ describe("repository snapshot cache ownership", () => {
     assert.equal(first.lastMultiFilePatch.getBuffer(), one.getBuffer());
     assert.equal(second.lastMultiFilePatch.getBuffer(), two.getBuffer());
     assert.ok(second.lastMultiFilePatch.getBuffer().getText().includes("latest"));
+    for (const owner of [first, second]) {
+      const { undoStack, redoStack } = owner.lastMultiFilePatch.getBuffer().getHistory();
+      assert.equal(undoStack.length, 0, "a rendered patch retained a previous repository state");
+      assert.equal(redoStack.length, 0);
+    }
     assert.equal(cached.getBuffer().isDestroyed(), true);
   });
 });

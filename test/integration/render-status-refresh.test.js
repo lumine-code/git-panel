@@ -112,7 +112,9 @@ describe("render status across patch refreshes", () => {
     assert.throws(() => container.prepareData({ multiFilePatch: stale }), { name: "AbortError" });
     const copy = own(container.captureCopySnapshot());
     assert.equal(copy.data.multiFilePatch.getBuffer().getText(), "before\naccepted");
-    assert.notEqual(copy.data.multiFilePatch.getPatchBuffer(), container.patchBuffer);
+    assert.ok(copy.data.multiFilePatch.getPatchBuffer() !== container.patchBuffer);
+    assert.equal(copy.data.multiFilePatch.getBuffer().getHistory().undoStack.length, 0);
+    assert.equal(copy.data.multiFilePatch.getBuffer().getHistory().redoStack.length, 0);
   });
 
   it("adopts a changed-file patch only after its companion data is ready", async (t) => {

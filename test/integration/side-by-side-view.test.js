@@ -992,6 +992,11 @@ describe("mounted side-by-side diff view", () => {
     assert.equal(editor("old"), oldEditor);
     assert.equal(editor("new"), newEditor);
     assert.equal(newEditor.getText(), "before\nlatest value\nafter");
+    for (const column of [oldEditor, newEditor]) {
+      const { undoStack, redoStack } = column.getBuffer().getHistory();
+      assert.equal(undoStack.length, 0, "read-only columns must release the old projection");
+      assert.equal(redoStack.length, 0);
+    }
     assert.deepEqual(Array.from(view.props.selectedRows), [2]);
     assert.equal(view.props.selectionMode, "line");
   });
