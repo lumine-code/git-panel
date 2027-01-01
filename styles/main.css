@@ -1449,6 +1449,9 @@ pre.git-panel-Message-description {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+  /* Match the opaque panel so Chromium can scroll the list independently.
+     A translucent panel already supplies its own background. */
+  background-color: rgb(from var(--tool-panel-background-color) r g b / round(down, alpha, 1));
 }
 .git-panel-StagingView-drag {
   position: fixed;
