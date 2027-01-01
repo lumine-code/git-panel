@@ -804,6 +804,36 @@ describe("mounted side-by-side diff view", () => {
     }
   });
 
+  it("leaves nested text fields and editable regions in charge of their wheel", async (t) => {
+    await mount(t, diff([hunk(["-old", "+new", ...Array(80).fill(" context")])]));
+    await layout("side-by-side");
+    await renderEditors();
+    const columns = ["old", "new"].map((side) => editor(side).getElement());
+    const release = t.mock.method(pair(), "releaseInitialScrollAnchor");
+    const viewport = t.mock.method(pair(), "releasePatchViewport");
+    for (const column of columns) {
+      const content = column.getComponent().refs.scrollContainer;
+      for (const mode of ["true", "", "plaintext-only", "field"]) {
+        const item = document.createElement(mode === "field" ? "input" : "div");
+        content.append(item);
+        let received = false;
+        item.addEventListener("wheel", (event) => {
+          received = true;
+          event.preventDefault();
+        });
+        try {
+          if (mode !== "field") item.setAttribute("contenteditable", mode);
+          assert.equal(wheelOver(item).defaultPrevented, true);
+          assert.ok(received, mode || "empty attribute");
+          assert.equal(release.mock.callCount(), 0, mode || "empty attribute");
+          assert.equal(viewport.mock.callCount(), 0);
+        } finally {
+          item.remove();
+        }
+      }
+    }
+  });
+
   it("scrolls both columns over text, gutters and unclaimed shared headers", async (t) => {
     await mount(t, diff([hunk(["-old", "+new", ...Array(80).fill(" context")])]));
     await layout("side-by-side");
