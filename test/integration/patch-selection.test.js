@@ -104,25 +104,7 @@ describe("selection in mounted patch views", () => {
     assert.ok(displayed !== patch.getBuffer());
     const prototype = Object.getPrototypeOf(view.ownedPatch.getPatchBuffer());
     const clone = t.mock.method(prototype, "adopt");
-    const replacement = buildMultiFilePatch([
-      {
-        oldPath: "example.txt",
-        newPath: "example.txt",
-        oldMode: "100644",
-        newMode: "100644",
-        status: "modified",
-        hunks: [
-          {
-            oldStartLine: 1,
-            oldLineCount: 1,
-            newStartLine: 1,
-            newLineCount: 1,
-            heading: "",
-            lines: ["-old value", "+changed value"],
-          },
-        ],
-      },
-    ]);
+    const replacement = changed("changed value");
     try {
       const expected = replacement.getBuffer().getText();
       const before = clone.mock.callCount();
@@ -145,6 +127,80 @@ describe("selection in mounted patch views", () => {
     }
   });
 
+  function changed(text) {
+    return buildMultiFilePatch([
+      {
+        oldPath: "example.txt",
+        newPath: "example.txt",
+        oldMode: "100644",
+        newMode: "100644",
+        status: "modified",
+        hunks: [
+          {
+            oldStartLine: 1,
+            oldLineCount: 1,
+            newStartLine: 1,
+            newLineCount: 1,
+            heading: "",
+            lines: ["-old value", "+" + text],
+          },
+        ],
+      },
+    ]);
+  }
+
+  for (const hook of ["onWillUpdatePatch", "onDidUpdatePatch"]) {
+    it("keeps a newer read-only result published in " + hook, async (t) => {
+      await mount(t, "unified", true);
+      const first = changed("first");
+      const latest = changed("latest");
+      const clone = t.mock.method(first, "clone");
+      const update = (multiFilePatch) => view.update({ ...view.props, multiFilePatch });
+      let nested;
+      const listener = view[hook](() => {
+        listener.dispose();
+        nested = update(latest);
+      });
+      try {
+        await flushViews(() => update(first));
+        await nested;
+        await paint();
+        assert.ok(view.sourcePatch === latest, "late refresh replaced the newer patch");
+        assert.equal(view.ownedPatch.getBuffer().getText(), latest.getBuffer().getText());
+        assert.equal(editor().getText(), latest.getBuffer().getText());
+        assert.ok(
+          clone.mock.calls[0].result.isDisposed(),
+          "the superseded display copy was not released",
+        );
+        assert.equal(first.getBuffer().getText(), "old value\nfirst");
+        assert.equal(latest.getBuffer().getText(), "old value\nlatest");
+      } finally {
+        listener.dispose();
+        first.dispose();
+        latest.dispose();
+      }
+    });
+    it("does not revive a service view destroyed in " + hook, async (t) => {
+      await mount(t, "unified", true);
+      const source = changed("changed");
+      const clone = t.mock.method(source, "clone");
+      const listener = view[hook](() => view.destroy());
+      try {
+        await flushViews(() => view.update({ ...view.props, multiFilePatch: source }));
+        await view.destroy();
+        assert.ok(view.destroyed);
+        assert.ok(!view.ownedPatch, "a destroyed view kept a display buffer");
+        assert.ok(
+          clone.mock.calls[0].result.isDisposed(),
+          "the closed display copy was not released",
+        );
+        assert.ok(!source.isDisposed());
+      } finally {
+        listener.dispose();
+        source.dispose();
+      }
+    });
+  }
   async function clickHeader(multiple = false) {
     await flushViews(() => {
       view.element.querySelector(".git-panel-HunkHeaderView-title").dispatchEvent(
