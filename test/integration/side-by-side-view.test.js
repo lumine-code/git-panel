@@ -1001,6 +1001,47 @@ describe("mounted side-by-side diff view", () => {
     assert.equal(view.props.selectionMode, "line");
   });
 
+  it("reports column changes to checkpoint observers without retaining later refreshes", async (t) => {
+    let patch = await mount(t, diff([hunk([" before", "-old value", "+new value", " after"])]));
+    await layout("side-by-side");
+    const left = editor("old").getBuffer();
+    const right = editor("new").getBuffer();
+    const checkpoint = right.createCheckpoint();
+    const refresh = async (n) => {
+      const next = build(diff([hunk([" before", "-old value " + n, "+new value " + n, " after"])]));
+      publication.emit("will-update");
+      next.adoptBuffer(patch.getPatchBuffer());
+      publication.emit("did-update", next);
+      await flushViews(() => view.update({ ...view.props, multiFilePatch: next }));
+      patch.dispose();
+      patch = next;
+      await settleSelection();
+      assert.ok(
+        left === editor("old").getBuffer() && right === editor("new").getBuffer(),
+        "replaced a column",
+      );
+      assert.equal(right.getText(), "before\nnew value " + n + "\nafter");
+    };
+    await refresh(1);
+    await refresh(2);
+    const changes = right.getChangesSinceCheckpoint(checkpoint);
+    assert.equal(changes.length, 1);
+    assert.deepEqual(changes[0].oldRange.serialize(), [
+      [1, 9],
+      [1, 9],
+    ]);
+    assert.deepEqual(changes[0].newRange.serialize(), [
+      [1, 9],
+      [1, 11],
+    ]);
+    assert.equal(changes[0].oldText, "");
+    assert.equal(changes[0].newText, " 2");
+    assert.deepEqual(left.getHistory().undoStack, []);
+    right.clearUndoStack();
+    await refresh(3);
+    assert.deepEqual(right.getHistory().undoStack, []);
+  });
+
   it("destroys both projected editor generations and their buffers when the view closes", async (t) => {
     const patch = await mount(t);
     await layout("side-by-side");
