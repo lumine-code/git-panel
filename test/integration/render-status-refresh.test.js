@@ -103,6 +103,38 @@ describe("render status across patch refreshes", () => {
     assert.equal(source.getBuffer().isDestroyed(), false);
   });
 
+  for (const name of ["onWillUpdatePatch", "onDidUpdatePatch"]) {
+    for (const close of [false, true])
+      it(
+        "retires a patch after " + (close ? "teardown" : "a newer snapshot") + " in " + name,
+        () => {
+          const container = create(PatchDocument.file(import.meta.dirname, "file.txt", "unstaged"));
+          const send = (text) => ({ multiFilePatch: own(buildFilePatch([diff(text)])) });
+          const previous = send("accepted");
+          container.prepareData(previous);
+          const older = send("older");
+          const next = send("latest");
+          const source = older.multiFilePatch;
+          const prepared = own(container.prepareNavigationData(older));
+          const patch = prepared.data.multiFilePatch;
+          const subscription = container[name](() => {
+            subscription.dispose();
+            if (close) container.willDestroy();
+            else container.prepareData(next);
+          });
+          assert.throws(() => container.prepareData(prepared.data), { name: "AbortError" });
+          assert.ok(patch.isDisposed(), "the superseded patch was not released");
+          assert.ok(!source.isDisposed(), "the provider still owns its snapshot");
+          if (close) assert.ok(!container.ownedSnapshot, "teardown must stay final");
+          else {
+            assert.ok(container.lastData === next, "the latest result must remain current");
+            assert.equal(container.ownedSnapshot.patch.getBuffer().getText(), "before\nlatest");
+            assert.ok(!container.ownedSnapshot.patch.isDisposed());
+          }
+        },
+      );
+  }
+
   it("copies the displayed snapshot after a superseded refresh", () => {
     const container = create(PatchDocument.file(import.meta.dirname, "file.txt", "unstaged"));
     const accepted = own(buildFilePatch([diff("accepted")]));
